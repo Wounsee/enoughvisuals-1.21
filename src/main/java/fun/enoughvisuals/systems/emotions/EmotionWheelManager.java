@@ -143,7 +143,7 @@ public final class EmotionWheelManager {
 
     public void stopAll() {
         close(true);
-        if (mc.screen instanceof EmotionWheelScreen) mc.setScreen(null);
+        if (mc.screen instanceof EmotionWheelScreen) mc.gui.setScreen(null);
         restorePerspective();
         active.clear();
     }
@@ -151,7 +151,7 @@ public final class EmotionWheelManager {
     /** Stops only this client's playback; remote users must remain visible even when the module is off. */
     public void stopLocalOnly() {
         close(true);
-        if (mc.screen instanceof EmotionWheelScreen) mc.setScreen(null);
+        if (mc.screen instanceof EmotionWheelScreen) mc.gui.setScreen(null);
         if (mc.player != null) {
             UUID uuid = mc.player.getUUID();
             ActiveEmotion emotion = active.get(uuid);
@@ -177,7 +177,7 @@ public final class EmotionWheelManager {
         stickySlot = -1;
         hovered = null;
         lastFrame = System.currentTimeMillis();
-        mc.setScreen(new EmotionWheelScreen());
+        mc.gui.setScreen(new EmotionWheelScreen());
     }
 
     private void close(boolean force) {
@@ -284,16 +284,13 @@ public final class EmotionWheelManager {
         float inner = INNER_RADIUS * scale;
         float outer = OUTER_RADIUS * scale;
 
-        // Capture the untouched world once. The blur texture is then clipped into
-        // the individual wheel pieces instead of being painted over the whole screen.
-
-        // The scrim stays below the glass pieces.
+        // Draw the dark wheel base using deferred GUI primitives.
+        // The old framebuffer blur path is unavailable in the 26.3 extractor.
+        // The scrim stays below the wheel pieces.
         context.fill(0, 0, (int) width, (int) height,
                 alpha(0xFF000000, WHEEL_SCRIM_ALPHA * a));
 
-        // The blur is emitted as the actual wedge geometry. Do not regress this to a
-        // bounding quad + stencil: stencil availability changes across framebuffer passes
-        // and previously exposed one large translucent square around the wheel.
+        // Wedges are recorded as lightweight rotated GUI rectangles.
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
             float hover = slotHover[slot];
             float start = -90f + slot * 45f + SECTOR_GAP_DEGREES * 0.5f;
@@ -343,7 +340,7 @@ public final class EmotionWheelManager {
 
         float pointerX = cx + (float) cursorX;
         float pointerY = cy + (float) cursorY;
-        RenderUtil.drawCrispCircle(context, pointerX, pointerY, 3.1f, alpha(0xFFFFFFFF, a));
+        GuiRenderUtil26.drawCircle(context, pointerX, pointerY, 3.1f, alpha(0xFFFFFFFF, a));
     }
 
     private void updateHovered() {
