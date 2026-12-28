@@ -4,7 +4,7 @@ plugins {
 }
 
 def infoFile = file("src/main/java/fun/enoughvisuals/Info.java")
-def infoVersionMatcher = infoFile.text =~ /VERSION\\s*=\\s*"([^"]+)"/
+def infoVersionMatcher = infoFile.text =~ /VERSION\s*=\s*"([^"]+)"/
 if (!infoVersionMatcher.find()) {
     throw new GradleException("Could not read Info.VERSION from ${infoFile}")
 }
