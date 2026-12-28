@@ -6,8 +6,10 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import java.util.Map;
+import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.client.option.GraphicsMode;
+import net.minecraft.client.GraphicsPreset;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.server.level.ParticleStatus;
 
 @Register(
@@ -51,7 +53,8 @@ public final class Optimization extends Module {
     private Integer originalMaxFps;
     private Boolean originalRawMouse;
     private Boolean originalVsync;
-    private GraphicsMode originalGraphicsMode;
+    private GraphicsPreset originalGraphicsPreset;
+    private final Map<OptionInstance<?>, Object> originalPresetOptions = new IdentityHashMap<>();
     private ParticleStatus originalParticlesMode;
     private Double originalEntityDistance;
 
@@ -147,9 +150,31 @@ public final class Optimization extends Module {
         if (originalMaxFps == null) originalMaxFps = mc.options.framerateLimit().get();
         if (originalRawMouse == null) originalRawMouse = mc.options.rawMouseInput().get();
         if (originalVsync == null) originalVsync = mc.options.enableVsync().get();
-        if (originalGraphicsMode == null) originalGraphicsMode = mc.options.graphicsMode().get();
+        if (originalGraphicsPreset == null) originalGraphicsPreset = mc.options.graphicsPreset().get();
+        capturePresetOption(mc.options.biomeBlendRadius());
+        capturePresetOption(mc.options.prioritizeChunkUpdates());
+        capturePresetOption(mc.options.simulationDistance());
+        capturePresetOption(mc.options.cloudStatus());
+        capturePresetOption(mc.options.mipmapLevels());
+        capturePresetOption(mc.options.entityShadows());
+        capturePresetOption(mc.options.menuBackgroundBlurriness());
+        capturePresetOption(mc.options.cloudRange());
+        capturePresetOption(mc.options.cutoutLeaves());
+        capturePresetOption(mc.options.improvedTransparency());
+        capturePresetOption(mc.options.weatherRadius());
+        capturePresetOption(mc.options.maxAnisotropyBit());
+        capturePresetOption(mc.options.textureFiltering());
         if (originalParticlesMode == null) originalParticlesMode = mc.options.particles().get();
         if (originalEntityDistance == null) originalEntityDistance = mc.options.entityDistanceScaling().get();
+    }
+
+    private void capturePresetOption(OptionInstance<?> option) {
+        originalPresetOptions.putIfAbsent(option, option.get());
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void restorePresetOption(OptionInstance option, Object value) {
+        option.set(value);
     }
 
     private void applyMinecraftSettings() {
@@ -164,17 +189,20 @@ public final class Optimization extends Module {
         }
 
         if (minecraftSettings.get()) {
+            // 26.3 replaced GraphicsMode with a preset that applies a group of
+            // rendering options. Their original values are snapshotted above.
+            if (fastGraphics.get() && mc.options.graphicsPreset().get() != GraphicsPreset.FAST) {
+                mc.options.graphicsPreset().set(GraphicsPreset.FAST);
+                reloadRenderer = true;
+            }
+
             int viewDistance = chunkDistance.get().intValue();
             if (mc.options.renderDistance().get() != viewDistance) {
                 mc.options.renderDistance().set(viewDistance);
                 reloadRenderer = true;
             }
-            if (fastGraphics.get()) {
-                if (mc.options.ambientOcclusion().get()) mc.options.ambientOcclusion().set(false);
-                if (mc.options.graphicsMode().get() != GraphicsMode.FAST) {
-                    mc.options.graphicsMode().set(GraphicsMode.FAST);
-                    reloadRenderer = true;
-                }
+            if (fastGraphics.get() && mc.options.ambientOcclusion().get()) {
+                mc.options.ambientOcclusion().set(false);
             }
             if (minimalParticles.get() && mc.options.particles().get() != ParticleStatus.MINIMAL) {
                 mc.options.particles().set(ParticleStatus.MINIMAL);
@@ -199,10 +227,14 @@ public final class Optimization extends Module {
         if (originalMaxFps != null) mc.options.framerateLimit().set(originalMaxFps);
         if (originalRawMouse != null) mc.options.rawMouseInput().set(originalRawMouse);
         if (originalVsync != null) mc.options.enableVsync().set(originalVsync);
-        if (originalGraphicsMode != null) {
-            mc.options.graphicsMode().set(originalGraphicsMode);
+        if (originalGraphicsPreset != null) {
+            mc.options.graphicsPreset().set(originalGraphicsPreset);
             reloadRenderer = true;
         }
+        for (Map.Entry<OptionInstance<?>, Object> entry : originalPresetOptions.entrySet()) {
+            restorePresetOption(entry.getKey(), entry.getValue());
+        }
+        originalPresetOptions.clear();
         if (originalParticlesMode != null) mc.options.particles().set(originalParticlesMode);
         if (originalEntityDistance != null) mc.options.entityDistanceScaling().set(originalEntityDistance);
         if (reloadRenderer && mc.levelRenderer != null) mc.levelRenderer.allChanged();
@@ -212,7 +244,7 @@ public final class Optimization extends Module {
         originalMaxFps = null;
         originalRawMouse = null;
         originalVsync = null;
-        originalGraphicsMode = null;
+        originalGraphicsPreset = null;
         originalParticlesMode = null;
         originalEntityDistance = null;
     }
