@@ -60,7 +60,7 @@ public abstract class KeyInputMixin {
         }
 
         if (key == InputConstants.KEY_RSHIFT) {
-            if (minecraft.screen == null) {
+            if (minecraft.gui.screen() == null) {
                 EnoughSoundPlayer.playMenuOpen();
                 minecraft.gui.setScreen(new MenuScreen());
             }
