@@ -11,7 +11,6 @@ import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.images.Draw;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -22,6 +21,7 @@ import net.minecraft.network.chat.numbers.NumberFormat;
 import net.minecraft.network.chat.numbers.StyledFormat;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -258,7 +258,8 @@ public final class TargetHud extends HudElement {
 
     private Float readScoreboardHealth(Player player) {
         try {
-            Scoreboard scoreboard = player.getScoreboard();
+            if (Minecraft.getInstance().level == null) return null;
+            Scoreboard scoreboard = Minecraft.getInstance().level.getScoreboard();
             Objective objective = scoreboard.getDisplayObjective(DisplaySlot.BELOW_NAME);
             if (objective == null) return null;
             ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo((ScoreHolder) player, objective);
