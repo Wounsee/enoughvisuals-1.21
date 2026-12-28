@@ -1,6 +1,8 @@
 package fun.enoughvisuals.ui.mainmenu;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.io.InputStream;
@@ -130,10 +132,17 @@ public final class MenuBackgroundManager {
         CACHED.put(entry.id(), true);
     }
 
+    private static final class LinearDynamicTexture extends DynamicTexture {
+        private LinearDynamicTexture(String label, NativeImage image) {
+            super(() -> label, image);
+            this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
+        }
+    }
+
     private static void register(Minecraft client, Entry entry, NativeImage image) {
         try {
             Identifier id = Identifier.fromNamespaceAndPath("enough", "mainmenu/remote_" + entry.id().replace('-', '_'));
-            DynamicTexture backed = new DynamicTexture(() -> "Enough Visuals main menu background", image);
+            DynamicTexture backed = new LinearDynamicTexture("Enough Visuals main menu background", image);
             
             client.getTextureManager().register(id, backed);
             textureWidth = image.getWidth();
