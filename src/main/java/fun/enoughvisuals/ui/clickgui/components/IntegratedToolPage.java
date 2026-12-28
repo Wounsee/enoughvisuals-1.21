@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.clickgui.components;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.config.ConfigSystem;
 import fun.enoughvisuals.systems.friends.FriendRepo;
 import fun.enoughvisuals.systems.gps.GpsSystem;
@@ -18,7 +17,7 @@ import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -28,7 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 
@@ -154,7 +153,7 @@ public final class IntegratedToolPage {
 
     public Type type() { return type; }
 
-    public void render(GuiGraphics context, float x, float y, float width, float height, float scale,
+    public void render(GuiGraphicsExtractor context, float x, float y, float width, float height, float scale,
                        int mouseX, int mouseY, float alpha, String searchQuery) {
         this.x = x;
         this.y = y;
@@ -198,7 +197,7 @@ public final class IntegratedToolPage {
         renderEditor(context, editorX + offset, editorY, editorW, editorH, scale, mouseX, mouseY, pageAlpha);
     }
 
-    private void renderInventoryManager(GuiGraphics context, float px, float py, float pw, float ph, float s,
+    private void renderInventoryManager(GuiGraphicsExtractor context, float px, float py, float pw, float ph, float s,
                                         int mouseX, int mouseY, float alpha, float offset) {
         PageState state = state();
         state.buttons.clear();
@@ -243,8 +242,7 @@ public final class IntegratedToolPage {
         listMaxScroll = Math.max(0f, rows.size() * rowH - listH);
         listScrollTarget = Math.max(-listMaxScroll, Math.min(0f, listScrollTarget));
 
-        context.flush();
-        StencilUtil.enableScissor(listX, listY, listW, listH);
+                StencilUtil.enableScissor(listX, listY, listW, listH);
         float rowY = rowsTop + listScroll;
         int index = 0;
         for (Row row : rows) {
@@ -289,8 +287,7 @@ public final class IntegratedToolPage {
             rowY += rowH;
             index++;
         }
-        context.flush();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
         if (rows.isEmpty()) {
             CustomFontRenderer.drawCenteredText(context, ClientLanguage.text("ui.inventory_manager.empty", "Сохрани текущее расположение предметов"),
                     leftX + leftW * 0.5f, rowsTop + 36f * s, 5.7f * s,
@@ -315,7 +312,7 @@ public final class IntegratedToolPage {
         }
     }
 
-    private void renderInventoryPreview(GuiGraphics context, float x, float y, float w, float h, float s, float alpha) {
+    private void renderInventoryPreview(GuiGraphicsExtractor context, float x, float y, float w, float h, float s, float alpha) {
         LayoutView layout = InventoryLayoutManager.getInstance().find(state().selectedId);
         CustomFontRenderer.drawText(context, ClientLanguage.text("ui.inventory_manager.preview", "Предпросмотр"), x + 10f * s, y + 10f * s,
                 7.2f * s, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
@@ -386,7 +383,7 @@ public final class IntegratedToolPage {
                 hotbarY + slot + 11f * s, 5.5f * s, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawInventorySlot(GuiGraphics context, ItemStack stack, float x, float y, float size, float s,
+    private void drawInventorySlot(GuiGraphicsExtractor context, ItemStack stack, float x, float y, float size, float s,
                                    float alpha, int missingAmount) {
         boolean missing = missingAmount > 0;
         float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 210.0);
@@ -403,21 +400,19 @@ public final class IntegratedToolPage {
         }
         if (stack == null || stack.isEmpty()) return;
         float itemScale = Math.max(0.45f, (size - 2f * s) / 16f);
-        context.pose().pushPose();
-        context.pose().translate(x + s, y + s, 20f);
-        context.pose().scale(itemScale, itemScale, 1f);
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        context.renderItem(stack, 0, 0);
+        context.pose().pushMatrix();
+        context.pose().translate(x + s, y + s);
+        context.pose().scale(itemScale, itemScale);
+        context.item(stack, 0, 0);
         context.renderItemDecorations(Minecraft.getInstance().font, stack, 0, 0);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        context.pose().popPose();
+        context.pose().popMatrix();
         if (missing) {
             RenderUtil.drawRoundedRect(context, x + 0.7f * s, y + 0.7f * s, size - 1.4f * s,
                     size - 1.4f * s, 2.2f * s, RenderUtil.withAlpha(0xFFFF1F3D, 0.16f * alpha));
         }
     }
 
-    private void renderInventoryButton(GuiGraphics context, String id, String text, float x, float y, float w, float h,
+    private void renderInventoryButton(GuiGraphicsExtractor context, String id, String text, float x, float y, float w, float h,
                                        float s, int mouseX, int mouseY, boolean enabled, float alpha) {
         boolean hovered = enabled && hit(mouseX, mouseY, x, y, w, h);
         String key = Type.INVENTORIES.name() + ":" + id;
@@ -432,7 +427,7 @@ public final class IntegratedToolPage {
         state().buttons.add(new Button(id, new Bounds(x, y, w, h), enabled));
     }
 
-    private void drawInventoryRowButton(GuiGraphics context, String key, String text, float x, float y, float w, float h,
+    private void drawInventoryRowButton(GuiGraphicsExtractor context, String key, String text, float x, float y, float w, float h,
                                         float s, int mouseX, int mouseY, float alpha, boolean danger) {
         boolean hovered = hit(mouseX, mouseY, x, y, w, h);
         float hover = RenderUtil.animate(buttonHoverAnimations.getOrDefault(key, 0f), hovered ? 1f : 0f,
@@ -447,7 +442,7 @@ public final class IntegratedToolPage {
                 5.3f * s, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void renderList(GuiGraphics context, float px, float py, float pw, float ph, float s,
+    private void renderList(GuiGraphicsExtractor context, float px, float py, float pw, float ph, float s,
                             int mouseX, int mouseY, float alpha) {
         listX = px;
         listY = py;
@@ -474,8 +469,7 @@ public final class IntegratedToolPage {
         listMaxScroll = Math.max(0f, rows.size() * rowH - contentH);
         listScrollTarget = Math.max(-listMaxScroll, Math.min(0f, listScrollTarget));
 
-        context.flush();
-        StencilUtil.enableScissor(px + 4f * s, contentY, pw - 8f * s, contentH);
+                StencilUtil.enableScissor(px + 4f * s, contentY, pw - 8f * s, contentH);
         float rowY = contentY + listScroll;
         PageState state = state();
         int rowIndex = 0;
@@ -519,8 +513,7 @@ public final class IntegratedToolPage {
             rowY += rowH;
             rowIndex++;
         }
-        context.flush();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
 
         if (rows.isEmpty()) {
             CustomFontRenderer.drawCenteredText(context, emptyText(), px + pw * 0.5f, py + ph * 0.45f,
@@ -534,7 +527,7 @@ public final class IntegratedToolPage {
         }
     }
 
-    private void renderEditor(GuiGraphics context, float px, float py, float pw, float ph, float s,
+    private void renderEditor(GuiGraphicsExtractor context, float px, float py, float pw, float ph, float s,
                               int mouseX, int mouseY, float alpha) {
         RenderUtil.drawRoundedRect(context, px, py, pw, ph, 8f * s,
                 RenderUtil.withAlpha(MenuScreen.CARD_BG, 0.87f * alpha));
@@ -610,7 +603,7 @@ public final class IntegratedToolPage {
         }
     }
 
-    private float renderInput(GuiGraphics context, Input input, String label, float x, float y, float w, float s, float alpha) {
+    private float renderInput(GuiGraphicsExtractor context, Input input, String label, float x, float y, float w, float s, float alpha) {
         float appear = nextEditorElement();
         x += (1f - RenderUtil.easeOutQuart(appear)) * 13f * s;
         alpha *= RenderUtil.easeOutCubic(appear);
@@ -620,7 +613,7 @@ public final class IntegratedToolPage {
         return y + 31f * s;
     }
 
-    private void renderCompactInput(GuiGraphics context, Input input, String placeholder,
+    private void renderCompactInput(GuiGraphicsExtractor context, Input input, String placeholder,
                                     float x, float y, float w, float s, float alpha) {
         boolean focused = focusedInput == input;
         float focus = RenderUtil.animate(inputFocusAnimations.getOrDefault(input, 0f), focused ? 1f : 0f,
@@ -648,7 +641,7 @@ public final class IntegratedToolPage {
         input.bounds = new Bounds(x, y, w, 19f * s);
     }
 
-    private float renderMacroKey(GuiGraphics context, PageState state, float x, float y, float w, float s,
+    private float renderMacroKey(GuiGraphicsExtractor context, PageState state, float x, float y, float w, float s,
                                  int mouseX, int mouseY, float alpha) {
         float appear = nextEditorElement();
         x += (1f - RenderUtil.easeOutQuart(appear)) * 13f * s;
@@ -669,7 +662,7 @@ public final class IntegratedToolPage {
         return y + 23f * s;
     }
 
-    private float renderButton(GuiGraphics context, String id, String label, float x, float y, float w, float s,
+    private float renderButton(GuiGraphicsExtractor context, String id, String label, float x, float y, float w, float s,
                                int mouseX, int mouseY, boolean enabled, float alpha) {
         float appear = nextEditorElement();
         x += (1f - RenderUtil.easeOutQuart(appear)) * 13f * s;
@@ -710,7 +703,7 @@ public final class IntegratedToolPage {
             macroBinding = false;
             return true;
         }
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         PageState state = state();
         if (type == Type.INVENTORIES) {
             boolean inInventoryList = hit(mouseX, mouseY, listX, listY, listW, listH);
@@ -816,21 +809,21 @@ public final class IntegratedToolPage {
 
     public boolean keyPressed(int key) {
         if (type == Type.MACROS && macroBinding) {
-            state().macroKey = key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE
-                    || key == GLFW.GLFW_KEY_BACKSPACE ? BindKeyUtil.NONE : key;
+            state().macroKey = key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_DELETE
+                    || key == InputConstants.KEY_BACKSPACE ? BindKeyUtil.NONE : key;
             macroBinding = false;
             return true;
         }
         if (focusedInput == null) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_RETURN) {
             focusedInput = null;
             return true;
         }
-        if (key == GLFW.GLFW_KEY_BACKSPACE && !focusedInput.value.isEmpty()) {
+        if (key == InputConstants.KEY_BACKSPACE && !focusedInput.value.isEmpty()) {
             focusedInput.value = focusedInput.value.substring(0, focusedInput.value.length() - 1);
             return true;
         }
-        if (key == GLFW.GLFW_KEY_DELETE) {
+        if (key == InputConstants.KEY_DELETE) {
             focusedInput.value = "";
             return true;
         }
