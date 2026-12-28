@@ -29,10 +29,10 @@ import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
@@ -64,7 +64,7 @@ public abstract class InGameHudMixin {
     private float enough$webPanelCrosshairVelocity = 0.0f;
 
     @Inject(method = "render", at = @At("HEAD"))
-    private void enough$beginBlur(GuiGraphics ctx, DeltaTracker counter, CallbackInfo ci) {
+    private void enough$beginBlur(GuiGraphicsExtractor ctx, DeltaTracker counter, CallbackInfo ci) {
         MotionBlur.renderExact();
         ColorPlus.renderExact();
         RenderUtil.beginFrame();
@@ -86,8 +86,8 @@ public abstract class InGameHudMixin {
         ShaderHandsRenderer.render(ctx);
     }
 
-    @Inject(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/scores/Objective;)V", at = @At("HEAD"), cancellable = true)
-    private void onRenderScoreboard(GuiGraphics context, Objective objective, CallbackInfo ci) {
+    @Inject(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/scores/Objective;)V", at = @At("HEAD"), cancellable = true)
+    private void onRenderScoreboard(GuiGraphicsExtractor context, Objective objective, CallbackInfo ci) {
         StencilUtil.resetRenderState();
         StreamerMode.captureFromScoreboard(objective);
         if (NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.scoreboard.get()) {
@@ -96,20 +96,20 @@ public abstract class InGameHudMixin {
         }
     }
 
-    @Inject(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/scores/Objective;)V", at = @At("RETURN"))
-    private void enough$resetStateAfterScoreboard(GuiGraphics context, Objective objective, CallbackInfo ci) {
+    @Inject(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/scores/Objective;)V", at = @At("RETURN"))
+    private void enough$resetStateAfterScoreboard(GuiGraphicsExtractor context, Objective objective, CallbackInfo ci) {
         StencilUtil.resetRenderState();
     }
 
     @Inject(method = "renderPortalOverlay", at = @At("HEAD"), cancellable = true)
-    private void onRenderPortal(GuiGraphics context, float nauseaStrength, CallbackInfo ci) {
+    private void onRenderPortal(GuiGraphicsExtractor context, float nauseaStrength, CallbackInfo ci) {
         if (NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.portal.get()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "renderItemHotbar", at = @At("TAIL"))
-    private void onRenderHotbar(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void onRenderHotbar(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         StencilUtil.resetRenderState();
         LockSlot module = LockSlot.getInstance();
 
@@ -160,7 +160,7 @@ public abstract class InGameHudMixin {
     }
 
     @Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
-    private void enough$renderCustomHotbar(GuiGraphics context, DeltaTracker tickCounter,
+    private void enough$renderCustomHotbar(GuiGraphicsExtractor context, DeltaTracker tickCounter,
                                            CallbackInfo ci) {
         if (!CustomHotbarRenderer.shouldRender()) return;
         CustomHotbarRenderer.render(context, tickCounter);
@@ -171,12 +171,12 @@ public abstract class InGameHudMixin {
             method = "renderHotbarAndDecorations",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/Gui;renderItemHotbar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"
+                    target = "Lnet/minecraft/client/gui/Gui;renderItemHotbar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"
             )
     )
     private void enough$renderVanillaHotbarAboveChat(
             Gui instance,
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             DeltaTracker tickCounter,
             Operation<Void> original
     ) {
@@ -200,12 +200,12 @@ public abstract class InGameHudMixin {
             method = "renderHotbarAndDecorations",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/Gui;renderPlayerHealth(Lnet/minecraft/client/gui/GuiGraphics;)V"
+                    target = "Lnet/minecraft/client/gui/Gui;renderPlayerHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
             )
     )
     private void enough$renderStatusBarsAboveChat(
             Gui instance,
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             Operation<Void> original
     ) {
         enough$renderAboveChat(context, () -> original.call(instance, context));
@@ -215,12 +215,12 @@ public abstract class InGameHudMixin {
             method = "renderHotbarAndDecorations",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/Gui;renderExperienceBar(Lnet/minecraft/client/gui/GuiGraphics;I)V"
+                    target = "Lnet/minecraft/client/gui/Gui;renderExperienceBar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;I)V"
             )
     )
     private void enough$renderExperienceBarAboveChat(
             Gui instance,
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             int x,
             Operation<Void> original
     ) {
@@ -232,7 +232,7 @@ public abstract class InGameHudMixin {
     // so the translation survives that indirection.
     @Inject(method = "renderExperienceLevel", at = @At("HEAD"))
     private void enough$beginExperienceLevelAboveChat(
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             DeltaTracker tickCounter,
             CallbackInfo ci
     ) {
@@ -242,7 +242,7 @@ public abstract class InGameHudMixin {
 
     @Inject(method = "renderExperienceLevel", at = @At("RETURN"))
     private void enough$endExperienceLevelAboveChat(
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             DeltaTracker tickCounter,
             CallbackInfo ci
     ) {
@@ -250,7 +250,7 @@ public abstract class InGameHudMixin {
     }
 
     @Unique
-    private void enough$renderAboveChat(GuiGraphics context, Runnable render) {
+    private void enough$renderAboveChat(GuiGraphicsExtractor context, Runnable render) {
         float inset = HudBottomInset.current();
         if (inset <= 0.01f) {
             render.run();
@@ -267,14 +267,14 @@ public abstract class InGameHudMixin {
     }
 
     @Inject(method = "renderTextureOverlay", at = @At("HEAD"), cancellable = true)
-    private void onRenderOverlay(GuiGraphics context, ResourceLocation texture, float opacity, CallbackInfo ci) {
+    private void onRenderOverlay(GuiGraphicsExtractor context, Identifier texture, float opacity, CallbackInfo ci) {
         if (texture.getPath().contains("pumpkinblur") && NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.pumpkin.get()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$renderHud(GuiGraphics ctx, DeltaTracker counter, CallbackInfo ci) {
+    private void enough$renderHud(GuiGraphicsExtractor ctx, DeltaTracker counter, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         StencilUtil.resetRenderState();
 
@@ -302,7 +302,7 @@ public abstract class InGameHudMixin {
     }
 
     @Inject(method = "renderTabList", at = @At("HEAD"), cancellable = true)
-    private void enough$renderAnimatedVanillaPlayerList(GuiGraphics ctx, DeltaTracker counter, CallbackInfo ci) {
+    private void enough$renderAnimatedVanillaPlayerList(GuiGraphicsExtractor ctx, DeltaTracker counter, CallbackInfo ci) {
         Animations animations = Animations.active();
         if (animations == null || !animations.vanillaTabAnimation.get()) {
             return;
@@ -357,7 +357,7 @@ public abstract class InGameHudMixin {
     }
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
-    private void onRenderCrosshair(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void onRenderCrosshair(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         Crosshair module = ModuleManager.getInstance().get(Crosshair.class);
         boolean customEnabled = module != null && module.isEnabled();
         WebPanels webPanels = WebPanels.getInstance();
@@ -431,7 +431,7 @@ public abstract class InGameHudMixin {
     }
 
     @Unique
-    private static void enough$drawVanillaCrosshairMorph(GuiGraphics context,
+    private static void enough$drawVanillaCrosshairMorph(GuiGraphicsExtractor context,
                                                           float centerX, float centerY, float morph) {
         float targetRadius = 2.65f;
         float gap = 1.0f + (targetRadius - 1.0f) * morph;
@@ -462,7 +462,7 @@ public abstract class InGameHudMixin {
     }
 
     @Unique
-    private static void enough$drawCooldownCircle(GuiGraphics context, float x, float y,
+    private static void enough$drawCooldownCircle(GuiGraphicsExtractor context, float x, float y,
                                                    float radius, float lineWidth, int color, float progress) {
         if (((color >>> 24) & 0xFF) == 0) return;
         if (progress >= 1.0f) {
@@ -473,7 +473,7 @@ public abstract class InGameHudMixin {
     }
 
     @Unique
-    private static void enough$drawCsCrosshair(GuiGraphics context, Crosshair module,
+    private static void enough$drawCsCrosshair(GuiGraphicsExtractor context, Crosshair module,
                                                 float centerX, float centerY, float progress, float morph) {
         float gap = module.crossGap.get().floatValue();
         if (module.crossDynamic.get()) {
@@ -520,7 +520,7 @@ public abstract class InGameHudMixin {
     }
 
     @Unique
-    private static void enough$drawCrossArm(GuiGraphics context, float x, float y,
+    private static void enough$drawCrossArm(GuiGraphicsExtractor context, float x, float y,
                                              float width, float height, boolean outline,
                                              float outlineWidth, int outlineColor, int color) {
         if (outline && outlineWidth > 0f) {
