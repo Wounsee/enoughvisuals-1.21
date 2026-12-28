@@ -6,6 +6,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -91,9 +93,11 @@ public final class InventoryLayoutManager {
 
         List<String> encoded = new ArrayList<>(slotIds().size());
         try {
+            var registryOps = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
             for (int slotId : slotIds()) {
                 ItemStack stack = player.inventoryMenu.getSlot(slotId).getItem();
-                encoded.add(stack.isEmpty() ? "" : stack.save(player.registryAccess()).toString());
+                encoded.add(stack.isEmpty() ? "" : ItemStack.CODEC.encodeStart(registryOps, stack)
+                        .result().map(Tag::toString).orElse(""));
             }
         } catch (Exception exception) {
             return fail("Не удалось прочитать предметы");
@@ -395,7 +399,9 @@ public final class InventoryLayoutManager {
 
     private static String componentKey(ItemStack stack, LocalPlayer player) {
         try {
-            return stack.copyWithCount(1).save(player.registryAccess()).toString();
+            var registryOps = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            return ItemStack.CODEC.encodeStart(registryOps, stack.copyWithCount(1))
+                    .result().map(Tag::toString).orElse("");
         } catch (Exception ignored) {
             return stack.getItem().toString();
         }
@@ -444,8 +450,9 @@ public final class InventoryLayoutManager {
                 continue;
             }
             try {
-                result.add(ItemStack.parse(client.level.registryAccess(), TagParser.parseTag(encoded))
-                        .orElse(ItemStack.EMPTY));
+                var registryOps = client.level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+                Tag tag = TagParser.create(registryOps).parseFully(encoded);
+                result.add(ItemStack.CODEC.parse(registryOps, tag).result().orElse(ItemStack.EMPTY));
             } catch (Exception ignored) {
                 result.add(ItemStack.EMPTY);
             }
