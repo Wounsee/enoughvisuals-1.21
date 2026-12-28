@@ -2,10 +2,10 @@ package fun.enoughvisuals.port;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fun.enoughvisuals.port.api.Module;
@@ -51,49 +51,53 @@ public class JumpCircle extends Module {
 
    @EventHandler
    public void onRender3D(Render3DEvent render3DEvent) {
-      if (!this.items.isEmpty()) {
-         long longValue2 = System.currentTimeMillis();
-         this.items.removeIf(jumpCircleState -> longValue2 - jumpCircleState.timestamp > 1500L);
-         if (!this.items.isEmpty()) {
-            int intValue = fun.enoughvisuals.systems.modules.modules.client.CustomTheme.hudAccent() & 16777215;
-            int intValue2 = intValue >> 16 & 0xFF;
-            int intValue3 = intValue >> 8 & 0xFF;
-            int intValue4 = intValue & 0xFF;
-            BufferSource immediate = WorldRenderBuffer.getIMMEDIATE();
+      if (this.items.isEmpty()) return;
+      PoseStack matrices = render3DEvent.getMatrixStack();
+      SubmitNodeCollector collector = render3DEvent.getSubmitNodeCollector();
+      if (matrices == null || collector == null) return;
 
-            try {
-               VertexConsumer vertexConsumer2 = immediate.getBuffer(JumpCircleRenderLayer.getRENDER_LAYER());
-               PoseStack matrices = render3DEvent.getMatrixStack();
-               Vec3 vec3d3 = CLIENT.gameRenderer.getMainCamera().getPosition();
+      long now = System.currentTimeMillis();
+      this.items.removeIf(state -> now - state.timestamp > TIMESTAMP_2);
+      if (this.items.isEmpty()) return;
 
-               for (JumpCircle.JumpCircleState jumpCircleState2 : this.items) {
-                  long longValue3 = longValue2 - jumpCircleState2.timestamp;
-                  if (longValue3 >= 850L && !jumpCircleState2.flag) {
-                     jumpCircleState2.flexibleAnimation3.resolve2(0.0, 0.65, Easings.EASING_FUNCTION_6);
-                     jumpCircleState2.flexibleAnimation2.resolve2(1.35, 0.65, Easings.EASING_FUNCTION_6);
-                     jumpCircleState2.flag = true;
-                  }
+      int rgb = fun.enoughvisuals.systems.modules.modules.client.CustomTheme.hudAccent() & 0x00FFFFFF;
+      int red = (rgb >> 16) & 0xFF;
+      int green = (rgb >> 8) & 0xFF;
+      int blue = rgb & 0xFF;
+      Vec3 cameraPosition = CLIENT.gameRenderer.getMainCamera().getPosition();
 
-                  jumpCircleState2.flexibleAnimation.check();
-                  jumpCircleState2.flexibleAnimation2.check();
-                  jumpCircleState2.flexibleAnimation3.check();
-                  float floatValue = measure((float)jumpCircleState2.flexibleAnimation.getDoubleValue4());
-                  float floatValue2 = (float)jumpCircleState2.flexibleAnimation2.getDoubleValue4();
-                  float floatValue3 = measure((float)jumpCircleState2.flexibleAnimation3.getDoubleValue4());
-                  if (!(floatValue3 <= 0.002F) && !(floatValue2 <= 0.001F)) {
-                     int intValue5 = Math.max(0, Math.min(255, Math.round(floatValue3 * floatValue * 255.0F)));
-                     float floatValue4 = 1.95F * floatValue2 * floatValue;
-                     matrices.pushPose();
-                     matrices.translate(jumpCircleState2.vec3d.x - vec3d3.x, jumpCircleState2.vec3d.y - vec3d3.y, jumpCircleState2.vec3d.z - vec3d3.z);
-                     matrices.mulPose(Axis.XP.rotationDegrees(90.0F));
-                     Matrix4f matrix4f2 = matrices.last().pose();
-                     this.invoke(vertexConsumer2, matrix4f2, -floatValue4 * 0.5F, -floatValue4 * 0.5F, floatValue4, floatValue4, intValue2, intValue3, intValue4, intValue5);
-                     matrices.popPose();
-                  }
-               }
-            } finally {
-               WorldRenderBuffer.invoke();
-            }
+      for (JumpCircle.JumpCircleState state : this.items) {
+         long age = now - state.timestamp;
+         if (age >= TIMESTAMP_3 && !state.flag) {
+            state.flexibleAnimation3.resolve2(0.0, 0.65, Easings.EASING_FUNCTION_6);
+            state.flexibleAnimation2.resolve2(1.35, 0.65, Easings.EASING_FUNCTION_6);
+            state.flag = true;
+         }
+
+         state.flexibleAnimation.check();
+         state.flexibleAnimation2.check();
+         state.flexibleAnimation3.check();
+         float animation = measure((float) state.flexibleAnimation.getDoubleValue4());
+         float expansion = (float) state.flexibleAnimation2.getDoubleValue4();
+         float opacity = measure((float) state.flexibleAnimation3.getDoubleValue4());
+         if (opacity <= 0.002F || expansion <= 0.001F) continue;
+
+         int alpha = Math.max(0, Math.min(255, Math.round(opacity * animation * 255.0F)));
+         float diameter = FLOAT_VALUE * expansion * animation;
+         float left = -diameter * 0.5F;
+         float top = -diameter * 0.5F;
+         matrices.pushPose();
+         try {
+            matrices.translate(
+               state.vec3d.x - cameraPosition.x,
+               state.vec3d.y - cameraPosition.y,
+               state.vec3d.z - cameraPosition.z);
+            matrices.mulPose(Axis.XP.rotationDegrees(90.0F));
+            collector.submitCustomGeometry(matrices, JumpCircleRenderLayer.getRENDER_LAYER(),
+               (pose, vertexConsumer) -> this.invoke(vertexConsumer, pose.pose(),
+                  left, top, diameter, diameter, red, green, blue, alpha));
+         } finally {
+            matrices.popPose();
          }
       }
    }
