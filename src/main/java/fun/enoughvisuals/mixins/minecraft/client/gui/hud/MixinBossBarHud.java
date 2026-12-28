@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 
@@ -40,7 +40,7 @@ public class MixinBossBarHud {
      * used. Reporting the result lets client widgets avoid the same strip.
      */
     @Inject(method = "render", at = @At("HEAD"))
-    private void enough$reportOccupiedHeight(GuiGraphics context, CallbackInfo ci) {
+    private void enough$reportOccupiedHeight(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (events.isEmpty()) {
             return;
         }
