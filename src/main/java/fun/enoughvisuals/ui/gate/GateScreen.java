@@ -9,7 +9,8 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.util.Util;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -89,9 +90,9 @@ public final class GateScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         resolve();
-        super.renderBackground(ctx, mouseX, mouseY, delta);
+        super.extractBackground(ctx, mouseX, mouseY, delta);
 
         float sw = this.width;
         float sh = this.height;
@@ -126,10 +127,10 @@ public final class GateScreen extends Screen {
         float cardX = (sw - cardW) / 2f;
         float cardY = (sh - cardH) / 2f;
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(sw / 2f, sh / 2f, 0);
-        ctx.pose().scale(scale, scale, 1f);
-        ctx.pose().translate(-sw / 2f, -sh / 2f, 0);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(sw / 2f, sh / 2f);
+        ctx.pose().scale(scale, scale);
+        ctx.pose().translate(-sw / 2f, -sh / 2f);
 
         // soft shadow + card
         RenderUtil.drawRoundedRect(ctx, cardX, cardY + 5f, cardW, cardH, 20f, SHADOW);
@@ -174,7 +175,7 @@ public final class GateScreen extends Screen {
                 btnY + (btnH - CustomFontRenderer.getTextHeight(lblSize, FontWeight.SEMIBOLD)) / 2f,
                 lblSize, 0xFFFFFFFF, FontWeight.SEMIBOLD);
 
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
 
         // hover test (in unscaled virtual coords approximation)
         btnHover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
@@ -203,12 +204,13 @@ public final class GateScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && event.x() >= btnX && event.x() <= btnX + btnW
+                && event.y() >= btnY && event.y() <= btnY + btnH) {
             openLink();
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void openLink() {
