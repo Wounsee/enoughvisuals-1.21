@@ -3,7 +3,7 @@ package fun.enoughvisuals.systems.hud;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Magnetic HUD guides ported from expensive-latest's SnapManager. */
 public final class Grid {
@@ -98,7 +98,7 @@ public final class Grid {
         guides.add(new Guide(position, vertical, start, end));
     }
 
-    public static void render(GuiGraphics ctx, float delta, boolean dragging) {
+    public static void render(GuiGraphicsExtractor ctx, float delta, boolean dragging) {
         guideAlpha = RenderUtil.animate(guideAlpha,
                 dragging && snapping && !guides.isEmpty() ? 1f : 0f,
                 0.14f, RenderUtil.getFrameDelta());
@@ -108,8 +108,8 @@ public final class Grid {
         }
 
         float hudScale = HudElement.hudScale();
-        ctx.pose().pushPose();
-        ctx.pose().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(hudScale, hudScale);
         int color = RenderUtil.withAlpha(GUIDE_COLOR,
                 RenderUtil.easeOutQuad(guideAlpha) * 0.82f);
         for (Guide guide : guides) {
@@ -122,7 +122,7 @@ public final class Grid {
                         guide.end - guide.start, GUIDE_WIDTH, color);
             }
         }
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     public static void clear() {
