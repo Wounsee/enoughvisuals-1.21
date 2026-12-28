@@ -9,6 +9,7 @@ on:
       - "build.gradle"
       - "gradle.properties"
       - "cosmetic-build/**"
+      - ".github/workflows/port-26.3-compile.yml"
   workflow_dispatch:
 
 permissions:
