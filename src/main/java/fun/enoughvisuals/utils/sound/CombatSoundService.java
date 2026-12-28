@@ -3,7 +3,6 @@ package fun.enoughvisuals.utils.sound;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.modules.utils.KillSound;
 import fun.enoughvisuals.systems.modules.modules.visual.KillEffect;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -59,7 +58,7 @@ public final class CombatSoundService {
 
         boolean attackPressed = client.options.keyAttack.isDown();
         if (attackPressed && !lastAttackPressed && client.screen == null) {
-            if (client.mouseHandler != null && GLFW.glfwGetInputMode(client.getWindow().getWindow(), GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_DISABLED) {
+            if (client.mouseHandler != null && client.mouseHandler.isMouseGrabbed()) {
                 if (client.hitResult instanceof EntityHitResult hitResult) {
                     Entity target = hitResult.getEntity();
                     if (target instanceof LivingEntity) {
