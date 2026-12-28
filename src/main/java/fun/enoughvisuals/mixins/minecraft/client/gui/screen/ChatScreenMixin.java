@@ -17,7 +17,7 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -58,9 +58,9 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V",
             ordinal = 0))
-    private void enough$pushChatInputBackgroundAnimation(GuiGraphics ctx, int mx, int my, float delta, CallbackInfo ci) {
+    private void enough$pushChatInputBackgroundAnimation(GuiGraphicsExtractor ctx, int mx, int my, float delta, CallbackInfo ci) {
         enough$chatFieldBackgroundTransformPushed = false;
         Animations animations = Animations.active();
         if (animations == null) return;
@@ -76,10 +76,10 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V",
             ordinal = 0,
             shift = At.Shift.AFTER))
-    private void enough$popChatInputBackgroundAnimation(GuiGraphics ctx, int mx, int my, float delta, CallbackInfo ci) {
+    private void enough$popChatInputBackgroundAnimation(GuiGraphicsExtractor ctx, int mx, int my, float delta, CallbackInfo ci) {
         if (!enough$chatFieldBackgroundTransformPushed) return;
         ctx.pose().popPose();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
@@ -87,8 +87,8 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/components/EditBox;render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V"))
-    private void enough$pushChatInputAnimation(GuiGraphics ctx, int mx, int my, float delta, CallbackInfo ci) {
+            target = "Lnet/minecraft/client/gui/components/EditBox;render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"))
+    private void enough$pushChatInputAnimation(GuiGraphicsExtractor ctx, int mx, int my, float delta, CallbackInfo ci) {
         enough$chatFieldTransformPushed = false;
         Animations animations = Animations.active();
         if (input == null || animations == null) return;
@@ -104,9 +104,9 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/components/EditBox;render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+            target = "Lnet/minecraft/client/gui/components/EditBox;render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
             shift = At.Shift.AFTER))
-    private void enough$popChatInputAnimation(GuiGraphics ctx, int mx, int my, float delta, CallbackInfo ci) {
+    private void enough$popChatInputAnimation(GuiGraphicsExtractor ctx, int mx, int my, float delta, CallbackInfo ci) {
         if (!enough$chatFieldTransformPushed) return;
         ctx.pose().popPose();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
@@ -114,7 +114,7 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$render(GuiGraphics ctx, int mx, int my, float delta, CallbackInfo ci) {
+    private void enough$render(GuiGraphicsExtractor ctx, int mx, int my, float delta, CallbackInfo ci) {
         DragAndDrop dad = DragAndDrop.getInstance();
         if (!ContextMenu.isVisible()) {
             dad.updateHover(mx, my);
