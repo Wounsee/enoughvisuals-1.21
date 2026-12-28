@@ -178,6 +178,7 @@ public final class EnoughCore {
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             Particles.renderInWorld(context);
             JumpCircle.renderInWorld(context);
+            JumpEffect.renderInWorld(context);
         });
 
         WorldRenderEvents.BEFORE_ENTITIES.register(ShaderEspRenderer::beginWorldFrame);
@@ -189,7 +190,6 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(FriendMarker::renderInWorld);
         WorldRenderEvents.LAST.register(CustomHitbox::renderInWorld);
         WorldRenderEvents.LAST.register(WorldCubes::renderInWorld);
-        WorldRenderEvents.LAST.register(JumpEffect::renderInWorld);
         WorldRenderEvents.LAST.register(JumpCube::renderInWorld);
         WorldRenderEvents.LAST.register(Svetoch::renderInWorld);
         WorldRenderEvents.LAST.register(Trails::renderInWorld);
