@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.CursorTypes;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.resources.Identifier;
 
 public class DragAndDrop {
