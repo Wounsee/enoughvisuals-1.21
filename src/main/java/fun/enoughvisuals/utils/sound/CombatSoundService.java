@@ -3,15 +3,15 @@ package fun.enoughvisuals.utils.sound;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.modules.utils.KillSound;
 import fun.enoughvisuals.systems.modules.modules.visual.KillEffect;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
 
 public final class CombatSoundService {
     private CombatSoundService() {}
@@ -24,8 +24,8 @@ public final class CombatSoundService {
     private static final Map<Integer, Long> killPlayedAt = new HashMap<>();
 
     public static void recordAttackTarget(Entity target) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.player == null || client.world == null || !(target instanceof LivingEntity)) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.player == null || client.level == null || !(target instanceof LivingEntity)) {
             return;
         }
 
@@ -40,8 +40,8 @@ public final class CombatSoundService {
         KillEffect.rememberCandidate(target);
     }
 
-    public static void onClientTick(MinecraftClient client) {
-        if (client == null || client.player == null || client.world == null) {
+    public static void onClientTick(Minecraft client) {
+        if (client == null || client.player == null || client.level == null) {
             clear();
             return;
         }
@@ -57,10 +57,10 @@ public final class CombatSoundService {
 
         long now = System.currentTimeMillis();
 
-        boolean attackPressed = client.options.attackKey.isPressed();
-        if (attackPressed && !lastAttackPressed && client.currentScreen == null) {
-            if (client.mouse != null && GLFW.glfwGetInputMode(client.getWindow().getHandle(), GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_DISABLED) {
-                if (client.crosshairTarget instanceof EntityHitResult hitResult) {
+        boolean attackPressed = client.options.keyAttack.isDown();
+        if (attackPressed && !lastAttackPressed && client.screen == null) {
+            if (client.mouseHandler != null && GLFW.glfwGetInputMode(client.getWindow().getWindow(), GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_DISABLED) {
+                if (client.hitResult instanceof EntityHitResult hitResult) {
                     Entity target = hitResult.getEntity();
                     if (target instanceof LivingEntity) {
                         recordAttackTarget(target);
@@ -81,9 +81,9 @@ public final class CombatSoundService {
                 continue;
             }
 
-            Entity e = client.world.getEntityById(entityId);
+            Entity e = client.level.getEntity(entityId);
 
-            if (e instanceof LivingEntity living && (living.isDead() || living.getHealth() <= 0.0f)) {
+            if (e instanceof LivingEntity living && (living.isDeadOrDying() || living.getHealth() <= 0.0f)) {
                 if (effectEnabled) {
                     KillEffect.onKill(e, entityId);
                 }

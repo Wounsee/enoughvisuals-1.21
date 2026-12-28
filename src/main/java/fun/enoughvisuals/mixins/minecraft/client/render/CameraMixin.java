@@ -3,11 +3,11 @@ package fun.enoughvisuals.mixins.minecraft.client.render;
 import fun.enoughvisuals.systems.modules.modules.visual.Animations;
 import fun.enoughvisuals.systems.modules.modules.visual.FreeLook;
 import fun.enoughvisuals.systems.modules.modules.visual.NoFluid;
-import net.minecraft.block.enums.CameraSubmersionType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.world.BlockView;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.material.FogType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,8 +23,8 @@ public abstract class CameraMixin {
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
 
-    @Redirect(method = "update",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Camera;setRotation(FF)V"))
+    @Redirect(method = "setup",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
     private void enough$applyFreeLookRotation(Camera camera, float yaw, float pitch) {
         if (FreeLook.isActive()) {
             setRotation(FreeLook.cameraYaw(), FreeLook.cameraPitch());
@@ -33,8 +33,8 @@ public abstract class CameraMixin {
         }
     }
 
-    @Inject(method = "update", at = @At("HEAD"))
-    private void enough$updatePerspectiveAnimation(BlockView area, Entity focusedEntity,
+    @Inject(method = "setup", at = @At("HEAD"))
+    private void enough$updatePerspectiveAnimation(BlockGetter area, Entity focusedEntity,
                                                    boolean thirdPerson, boolean inverseView,
                                                    float tickDelta, CallbackInfo ci) {
         Animations animations = Animations.active();
@@ -43,31 +43,31 @@ public abstract class CameraMixin {
         }
     }
 
-    @ModifyArg(method = "update",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Camera;clipToSpace(F)F"),
+    @ModifyArg(method = "setup",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"),
             index = 0)
     private float enough$animatePerspectiveDistance(float distance) {
         Animations animations = Animations.active();
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (animations == null || !animations.perspectiveAnimation.get()
                 || client == null || client.options == null
-                || client.options.getPerspective().isFirstPerson()) {
+                || client.options.getCameraType().isFirstPerson()) {
             return distance;
         }
         return animations.perspectiveDistance(distance);
     }
 
-    @Inject(method = "getSubmersionType", at = @At("RETURN"), cancellable = true)
-    private void enough$rewriteSubmersionType(CallbackInfoReturnable<CameraSubmersionType> cir) {
+    @Inject(method = "getFluidInCamera", at = @At("RETURN"), cancellable = true)
+    private void enough$rewriteSubmersionType(CallbackInfoReturnable<FogType> cir) {
         NoFluid mod = NoFluid.getInstance();
         if (mod == null || !mod.isEnabled()) {
             return;
         }
-        CameraSubmersionType type = cir.getReturnValue();
-        if (type == CameraSubmersionType.WATER && mod.shouldHideWater()) {
-            cir.setReturnValue(CameraSubmersionType.NONE);
-        } else if (type == CameraSubmersionType.LAVA && mod.shouldHideLava()) {
-            cir.setReturnValue(CameraSubmersionType.NONE);
+        FogType type = cir.getReturnValue();
+        if (type == FogType.WATER && mod.shouldHideWater()) {
+            cir.setReturnValue(FogType.NONE);
+        } else if (type == FogType.LAVA && mod.shouldHideLava()) {
+            cir.setReturnValue(FogType.NONE);
         }
     }
 }

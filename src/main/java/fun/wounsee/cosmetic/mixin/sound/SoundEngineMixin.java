@@ -1,5 +1,8 @@
 package fun.wounsee.cosmetic.mixin.sound;
 
+import ChannelAccess;
+import SoundBufferLibrary;
+import SoundEngineExecutor;
 import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.audio.Library;
 import com.mojang.blaze3d.audio.Listener;

@@ -1,27 +1,27 @@
 package fun.enoughvisuals.mixins.accessors;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.session.ProfileKeys;
-import net.minecraft.client.session.Session;
-import net.minecraft.client.gl.Framebuffer;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
+import net.minecraft.client.multiplayer.ProfileKeyPairManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(MinecraftClient.class)
+@Mixin(Minecraft.class)
 public interface MinecraftClientAccessor {
-    @Accessor("itemUseCooldown")
+    @Accessor("rightClickDelay")
     void setItemUseCooldown(int itemUseCooldown);
 
     @Mutable
-    @Accessor("session")
-    void enough$setSession(Session session);
+    @Accessor("user")
+    void enough$setSession(User session);
 
     @Mutable
-    @Accessor("profileKeys")
-    void enough$setProfileKeys(ProfileKeys profileKeys);
+    @Accessor("profileKeyPairManager")
+    void enough$setProfileKeys(ProfileKeyPairManager profileKeys);
 
     @Mutable
-    @Accessor("framebuffer")
-    void enough$setFramebuffer(Framebuffer framebuffer);
+    @Accessor("mainRenderTarget")
+    void enough$setFramebuffer(RenderTarget framebuffer);
 }

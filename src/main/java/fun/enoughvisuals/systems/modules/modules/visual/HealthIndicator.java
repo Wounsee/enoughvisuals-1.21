@@ -5,7 +5,7 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 
 @Register(name = "Health Indicator", id = "health_indicator", description = "Отображает HP игрока, которого вы атаковали", category = Category.VISUAL)
 public class HealthIndicator extends Module {
@@ -22,7 +22,7 @@ public class HealthIndicator extends Module {
     public final BooleanSetting colorByHp = add(new BooleanSetting("Цвет по HP", "color_by_hp", "Окрашивать HP в зависимости от здоровья цели", true));
     public final BooleanSetting hpPrefix = add(new BooleanSetting("Префикс HP", "hp_prefix", "Показывать текст 'HP' перед цифрой", false));
 
-    private volatile PlayerEntity target = null;
+    private volatile Player target = null;
     private volatile long lastAttackMs = 0L;
 
     public HealthIndicator() {
@@ -33,7 +33,7 @@ public class HealthIndicator extends Module {
         return INSTANCE;
     }
 
-    public void recordAttack(PlayerEntity victim) {
+    public void recordAttack(Player victim) {
         if (victim == null) {
             return;
         }
@@ -42,7 +42,7 @@ public class HealthIndicator extends Module {
     }
 
     public boolean hasActiveTarget() {
-        PlayerEntity t = this.target;
+        Player t = this.target;
         if (t == null) {
             return false;
         }
@@ -57,7 +57,7 @@ public class HealthIndicator extends Module {
         if (!hasActiveTarget()) {
             return "";
         }
-        PlayerEntity t = this.target;
+        Player t = this.target;
         if (t == null) {
             return "";
         }
@@ -73,7 +73,7 @@ public class HealthIndicator extends Module {
         if (!colorByHp.get()) {
             return 0xFFFFFFFF;
         }
-        PlayerEntity t = this.target;
+        Player t = this.target;
         if (t == null) {
             return 0xFFFFFFFF;
         }

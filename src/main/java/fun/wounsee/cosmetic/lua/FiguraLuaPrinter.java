@@ -6,6 +6,8 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.EntityType;
+import LuaError;
+import Varargs;
 import fun.wounsee.cosmetic.CosmeticMod;
 import fun.wounsee.cosmetic.avatar.Avatar;
 import fun.wounsee.cosmetic.config.Configs;

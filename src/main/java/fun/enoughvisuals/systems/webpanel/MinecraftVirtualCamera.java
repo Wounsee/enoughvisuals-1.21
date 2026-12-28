@@ -1,11 +1,10 @@
 package fun.enoughvisuals.systems.webpanel;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.stb.STBIWriteCallback;
@@ -18,6 +17,7 @@ import java.util.Base64;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.client.Minecraft;
 
 /**
  * Captures the already-rendered first-person Minecraft framebuffer for an
@@ -36,7 +36,7 @@ public final class MinecraftVirtualCamera {
     });
     private static final AtomicBoolean ENCODING = new AtomicBoolean();
 
-    private static SimpleFramebuffer captureFramebuffer;
+    private static TextureTarget captureFramebuffer;
     private static long lastCaptureNanos;
     private static volatile String latestFrameDataUrl;
     private static volatile long latestFrameSequence;
@@ -58,9 +58,9 @@ public final class MinecraftVirtualCamera {
 
     /** Copies either the world-only stage or the final GUI stage into the browser stream. */
     public static void captureFrame(boolean guiStage) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         WebPanels webPanels = WebPanels.getInstance();
-        if (client == null || client.world == null || client.player == null
+        if (client == null || client.level == null || client.player == null
                 || webPanels == null || !webPanels.needsVirtualCameraFrames()) return;
         if (webPanels.streamVirtualCameraGui() != guiStage) return;
         if (!RenderSystem.isOnRenderThread() || ENCODING.get()) return;
@@ -69,22 +69,22 @@ public final class MinecraftVirtualCamera {
         if (now - lastCaptureNanos < FRAME_INTERVAL_NANOS) return;
         lastCaptureNanos = now;
 
-        Framebuffer source = client.getFramebuffer();
+        RenderTarget source = client.getMainRenderTarget();
         int oldReadFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int oldDrawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldPackAlignment = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
         try {
             ensureFramebuffer();
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.fbo);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, captureFramebuffer.fbo);
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, captureFramebuffer.frameBufferId);
             GL30.glBlitFramebuffer(
-                    0, 0, source.textureWidth, source.textureHeight,
+                    0, 0, source.width, source.height,
                     0, 0, WIDTH, HEIGHT,
                     GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
 
             ByteBuffer pixels = MemoryUtil.memAlloc(WIDTH * HEIGHT * 3);
             try {
-                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, captureFramebuffer.fbo);
+                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, captureFramebuffer.frameBufferId);
                 GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
                 GL11.glReadPixels(0, 0, WIDTH, HEIGHT, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, pixels);
 
@@ -107,12 +107,12 @@ public final class MinecraftVirtualCamera {
 
     private static void ensureFramebuffer() {
         if (captureFramebuffer != null
-                && captureFramebuffer.textureWidth == WIDTH
-                && captureFramebuffer.textureHeight == HEIGHT
-                && captureFramebuffer.useDepthAttachment) return;
-        if (captureFramebuffer != null) captureFramebuffer.delete();
-        captureFramebuffer = new SimpleFramebuffer(WIDTH, HEIGHT, true);
-        captureFramebuffer.setTexFilter(GL11.GL_LINEAR);
+                && captureFramebuffer.width == WIDTH
+                && captureFramebuffer.height == HEIGHT
+                && captureFramebuffer.useDepth) return;
+        if (captureFramebuffer != null) captureFramebuffer.destroyBuffers();
+        captureFramebuffer = new TextureTarget(WIDTH, HEIGHT, true);
+        captureFramebuffer.setFilterMode(GL11.GL_LINEAR);
     }
 
     private static void encodeFrame(byte[] rawBottomUp) {

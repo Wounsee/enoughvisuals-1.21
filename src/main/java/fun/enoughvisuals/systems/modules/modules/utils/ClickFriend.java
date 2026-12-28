@@ -6,9 +6,9 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 
 @Register(
@@ -30,12 +30,12 @@ public class ClickFriend extends Module {
 
     @Override
     public void onTick() {
-        if (!isInGame() || mc.currentScreen != null) {
+        if (!isInGame() || mc.screen != null) {
             bindPressed = false;
             return;
         }
 
-        long window = mc.getWindow().getHandle();
+        long window = mc.getWindow().getWindow();
         boolean pressed = isBindPressed(window);
         if (!pressed) {
             bindPressed = false;
@@ -48,12 +48,12 @@ public class ClickFriend extends Module {
 
         bindPressed = true;
 
-        if (!(mc.crosshairTarget instanceof EntityHitResult hitResult)) {
+        if (!(mc.hitResult instanceof EntityHitResult hitResult)) {
             return;
         }
 
         Entity entity = hitResult.getEntity();
-        if (!(entity instanceof PlayerEntity playerEntity)) {
+        if (!(entity instanceof Player playerEntity)) {
             return;
         }
 

@@ -1,5 +1,7 @@
 package fun.wounsee.cosmetic.parsers;
 
+import CompoundTag;
+import ListTag;
 import com.google.gson.*;
 import net.minecraft.nbt.*;
 import fun.wounsee.cosmetic.CosmeticMod;

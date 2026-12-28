@@ -1,14 +1,13 @@
 package fun.enoughvisuals.utils.player;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ServerInfo;
-
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
 
 public class ServerUtil {
 
@@ -34,23 +33,23 @@ public class ServerUtil {
     }
 
     private static HostInfo currentHost() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.isInSingleplayer()) return HostInfo.NONE;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.isLocalServer()) return HostInfo.NONE;
 
-        ServerInfo entry = mc.getCurrentServerEntry();
-        if (entry != null && entry.address != null) {
-            return hostInfo(entry.address, true);
+        ServerData entry = mc.getCurrentServer();
+        if (entry != null && entry.ip != null) {
+            return hostInfo(entry.ip, true);
         }
 
-        var handler = mc.getNetworkHandler();
+        var handler = mc.getConnection();
         if (handler == null) return HostInfo.NONE;
 
-        ServerInfo handlerInfo = handler.getServerInfo();
-        if (handlerInfo != null && handlerInfo.address != null) {
-            return hostInfo(handlerInfo.address, true);
+        ServerData handlerInfo = handler.getServerData();
+        if (handlerInfo != null && handlerInfo.ip != null) {
+            return hostInfo(handlerInfo.ip, true);
         }
 
-        SocketAddress peer = handler.getConnection().getAddress();
+        SocketAddress peer = handler.getConnection().getRemoteAddress();
         if (peer instanceof InetSocketAddress isa && isa.getHostString() != null) {
             return hostInfo(isa.getHostString(), false);
         }

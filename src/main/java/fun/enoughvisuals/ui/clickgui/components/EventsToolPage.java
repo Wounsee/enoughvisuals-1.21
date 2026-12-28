@@ -12,13 +12,13 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import net.minecraft.client.gui.GuiGraphics;
 
 /** Polished two-column event browser inspired by the standalone Events surface. */
 public final class EventsToolPage {
@@ -54,7 +54,7 @@ public final class EventsToolPage {
         scroll = scrollTarget = 0f;
     }
 
-    public void render(DrawContext context, float x, float y, float width, float height, float scale,
+    public void render(GuiGraphics context, float x, float y, float width, float height, float scale,
                        int mouseX, int mouseY, float alpha) {
         this.x = x;
         this.y = y;
@@ -93,7 +93,7 @@ public final class EventsToolPage {
                 RenderUtil.withAlpha(MenuScreen.CARD_BG, 0.89f * pageAlpha));
         renderServerHeader(context, panelX, panelY, panelWidth, scale, pageAlpha);
 
-        context.draw();
+        context.flush();
         StencilUtil.enableScissor(cardsX, cardsY, cardsWidth, cardsHeight);
         if (events.isEmpty()) {
             renderEmpty(context, cardsX, cardsY, cardsWidth, cardsHeight,
@@ -110,12 +110,12 @@ public final class EventsToolPage {
                         mouseX, mouseY, pageAlpha * reveal);
             }
         }
-        context.draw();
+        context.flush();
         StencilUtil.disableScissor();
         renderScrollbar(context, panelX, cardsY, panelWidth, cardsHeight, pageAlpha);
     }
 
-    private void renderHeader(DrawContext context, float x, float y, float width, float scale,
+    private void renderHeader(GuiGraphics context, float x, float y, float width, float scale,
                               int mouseX, int mouseY, float alpha) {
         float tabsH = TAB_HEIGHT * scale;
         headerWidth = Math.max(0f, width - 8f * scale);
@@ -143,7 +143,7 @@ public final class EventsToolPage {
         }
     }
 
-    private void renderServerHeader(DrawContext context, float x, float y, float width, float scale, float alpha) {
+    private void renderServerHeader(GuiGraphics context, float x, float y, float width, float scale, float alpha) {
         EventFeedService service = EventFeedService.getInstance();
         String prefix = ClientLanguage.text("ui.events.server", "Сервер: ");
         String provider = service.currentProviderName();
@@ -169,7 +169,7 @@ public final class EventsToolPage {
                         RenderUtil.getAlpha(MenuScreen.SEPARATOR) * alpha));
     }
 
-    private void renderCard(DrawContext context, EventItem item, float x, float y, float width, float height,
+    private void renderCard(GuiGraphics context, EventItem item, float x, float y, float width, float height,
                             float scale, int mouseX, int mouseY, float alpha) {
         boolean hovered = hit(mouseX, mouseY, x, y, width, height);
         float hover = RenderUtil.animate(hoverAnimations.getOrDefault(item.key(), 0f), hovered ? 1f : 0f,
@@ -245,24 +245,24 @@ public final class EventsToolPage {
             float pressScale = 1f - 0.02f * pressed;
             float centerX = buttonX + actionSize * 0.5f;
             float centerY = buttonY + actionSize * 0.5f;
-            context.getMatrices().push();
-            context.getMatrices().translate(centerX, centerY, 0f);
-            context.getMatrices().scale(pressScale, pressScale, 1f);
-            context.getMatrices().translate(-centerX, -centerY, 0f);
+            context.pose().pushPose();
+            context.pose().translate(centerX, centerY, 0f);
+            context.pose().scale(pressScale, pressScale, 1f);
+            context.pose().translate(-centerX, -centerY, 0f);
             float iconSize = 16f * scale;
             CustomFontRenderer.drawCenteredText(context, actionIcon, centerX,
                     centeredTextY(buttonY, actionSize, iconSize, FontWeight.SOLAR_ICONS),
                     iconSize, RenderUtil.withAlpha(MenuScreen.TEXT_DARK,
                             (action == EventAction.CURRENT ? 0.78f : 0.90f + (actionHovered ? 0.10f : 0f)) * alpha),
                     FontWeight.SOLAR_ICONS);
-            context.getMatrices().pop();
+            context.pose().popPose();
             if (action == EventAction.CONNECT || action == EventAction.WAYPOINT) {
                 actionBounds.put(item.key(), new Bounds(buttonX, buttonY, actionSize, actionSize));
             }
         }
     }
 
-    private void renderEmpty(DrawContext context, float x, float y, float width, float height, float scale,
+    private void renderEmpty(GuiGraphics context, float x, float y, float width, float height, float scale,
                              int mouseX, int mouseY, float alpha) {
         EventFeedService service = EventFeedService.getInstance();
         float centerX = x + width * 0.5f;
@@ -322,7 +322,7 @@ public final class EventsToolPage {
         refreshBounds = new Bounds(buttonX, buttonY, buttonWidth, buttonHeight);
     }
 
-    private void renderScrollbar(DrawContext context, float x, float y, float width, float height, float alpha) {
+    private void renderScrollbar(GuiGraphics context, float x, float y, float width, float height, float alpha) {
         if (maxScroll <= 0.5f) return;
         float trackHeight = height - 8f * scale;
         float thumbHeight = Math.max(22f * scale, trackHeight * height / (height + maxScroll));

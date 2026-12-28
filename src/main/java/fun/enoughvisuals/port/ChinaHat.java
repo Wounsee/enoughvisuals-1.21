@@ -1,18 +1,18 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.MatrixStack.Entry;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.port.api.Module;
 import fun.enoughvisuals.port.api.ModuleRegister;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.state.PlayerRenderState;
 
 @ModuleRegister(
    name = "ChinaHat",
@@ -72,10 +72,10 @@ public final class ChinaHat extends Module {
    }
 
    public static void renderForPlayer(
-      PlayerEntityRenderState playerEntityRenderState,
-      PlayerEntityModel playerEntityModel,
-      MatrixStack matrixStack,
-      VertexConsumerProvider vertexConsumerProvider,
+      PlayerRenderState playerEntityRenderState,
+      PlayerModel playerEntityModel,
+      PoseStack matrixStack,
+      MultiBufferSource vertexConsumerProvider,
       int i
    ) {
       ChinaHat chinaHat = VisualPortRegistry.chinaHat;
@@ -85,34 +85,34 @@ public final class ChinaHat extends Module {
    }
 
    private void invoke(
-      PlayerEntityRenderState playerEntityRenderState,
-      PlayerEntityModel playerEntityModel,
-      MatrixStack matrixStack,
-      VertexConsumerProvider vertexConsumerProvider
+      PlayerRenderState playerEntityRenderState,
+      PlayerModel playerEntityModel,
+      PoseStack matrixStack,
+      MultiBufferSource vertexConsumerProvider
    ) {
       if (this.enabled
          && CLIENT != null
-         && CLIENT.world != null
+         && CLIENT.level != null
          && CLIENT.player != null
          && playerEntityRenderState != null
          && playerEntityModel != null
          && matrixStack != null
          && vertexConsumerProvider != null) {
          if (playerEntityRenderState.id == CLIENT.player.getId()) {
-            if (CLIENT.options.getPerspective() != Perspective.FIRST_PERSON) {
-               if (!playerEntityRenderState.spectator && !playerEntityRenderState.invisible && !playerEntityRenderState.invisibleToPlayer) {
+            if (CLIENT.options.getCameraType() != CameraType.FIRST_PERSON) {
+               if (!playerEntityRenderState.isSpectator && !playerEntityRenderState.isInvisible && !playerEntityRenderState.isInvisibleToPlayer) {
                   float floatValue = this.springAnimation.measure(1.0F, SPRING_SPEC);
                   if (!(floatValue <= 0.001F)) {
-                     this.chinaHatState.invoke(playerEntityRenderState.age);
-                     Entry entry = matrixStack.peek();
-                     this.matrix4f.set(entry.getPositionMatrix());
-                     this.matrix3f.set(entry.getNormalMatrix());
+                     this.chinaHatState.invoke(playerEntityRenderState.ageInTicks);
+                     Pose entry = matrixStack.last();
+                     this.matrix4f.set(entry.pose());
+                     this.matrix3f.set(entry.normal());
 
                      try {
                         this.invoke2(playerEntityModel.head, matrixStack);
-                        Entry entry2 = matrixStack.peek();
-                        Matrix4f matrix4f2 = entry2.getPositionMatrix();
-                        Matrix3f matrix3f2 = entry2.getNormalMatrix();
+                        Pose entry2 = matrixStack.last();
+                        Matrix4f matrix4f2 = entry2.pose();
+                        Matrix3f matrix3f2 = entry2.normal();
                         VertexConsumer vertexConsumer2 = vertexConsumerProvider.getBuffer(ChinaHatRenderLayer.getRENDER_LAYER());
                         this.invoke3(vertexConsumer2, matrix4f2, matrix3f2, floatValue);
                         this.invoke4(vertexConsumer2, matrix4f2, matrix3f2, floatValue, false);
@@ -122,8 +122,8 @@ public final class ChinaHat extends Module {
                         this.invoke4(vertexConsumer3, matrix4f2, matrix3f2, floatValue, true);
                         this.invoke7(vertexConsumer3, matrix4f2, matrix3f2, floatValue);
                      } finally {
-                        entry.getPositionMatrix().set(this.matrix4f);
-                        entry.getNormalMatrix().set(this.matrix3f);
+                        entry.pose().set(this.matrix4f);
+                        entry.normal().set(this.matrix3f);
                      }
                   }
                }
@@ -132,11 +132,11 @@ public final class ChinaHat extends Module {
       }
    }
 
-   private void invoke2(ModelPart modelPart, MatrixStack matrixStack) {
-      matrixStack.translate(modelPart.pivotX * 0.0625F, modelPart.pivotY * 0.0625F, modelPart.pivotZ * 0.0625F);
-      if (modelPart.pitch != 0.0F || modelPart.yaw != 0.0F || modelPart.roll != 0.0F) {
-         this.quaternionf.rotationZYX(modelPart.roll, modelPart.yaw, modelPart.pitch);
-         matrixStack.multiply(this.quaternionf);
+   private void invoke2(ModelPart modelPart, PoseStack matrixStack) {
+      matrixStack.translate(modelPart.x * 0.0625F, modelPart.y * 0.0625F, modelPart.z * 0.0625F);
+      if (modelPart.xRot != 0.0F || modelPart.yRot != 0.0F || modelPart.zRot != 0.0F) {
+         this.quaternionf.rotationZYX(modelPart.zRot, modelPart.yRot, modelPart.xRot);
+         matrixStack.mulPose(this.quaternionf);
       }
 
       if (modelPart.xScale != 1.0F || modelPart.yScale != 1.0F || modelPart.zScale != 1.0F) {
@@ -748,10 +748,10 @@ public final class ChinaHat extends Module {
       float floatValue70 = matrix3f.m01() * i + matrix3f.m11() * j + matrix3f.m21() * k;
       float floatValue71 = matrix3f.m02() * i + matrix3f.m12() * j + matrix3f.m22() * k;
       float floatValue72 = measure(floatValue69 * floatValue69 + floatValue70 * floatValue70 + floatValue71 * floatValue71);
-      vertexConsumer.vertex(floatValue66, floatValue67, floatValue68)
-         .texture(l, m)
-         .color(n, o, p, compute(Math.round(measure2(q, 0.0F, 1.0F) * 255.0F)))
-         .normal(floatValue69 * floatValue72, floatValue70 * floatValue72, floatValue71 * floatValue72);
+      vertexConsumer.addVertex(floatValue66, floatValue67, floatValue68)
+         .setUv(l, m)
+         .setColor(n, o, p, compute(Math.round(measure2(q, 0.0F, 1.0F) * 255.0F)))
+         .setNormal(floatValue69 * floatValue72, floatValue70 * floatValue72, floatValue71 * floatValue72);
    }
 
    private static float measure(float f) {

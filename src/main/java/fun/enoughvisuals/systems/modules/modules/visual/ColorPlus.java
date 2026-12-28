@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 @Register(name = "ColorPlus", id = "color_plus", description = "Кинематографичная цветокоррекция", category = Category.VISUAL)
 public final class ColorPlus extends Module {
@@ -33,12 +33,12 @@ public final class ColorPlus extends Module {
 
     public static void renderExact() {
         ColorPlus module = active();
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (module == null || client.world == null || client.player == null || client.getFramebuffer() == null
+        Minecraft client = Minecraft.getInstance();
+        if (module == null || client.level == null || client.player == null || client.getMainRenderTarget() == null
                 || client.getWindow() == null) return;
-        int width = client.getWindow().getFramebufferWidth();
-        int height = client.getWindow().getFramebufferHeight();
-        int texture = client.getFramebuffer().getColorAttachment();
+        int width = client.getWindow().getWidth();
+        int height = client.getWindow().getHeight();
+        int texture = client.getMainRenderTarget().getColorTextureId();
         if (texture <= 0 || width <= 1 || height <= 1) return;
 
         Values values = module.values();

@@ -8,9 +8,8 @@ import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.HitRangeCircleRenderer;
-import net.minecraft.entity.player.PlayerEntity;
-
 import java.util.Arrays;
+import net.minecraft.world.entity.player.Player;
 
 @Register(name = "Hit Range", id = "hit_range", description = "Отображает радиус удара вокруг игроков", category = Category.VISUAL)
 public class HitRange extends Module {
@@ -36,7 +35,7 @@ public class HitRange extends Module {
 
     public final SliderSetting circleSegments = add(new SliderSetting("Сегменты круга", "circle_segments", "Количество сегментов для отрисовки круга", 60.0, 3.0, 180.0, 1.0));
 
-    private PlayerEntity nearest;
+    private Player nearest;
 
     public HitRange() {
         INSTANCE = this;
@@ -65,11 +64,11 @@ public class HitRange extends Module {
         };
     }
 
-    public PlayerEntity getNearest() {
+    public Player getNearest() {
         return nearest;
     }
 
-    public void setNearest(PlayerEntity nearest) {
+    public void setNearest(Player nearest) {
         this.nearest = nearest;
     }
 
@@ -80,13 +79,13 @@ public class HitRange extends Module {
             return;
         }
 
-        PlayerEntity closest = null;
+        Player closest = null;
         double minDist = maxSearchDistance.get();
         double minDistSq = minDist * minDist;
 
-        for (PlayerEntity player : mc.world.getPlayers()) {
+        for (Player player : mc.level.players()) {
             if (player == mc.player) continue;
-            double distSq = player.squaredDistanceTo(mc.player);
+            double distSq = player.distanceToSqr(mc.player);
             if (distSq < minDistSq) {
                 minDistSq = distSq;
                 closest = player;

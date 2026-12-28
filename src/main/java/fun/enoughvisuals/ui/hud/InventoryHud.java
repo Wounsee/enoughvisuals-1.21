@@ -5,10 +5,10 @@ import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.GuiAlphaLayer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
 /** Borderless 9-column inventory grid from the Main/HUD Figma frame. */
 public final class InventoryHud extends HudElement {
@@ -33,13 +33,13 @@ public final class InventoryHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         float s = HudDesign.scale(scale);
         int rows = hotbar.get() ? 4 : 3;
-        PlayerInventory inventory = client.player.getInventory();
+        Inventory inventory = client.player.getInventory();
 
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < 9; column++) {
@@ -54,7 +54,7 @@ public final class InventoryHud extends HudElement {
             for (int row = 0; row < rows; row++) {
                 for (int column = 0; column < 9; column++) {
                     int index = row < 3 ? 9 + row * 9 + column : column;
-                    ItemStack stack = inventory.getStack(index);
+                    ItemStack stack = inventory.getItem(index);
                     if (stack.isEmpty()) continue;
                     float slotX = x + column * (SLOT + GAP) * s;
                     float slotY = y + row * (SLOT + GAP) * s;
@@ -64,17 +64,17 @@ public final class InventoryHud extends HudElement {
         });
     }
 
-    private static void drawSlot(DrawContext ctx, float x, float y, float size, float alpha) {
+    private static void drawSlot(GuiGraphics ctx, float x, float y, float size, float alpha) {
         HudDesign.drawItemSlot(ctx, x, y, size, alpha, false);
     }
 
-    private static void drawStack(DrawContext ctx, MinecraftClient client, ItemStack stack,
+    private static void drawStack(GuiGraphics ctx, Minecraft client, ItemStack stack,
                                   float x, float y, float scale) {
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(x, y, 30f);
-        ctx.getMatrices().scale(scale, scale, 1f);
-        ctx.drawItem(stack, 0, 0);
-        ctx.drawStackOverlay(client.textRenderer, stack, 0, 0);
-        ctx.getMatrices().pop();
+        ctx.pose().pushPose();
+        ctx.pose().translate(x, y, 30f);
+        ctx.pose().scale(scale, scale, 1f);
+        ctx.renderItem(stack, 0, 0);
+        ctx.renderItemDecorations(client.font, stack, 0, 0);
+        ctx.pose().popPose();
     }
 }

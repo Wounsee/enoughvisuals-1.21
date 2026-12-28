@@ -4,35 +4,35 @@ import fun.enoughvisuals.systems.modules.modules.utils.HitSound;
 import fun.enoughvisuals.systems.modules.modules.utils.FakePlayer;
 import fun.enoughvisuals.systems.modules.modules.utils.LockSlot;
 import fun.enoughvisuals.systems.modules.modules.visual.HitParticles;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.Hand;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(ClientPlayerEntity.class)
+@Mixin(LocalPlayer.class)
 public class MixinClientPlayerEntity {
 
-    @Inject(method = "swingHand", at = @At("HEAD"))
-    private void onSwingHand(Hand hand, CallbackInfo ci) {
+    @Inject(method = "swing", at = @At("HEAD"))
+    private void onSwingHand(InteractionHand hand, CallbackInfo ci) {
         if (FakePlayer.shouldSuppressSwingHitModules()) return;
-        if (net.minecraft.client.MinecraftClient.getInstance().crosshairTarget instanceof EntityHitResult hitResult) {
+        if (net.minecraft.client.Minecraft.getInstance().hitResult instanceof EntityHitResult hitResult) {
             HitSound.playHit();
             HitParticles.onHit(hitResult.getEntity());
         }
     }
 
-    @Inject(method = "dropSelectedItem", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)
     private void onDropSelectedItem(boolean entireStack, CallbackInfoReturnable<Boolean> cir) {
         LockSlot module = LockSlot.getInstance();
-        ClientPlayerEntity player = (ClientPlayerEntity) (Object) this;
+        LocalPlayer player = (LocalPlayer) (Object) this;
 
         if (module != null && module.isEnabled()) {
             // Проверяем выбранный слот в хотбаре
-            if (module.isLocked(player.getInventory().selectedSlot)) {
+            if (module.isLocked(player.getInventory().selected)) {
                 cir.setReturnValue(false); // Отменяем выбрасывание
             }
         }

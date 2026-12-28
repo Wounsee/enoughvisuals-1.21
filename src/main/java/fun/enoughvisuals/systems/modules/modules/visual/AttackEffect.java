@@ -7,7 +7,7 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 
 @Register(name = "Attack Effect", id = "attack_effect", description = "Эффект в точке удара", category = Category.VISUAL)
@@ -69,9 +69,9 @@ public final class AttackEffect extends Module {
     public static void renderInWorld(WorldRenderContext context) {
         AttackEffect module = INSTANCE;
         if (module == null || !module.isEnabled() || !matricesReady || context == null || context.camera() == null
-                || mc.world == null || mc.player == null) return;
+                || mc.level == null || mc.player == null) return;
         module.syncSettings();
-        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getTickDelta(true);
+        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getGameTimeDeltaPartialTick(true);
         fun.enoughvisuals.port.WorldRenderCapture capture = new fun.enoughvisuals.port.WorldRenderCapture(
                 context.camera(), new Matrix4f(POSITION), new Matrix4f(PROJECTION));
         module.renderer.onWorldRenderContext(new fun.enoughvisuals.port.WorldRenderContextEvent(

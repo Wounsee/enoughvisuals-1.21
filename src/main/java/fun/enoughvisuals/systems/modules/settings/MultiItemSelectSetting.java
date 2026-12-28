@@ -1,16 +1,15 @@
 package fun.enoughvisuals.systems.modules.settings;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public class MultiItemSelectSetting extends Setting<Set<String>> {
     public record ItemOption(String id, String label) {}
@@ -31,8 +30,8 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
 
     private static List<ItemOption> buildOptions() {
         List<ItemOption> out = new ArrayList<>();
-        for (Identifier key : Registries.ITEM.getIds()) {
-            Item item = Registries.ITEM.get(key);
+        for (ResourceLocation key : BuiltInRegistries.ITEM.keySet()) {
+            Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
             out.add(new ItemOption(key.toString(), item.getName().getString()));
         }
@@ -56,9 +55,9 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
     }
 
     public ItemStack getItemStack(String itemId) {
-        Identifier id = Identifier.tryParse(itemId);
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
-        Item item = Registries.ITEM.get(id);
+        Item item = BuiltInRegistries.ITEM.getValue(id);
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 

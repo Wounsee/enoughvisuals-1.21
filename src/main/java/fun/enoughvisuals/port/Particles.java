@@ -5,31 +5,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.Generated;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.MatrixStack.Entry;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.entity.projectile.TridentEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.Heightmap.Type;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.port.api.Module;
 import fun.enoughvisuals.port.api.ModuleRegister;
 
@@ -55,7 +54,7 @@ public class Particles extends Module {
    private static final int INT_VALUE = 1024;
    private long timestamp = System.nanoTime();
    private static final String PORTED = "enoughfx";
-   private static final Map<Particles.ParticlesState2, RenderLayer> VALUES_BY_KEY = new ConcurrentHashMap<>();
+   private static final Map<Particles.ParticlesState2, RenderType> VALUES_BY_KEY = new ConcurrentHashMap<>();
    private final List<Particles.ParticlesState> items = new ArrayList<>();
    private final List<Particles.ParticlesState> items2 = new ArrayList<>();
    private final List<Particles.ParticlesState> items3 = new ArrayList<>();
@@ -73,7 +72,7 @@ public class Particles extends Module {
       this.items2.clear();
    }
 
-   private void invoke2(List<Particles.ParticlesState> list, Vec3d vec3d, Vec3d vec3d2) {
+   private void invoke2(List<Particles.ParticlesState> list, Vec3 vec3d, Vec3 vec3d2) {
       float floatValue = 0.05F + razmer.getValue() * 0.2F;
       int intValue = rezhimTsveta.is("Свой") ? kastomTsvet.getColor().getRGB() : ColorUtils.compute40(list.size() * 100);
       String text = tipChastits.getValue();
@@ -114,8 +113,8 @@ public class Particles extends Module {
          for (int intValue3 = 0; intValue3 < intValue2; intValue3++) {
             this.invoke2(
                this.items,
-               new Vec3d(entity.getX(), entity.getY() + MathUtils.measure19(0.0F, entity.getHeight()), entity.getZ()),
-               new Vec3d(MathUtils.measure19(-floatValue2, floatValue2), MathUtils.measure19(-floatValue2, floatValue2), MathUtils.measure19(-floatValue2, floatValue2))
+               new Vec3(entity.getX(), entity.getY() + MathUtils.measure19(0.0F, entity.getBbHeight()), entity.getZ()),
+               new Vec3(MathUtils.measure19(-floatValue2, floatValue2), MathUtils.measure19(-floatValue2, floatValue2), MathUtils.measure19(-floatValue2, floatValue2))
             );
          }
       }
@@ -124,30 +123,30 @@ public class Particles extends Module {
    @EventHandler
    public void onPlayerMotion(PlayerMotionEvent playerMotionEvent) {
       if (spavnitPri.isEnabled("Бросок")) {
-         if (CLIENT.world == null) {
+         if (CLIENT.level == null) {
             return;
          }
 
-         for (Entity entity2 : CLIENT.world.getEntities()) {
-            if ((entity2 instanceof EnderPearlEntity || entity2 instanceof ArrowEntity || entity2 instanceof TridentEntity)
-               && (!(entity2 instanceof TridentEntity tridentEntity) || !tridentEntity.isOnGround())) {
-               boolean flag = entity2.prevX != entity2.getX() || entity2.prevY != entity2.getY() || entity2.prevZ != entity2.getZ();
+         for (Entity entity2 : CLIENT.level.entitiesForRendering()) {
+            if ((entity2 instanceof ThrownEnderpearl || entity2 instanceof Arrow || entity2 instanceof ThrownTrident)
+               && (!(entity2 instanceof ThrownTrident tridentEntity) || !tridentEntity.onGround())) {
+               boolean flag = entity2.xo != entity2.getX() || entity2.yo != entity2.getY() || entity2.zo != entity2.getZ();
                if (flag) {
-                  Vec3d vec3d3 = entity2.getPos();
+                  Vec3 vec3d3 = entity2.position();
                   int intValue4 = Math.max(1, (int)(kolichestvo.getValue() / 10.0F));
 
                   for (int intValue5 = 0; intValue5 < intValue4; intValue5++) {
                      this.invoke2(
                         this.items3,
-                        new Vec3d(
-                           vec3d3.x + MathHelper.nextDouble(Random.create(), -0.2, 0.2),
-                           vec3d3.y + MathHelper.nextDouble(Random.create(), -0.2, 0.2),
-                           vec3d3.z + MathHelper.nextDouble(Random.create(), -0.2, 0.2)
+                        new Vec3(
+                           vec3d3.x + Mth.nextDouble(RandomSource.create(), -0.2, 0.2),
+                           vec3d3.y + Mth.nextDouble(RandomSource.create(), -0.2, 0.2),
+                           vec3d3.z + Mth.nextDouble(RandomSource.create(), -0.2, 0.2)
                         ),
-                        new Vec3d(
-                           MathHelper.nextDouble(Random.create(), -1.0, 1.0),
-                           MathHelper.nextDouble(Random.create(), -0.3, 0.3),
-                           MathHelper.nextDouble(Random.create(), -1.0, 1.0)
+                        new Vec3(
+                           Mth.nextDouble(RandomSource.create(), -1.0, 1.0),
+                           Mth.nextDouble(RandomSource.create(), -0.3, 0.3),
+                           Mth.nextDouble(RandomSource.create(), -1.0, 1.0)
                         )
                      );
                   }
@@ -157,7 +156,7 @@ public class Particles extends Module {
       }
 
       if (spavnitPri.isEnabled("В мире")) {
-         if (CLIENT.world == null || CLIENT.player == null) {
+         if (CLIENT.level == null || CLIENT.player == null) {
             return;
          }
 
@@ -165,26 +164,26 @@ public class Particles extends Module {
          int intValue7 = Math.max(1, (int)(kolichestvo.getValue() / 2.0F));
 
          for (int intValue8 = 0; intValue8 < intValue7; intValue8++) {
-            Vec3d vec3d4 = CLIENT.player
-               .getPos()
+            Vec3 vec3d4 = CLIENT.player
+               .position()
                .add(MathUtils.measure19((float)(-intValue6), (float)intValue6), 0.0, MathUtils.measure19((float)(-intValue6), (float)intValue6));
-            BlockPos blockPos = CLIENT.world.getTopPosition(Type.MOTION_BLOCKING, BlockPos.ofFloored(vec3d4));
+            BlockPos blockPos = CLIENT.level.getHeightmapPos(Types.MOTION_BLOCKING, BlockPos.containing(vec3d4));
             double doubleValue = blockPos.getX() + MathUtils.measure19(0.0F, 1.0F);
             double doubleValue2 = blockPos.getZ() + MathUtils.measure19(0.0F, 1.0F);
-            double doubleValue3 = CLIENT.player.getY() + MathUtils.measure19(CLIENT.player.getHeight(), (float)intValue6);
-            Vec3d vec3d5 = new Vec3d(doubleValue, doubleValue3, doubleValue2);
+            double doubleValue3 = CLIENT.player.getY() + MathUtils.measure19(CLIENT.player.getBbHeight(), (float)intValue6);
+            Vec3 vec3d5 = new Vec3(doubleValue, doubleValue3, doubleValue2);
 
-            while (!CLIENT.world.isAir(BlockPos.ofFloored(vec3d5)) && vec3d5.y < CLIENT.world.getTopYInclusive()) {
+            while (!CLIENT.level.isEmptyBlock(BlockPos.containing(vec3d5)) && vec3d5.y < CLIENT.level.getMaxY()) {
                vec3d5 = vec3d5.add(0.0, 1.0, 0.0);
             }
 
             this.invoke2(
                this.items2,
                vec3d5,
-               new Vec3d(
-                  CLIENT.player.getVelocity().x + MathUtils.measure19(-2.0F, 2.0F),
+               new Vec3(
+                  CLIENT.player.getDeltaMovement().x + MathUtils.measure19(-2.0F, 2.0F),
                   MathUtils.measure18(-0.2, 0.2),
-                  CLIENT.player.getVelocity().z + MathUtils.measure19(-2.0F, 2.0F)
+                  CLIENT.player.getDeltaMovement().z + MathUtils.measure19(-2.0F, 2.0F)
                )
             );
          }
@@ -198,13 +197,13 @@ public class Particles extends Module {
 
    @EventHandler
    public void onRender3D(Render3DEvent render3DEvent) {
-      MatrixStack matrices = render3DEvent.getMatrixStack();
-      Vec3d vec3d6 = CLIENT.gameRenderer.getCamera().getPos();
+      PoseStack matrices = render3DEvent.getMatrixStack();
+      Vec3 vec3d6 = CLIENT.gameRenderer.getMainCamera().getPosition();
       long longValue2 = System.nanoTime();
       double doubleValue4 = (longValue2 - this.timestamp) / 1.0E9;
       this.timestamp = longValue2;
-      BufferAllocator bufferAllocator = new BufferAllocator(262144);
-      Immediate immediate2 = VertexConsumerProvider.immediate(bufferAllocator);
+      ByteBufferBuilder bufferAllocator = new ByteBufferBuilder(262144);
+      BufferSource immediate2 = MultiBufferSource.immediate(bufferAllocator);
 
       try {
          long longValue3 = this.compute();
@@ -213,7 +212,7 @@ public class Particles extends Module {
          this.invoke4(matrices, immediate2, vec3d6, this.items, longValue4, longValue5, doubleValue4);
          this.invoke4(matrices, immediate2, vec3d6, this.items3, longValue4, longValue5, doubleValue4);
          this.invoke4(matrices, immediate2, vec3d6, this.items2, longValue4, longValue5, doubleValue4);
-         immediate2.draw();
+         immediate2.endBatch();
       } finally {
          bufferAllocator.close();
       }
@@ -227,9 +226,9 @@ public class Particles extends Module {
       list.removeIf(particlesState -> particlesState.getStopwatch().check((double)l));
    }
 
-   private void invoke4(MatrixStack matrixStack, Immediate immediate, Vec3d vec3d, List<Particles.ParticlesState> list, long l, long m, double d) {
+   private void invoke4(PoseStack matrixStack, BufferSource immediate, Vec3 vec3d, List<Particles.ParticlesState> list, long l, long m, double d) {
       if (!list.isEmpty()) {
-         matrixStack.push();
+         matrixStack.pushPose();
 
          for (Particles.ParticlesState particlesState3 : list) {
             particlesState3.invoke(fizika.isEnabled(), d);
@@ -249,36 +248,36 @@ public class Particles extends Module {
             int intValue9 = (int)(floatValue3 * 255.0F);
             if (intValue9 > 0) {
                int intValue10 = ColorUtils.compute29(particlesState3.getIntValue3(), intValue9);
-               Vec3d vec3d7 = particlesState3.getVec3d();
+               Vec3 vec3d7 = particlesState3.getVec3d();
                this.invoke5(matrixStack, immediate, particlesState3, (float)vec3d7.x, (float)vec3d7.y, (float)vec3d7.z, particlesState3.floatValue, intValue10, intValue9);
             }
          }
 
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
-   private void invoke5(MatrixStack matrixStack, Immediate immediate, Particles.ParticlesState particlesState4, float f, float g, float h, float i, int j, int k) {
-      matrixStack.push();
+   private void invoke5(PoseStack matrixStack, BufferSource immediate, Particles.ParticlesState particlesState4, float f, float g, float h, float i, int j, int k) {
+      matrixStack.pushPose();
       RenderManager.invoke76(matrixStack, f, g, h);
-      matrixStack.multiply(CLIENT.gameRenderer.getCamera().getRotation());
-      RenderLayer renderLayer = VALUES_BY_KEY.computeIfAbsent(
+      matrixStack.mulPose(CLIENT.gameRenderer.getMainCamera().rotation());
+      RenderType renderLayer = VALUES_BY_KEY.computeIfAbsent(
          particlesState4.getParticlesState2(),
          particlesState22 -> {
-            Identifier identifier = particlesState22.getIdentifier();
+            ResourceLocation identifier = particlesState22.getIdentifier();
             return ParticlesRenderLayer.resolve(identifier);
          }
       );
-      Entry entry = matrixStack.peek();
-      Matrix4f matrix4f2 = entry.getPositionMatrix();
-      Matrix3f matrix3f2 = entry.getNormalMatrix();
+      Pose entry = matrixStack.last();
+      Matrix4f matrix4f2 = entry.pose();
+      Matrix3f matrix3f2 = entry.normal();
       VertexConsumer vertexConsumer2 = immediate.getBuffer(renderLayer);
       this.invoke6(vertexConsumer2, matrix4f2, matrix3f2, -i, -i, i * 2.0F, i * 2.0F, j, k);
       if (particlesState4.particlesState2 == Particles.ParticlesState2.BLOOM) {
          this.invoke6(vertexConsumer2, matrix4f2, matrix3f2, -i / 2.0F, -i / 2.0F, i, i, j, k);
       }
 
-      matrixStack.pop();
+      matrixStack.popPose();
    }
 
    private void invoke6(VertexConsumer vertexConsumer, Matrix4f matrix4f, Matrix3f matrix3f, float f, float g, float h, float i, int j, int k) {
@@ -290,30 +289,30 @@ public class Particles extends Module {
       VECTOR3F.normalize();
       float floatValue4 = f + h;
       float floatValue5 = g + i;
-      vertexConsumer.vertex(matrix4f, f, g, 0.0F)
-         .color(intValue11, intValue12, intValue13, k)
-         .texture(0.0F, 1.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
-      vertexConsumer.vertex(matrix4f, floatValue4, g, 0.0F)
-         .color(intValue11, intValue12, intValue13, k)
-         .texture(1.0F, 1.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
-      vertexConsumer.vertex(matrix4f, floatValue4, floatValue5, 0.0F)
-         .color(intValue11, intValue12, intValue13, k)
-         .texture(1.0F, 0.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
-      vertexConsumer.vertex(matrix4f, f, floatValue5, 0.0F)
-         .color(intValue11, intValue12, intValue13, k)
-         .texture(0.0F, 0.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
+      vertexConsumer.addVertex(matrix4f, f, g, 0.0F)
+         .setColor(intValue11, intValue12, intValue13, k)
+         .setUv(0.0F, 1.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
+      vertexConsumer.addVertex(matrix4f, floatValue4, g, 0.0F)
+         .setColor(intValue11, intValue12, intValue13, k)
+         .setUv(1.0F, 1.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
+      vertexConsumer.addVertex(matrix4f, floatValue4, floatValue5, 0.0F)
+         .setColor(intValue11, intValue12, intValue13, k)
+         .setUv(1.0F, 0.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
+      vertexConsumer.addVertex(matrix4f, f, floatValue5, 0.0F)
+         .setColor(intValue11, intValue12, intValue13, k)
+         .setUv(0.0F, 0.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z);
    }
 
    @Override
@@ -328,10 +327,10 @@ public class Particles extends Module {
    }
 
    public static class ParticlesState {
-      private Box box;
+      private AABB box;
       final Particles.ParticlesState2 particlesState2;
-      private Vec3d vec3d;
-      private Vec3d vec3d2;
+      private Vec3 vec3d;
+      private Vec3 vec3d2;
       private final int intValue;
       private final int intValue2;
       private final int intValue3;
@@ -347,12 +346,12 @@ public class Particles extends Module {
       private final Stopwatch stopwatch = new Stopwatch();
       final Animation animation = new Animation();
 
-      public ParticlesState(Particles.ParticlesState2 particlesState23, Vec3d vec3d, Vec3d vec3d2, int i, int j, int k, float f, double d) {
+      public ParticlesState(Particles.ParticlesState2 particlesState23, Vec3 vec3d, Vec3 vec3d2, int i, int j, int k, float f, double d) {
          double doubleValue5 = f / 2.0;
-         this.box = new Box(new Vec3d(vec3d.x - doubleValue5, vec3d.y - doubleValue5, vec3d.z - doubleValue5), new Vec3d(vec3d.x + doubleValue5, vec3d.y + doubleValue5, vec3d.z + doubleValue5));
+         this.box = new AABB(new Vec3(vec3d.x - doubleValue5, vec3d.y - doubleValue5, vec3d.z - doubleValue5), new Vec3(vec3d.x + doubleValue5, vec3d.y + doubleValue5, vec3d.z + doubleValue5));
          this.particlesState2 = particlesState23;
          this.vec3d = vec3d;
-         this.vec3d2 = vec3d2.multiply(0.05);
+         this.vec3d2 = vec3d2.scale(0.05);
          this.intValue = i;
          this.intValue2 = j;
          this.intValue3 = k;
@@ -363,23 +362,23 @@ public class Particles extends Module {
 
       public void invoke(boolean bl, double d) {
          double doubleValue6 = d * 60.0 * this.doubleValue;
-         if (bl && Module.CLIENT.world != null) {
-            this.vec3d2 = this.vec3d2.multiply(Math.pow(0.985, d * 60.0)).subtract(0.0, 0.0035 * d * 60.0, 0.0);
+         if (bl && Module.CLIENT.level != null) {
+            this.vec3d2 = this.vec3d2.scale(Math.pow(0.985, d * 60.0)).subtract(0.0, 0.0035 * d * 60.0, 0.0);
             this.invoke2(this.vec3d2.x * doubleValue6, 0);
             this.invoke2(this.vec3d2.y * doubleValue6, 1);
             this.invoke2(this.vec3d2.z * doubleValue6, 2);
          } else {
-            this.vec3d = this.vec3d.add(this.vec3d2.multiply(doubleValue6));
+            this.vec3d = this.vec3d.add(this.vec3d2.scale(doubleValue6));
             this.invoke4();
          }
       }
 
       private void invoke2(double d, int i) {
          if (!(Math.abs(d) <= 1.0E-6)) {
-            Box box2 = switch (i) {
-               case 0 -> this.box.offset(d, 0.0, 0.0);
-               case 1 -> this.box.offset(0.0, d, 0.0);
-               default -> this.box.offset(0.0, 0.0, d);
+            AABB box2 = switch (i) {
+               case 0 -> this.box.move(d, 0.0, 0.0);
+               case 1 -> this.box.move(0.0, d, 0.0);
+               default -> this.box.move(0.0, 0.0, d);
             };
             if (this.check(box2)) {
                this.invoke3(i);
@@ -415,30 +414,30 @@ public class Particles extends Module {
                doubleValue9 = -doubleValue9 * 0.55;
          }
 
-         this.vec3d2 = new Vec3d(this.measure(doubleValue7), this.measure(doubleValue8), this.measure(doubleValue9));
+         this.vec3d2 = new Vec3(this.measure(doubleValue7), this.measure(doubleValue8), this.measure(doubleValue9));
       }
 
       private double measure(double d) {
          return Math.abs(d) < 0.003 ? 0.0 : d;
       }
 
-      private boolean check(Box box) {
-         int intValue14 = MathHelper.floor(box.minX + 1.0E-6);
-         int intValue15 = MathHelper.floor(box.minY + 1.0E-6);
-         int intValue16 = MathHelper.floor(box.minZ + 1.0E-6);
-         int intValue17 = MathHelper.floor(box.maxX - 1.0E-6);
-         int intValue18 = MathHelper.floor(box.maxY - 1.0E-6);
-         int intValue19 = MathHelper.floor(box.maxZ - 1.0E-6);
-         Mutable mutable = new Mutable();
+      private boolean check(AABB box) {
+         int intValue14 = Mth.floor(box.minX + 1.0E-6);
+         int intValue15 = Mth.floor(box.minY + 1.0E-6);
+         int intValue16 = Mth.floor(box.minZ + 1.0E-6);
+         int intValue17 = Mth.floor(box.maxX - 1.0E-6);
+         int intValue18 = Mth.floor(box.maxY - 1.0E-6);
+         int intValue19 = Mth.floor(box.maxZ - 1.0E-6);
+         MutableBlockPos mutable = new MutableBlockPos();
 
          for (int intValue20 = intValue14; intValue20 <= intValue17; intValue20++) {
             for (int intValue21 = intValue15; intValue21 <= intValue18; intValue21++) {
                for (int intValue22 = intValue16; intValue22 <= intValue19; intValue22++) {
                   mutable.set(intValue20, intValue21, intValue22);
-                  VoxelShape voxelShape = Module.CLIENT.world.getBlockState(mutable).getCollisionShape(Module.CLIENT.world, mutable);
+                  VoxelShape voxelShape = Module.CLIENT.level.getBlockState(mutable).getCollisionShape(Module.CLIENT.level, mutable);
                   if (!voxelShape.isEmpty()) {
-                     for (Box box3 : voxelShape.getBoundingBoxes()) {
-                        if (box.intersects(box3.offset(intValue20, intValue21, intValue22))) {
+                     for (AABB box3 : voxelShape.toAabbs()) {
+                        if (box.intersects(box3.move(intValue20, intValue21, intValue22))) {
                            return true;
                         }
                      }
@@ -452,14 +451,14 @@ public class Particles extends Module {
 
       private void invoke4() {
          double doubleValue10 = this.floatValue / 2.0;
-         this.box = new Box(
-            new Vec3d(this.vec3d.x - doubleValue10, this.vec3d.y - doubleValue10, this.vec3d.z - doubleValue10),
-            new Vec3d(this.vec3d.x + doubleValue10, this.vec3d.y + doubleValue10, this.vec3d.z + doubleValue10)
+         this.box = new AABB(
+            new Vec3(this.vec3d.x - doubleValue10, this.vec3d.y - doubleValue10, this.vec3d.z - doubleValue10),
+            new Vec3(this.vec3d.x + doubleValue10, this.vec3d.y + doubleValue10, this.vec3d.z + doubleValue10)
          );
       }
 
       @Generated
-      public Box getBox() {
+      public AABB getBox() {
          return this.box;
       }
 
@@ -469,12 +468,12 @@ public class Particles extends Module {
       }
 
       @Generated
-      public Vec3d getVec3d() {
+      public Vec3 getVec3d() {
          return this.vec3d;
       }
 
       @Generated
-      public Vec3d getVec3d2() {
+      public Vec3 getVec3d2() {
          return this.vec3d2;
       }
 
@@ -525,16 +524,16 @@ public class Particles extends Module {
       GEMINI("genshin", false),
       SIMS("rhombus", false);
 
-      private final Identifier identifier;
+      private final ResourceLocation identifier;
       private final boolean flag;
 
       private ParticlesState2(String string2, boolean bl) {
-         this.identifier = Identifier.of("enoughfx", "textures/world/" + string2 + ".png");
+         this.identifier = ResourceLocation.fromNamespaceAndPath("enoughfx", "textures/world/" + string2 + ".png");
          this.flag = bl;
       }
 
       @Generated
-      public Identifier getIdentifier() {
+      public ResourceLocation getIdentifier() {
          return this.identifier;
       }
 

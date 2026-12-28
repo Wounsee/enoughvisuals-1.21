@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.*;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector4i;
-
+import Component;
 import java.util.*;
 
 public class ClickableTextHelper {

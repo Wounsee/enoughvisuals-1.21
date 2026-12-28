@@ -36,8 +36,8 @@ public class StencilUtil {
     }
 
     public static void enableScissor(float x, float y, float width, float height) {
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-        float scale = (float) mc.getWindow().getScaleFactor();
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        float scale = (float) mc.getWindow().getGuiScale();
         float hudScale = HudElement.activeScissorScale();
         x = localOriginX + (x - localOriginX) * localScale;
         y = localOriginY + (y - localOriginY) * localScale;
@@ -49,7 +49,7 @@ public class StencilUtil {
         height *= hudScale;
 
         int sx = (int) (x * scale);
-        int sy = (int) (mc.getWindow().getFramebufferHeight() - (y + height) * scale);
+        int sy = (int) (mc.getWindow().getHeight() - (y + height) * scale);
         int sw = (int) (width * scale);
         int sh = (int) (height * scale);
 

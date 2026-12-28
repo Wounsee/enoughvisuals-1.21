@@ -1,16 +1,16 @@
 package fun.enoughvisuals.mixins.minecraft.world;
 
 import fun.enoughvisuals.systems.modules.modules.visual.WorldTweaks;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(World.class)
+@Mixin(Level.class)
 public class WorldCustomWeatherMixin {
 
-    @Inject(method = "getTimeOfDay", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getDayTime", at = @At("HEAD"), cancellable = true)
     private void enough$customTimeOfDay(CallbackInfoReturnable<Long> cir) {
         WorldTweaks wt = WorldTweaks.active();
         if (wt != null && wt.overridesTime()) {
@@ -18,7 +18,7 @@ public class WorldCustomWeatherMixin {
         }
     }
 
-    @Inject(method = "getRainGradient", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getRainLevel", at = @At("HEAD"), cancellable = true)
     private void enough$customRainGradient(float delta, CallbackInfoReturnable<Float> cir) {
         WorldTweaks wt = WorldTweaks.active();
         if (wt != null && wt.overridesWeather()) {
@@ -27,7 +27,7 @@ public class WorldCustomWeatherMixin {
         }
     }
 
-    @Inject(method = "getThunderGradient", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getThunderLevel", at = @At("HEAD"), cancellable = true)
     private void enough$customThunderGradient(float delta, CallbackInfoReturnable<Float> cir) {
         WorldTweaks wt = WorldTweaks.active();
         if (wt != null && wt.overridesWeather()) {

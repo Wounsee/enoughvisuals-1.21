@@ -1,16 +1,16 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
 public final class WorldRenderContextEvent extends Event {
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final GameRenderer gameRenderer;
     private final WorldRenderCapture capture;
     private final float tickDelta;
 
-    public WorldRenderContextEvent(MinecraftClient client, GameRenderer gameRenderer,
+    public WorldRenderContextEvent(Minecraft client, GameRenderer gameRenderer,
                                    WorldRenderCapture capture, float tickDelta) {
         this.client = client;
         this.gameRenderer = gameRenderer;
@@ -18,7 +18,7 @@ public final class WorldRenderContextEvent extends Event {
         this.tickDelta = tickDelta;
     }
 
-    public MinecraftClient getClient() { return client; }
+    public Minecraft getClient() { return client; }
     public GameRenderer getGameRenderer() { return gameRenderer; }
     public WorldRenderCapture getWorldRenderCapture() { return capture; }
     public Matrix4f resolve2() { return capture.resolve2(); }

@@ -52,7 +52,7 @@ public final class Particles extends Module {
     public static void renderInWorld(WorldRenderContext context) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || context == null || context.matrixStack() == null) return;
         INSTANCE.sync();
-        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getTickDelta(true);
+        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getGameTimeDeltaPartialTick(true);
         INSTANCE.ported.onRender3D(new fun.enoughvisuals.port.Render3DEvent(context.matrixStack(), tick));
     }
 

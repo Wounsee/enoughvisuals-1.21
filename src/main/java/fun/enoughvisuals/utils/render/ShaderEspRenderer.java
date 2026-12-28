@@ -1,26 +1,26 @@
 package fun.enoughvisuals.utils.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.mixins.accessors.FramebufferAccessor;
 import fun.enoughvisuals.mixins.accessors.MinecraftClientAccessor;
 import fun.enoughvisuals.systems.modules.modules.visual.ShaderPlayer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.feature.FeatureRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.CompiledShaderProgram;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
@@ -37,7 +37,7 @@ public final class ShaderEspRenderer {
     private static final int GL_BLEND_EQUATION = 0x8009;
     private static final int[] VIEWPORT = new int[4];
 
-    private static SimpleFramebuffer mask;
+    private static TextureTarget mask;
     private static int width;
     private static int height;
     private static boolean frameReady;
@@ -51,14 +51,14 @@ public final class ShaderEspRenderer {
 
     public static void beginWorldFrame(WorldRenderContext context) {
         ShaderPlayer module = ShaderPlayer.active();
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         frameReady = false;
         captured = false;
         frameModule = null;
-        if (module == null || client.world == null || client.player == null || client.getFramebuffer() == null) {
+        if (module == null || client.level == null || client.player == null || client.getMainRenderTarget() == null) {
             return;
         }
-        if (!prepare(client.getFramebuffer())) return;
+        if (!prepare(client.getMainRenderTarget())) return;
 
         clearMask();
         frameReady = true;
@@ -68,18 +68,18 @@ public final class ShaderEspRenderer {
 
     public static void captureLiving(
             LivingEntityRenderState state,
-            MatrixStack matrices,
+            PoseStack matrices,
             Model model,
-            List<FeatureRenderer<?, ?>> features,
-            Identifier texture
+            List<RenderLayer<?, ?>> features,
+            ResourceLocation texture
     ) {
         ShaderPlayer module = frameModule;
-        if (module == null || !frameReady || state.invisible) return;
-        if (state.squaredDistanceToCamera > module.distanceSquared()) return;
-        MinecraftClient client = MinecraftClient.getInstance();
+        if (module == null || !frameReady || state.isInvisible) return;
+        if (state.distanceToCameraSq > module.distanceSquared()) return;
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
 
-        if (state instanceof PlayerEntityRenderState player) {
+        if (state instanceof PlayerRenderState player) {
             boolean self = player.id == client.player.getId();
             if (self ? !module.self() : !module.targets.isSelected(ShaderPlayer.PLAYERS)) return;
         } else if (!module.targets.isSelected(ShaderPlayer.MOBS)) {
@@ -91,7 +91,7 @@ public final class ShaderEspRenderer {
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         int viewportX = VIEWPORT[0], viewportY = VIEWPORT[1], viewportW = VIEWPORT[2], viewportH = VIEWPORT[3];
-        Framebuffer originalMain = client.getFramebuffer();
+        RenderTarget originalMain = client.getMainRenderTarget();
         boolean mainFramebufferSwapped = false;
         try {
             if (!depthCopied) {
@@ -104,7 +104,7 @@ public final class ShaderEspRenderer {
             // so the mask must be the client framebuffer for the whole capture, not just the end.
             ((MinecraftClientAccessor) client).enough$setFramebuffer(mask);
             mainFramebufferSwapped = true;
-            mask.beginWrite(false);
+            mask.bindWrite(false);
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.depthMask(true);
@@ -113,15 +113,15 @@ public final class ShaderEspRenderer {
             RenderSystem.disableCull();
 
             if (buffers == null) buffers = new IsolatedEntityBuffers();
-            VertexConsumerProvider.Immediate consumers = buffers.consumers;
-            VertexConsumer consumer = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(texture));
-            model.render(matrices, consumer, LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV, 0xFFFFFFFF);
-            for (FeatureRenderer feature : features) {
-                feature.render(matrices, consumers, LightmapTextureManager.MAX_LIGHT_COORDINATE,
-                        state, state.limbFrequency, state.limbAmplitudeMultiplier);
+            MultiBufferSource.BufferSource consumers = buffers.consumers;
+            VertexConsumer consumer = consumers.getBuffer(RenderType.entityCutoutNoCull(texture));
+            model.renderToBuffer(matrices, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+            for (RenderLayer feature : features) {
+                feature.render(matrices, consumers, LightTexture.FULL_BRIGHT,
+                        state, state.walkAnimationPos, state.walkAnimationSpeed);
             }
-            mask.beginWrite(false);
-            consumers.draw();
+            mask.bindWrite(false);
+            consumers.endBatch();
             captured = true;
         } finally {
             if (mainFramebufferSwapped) {
@@ -136,38 +136,38 @@ public final class ShaderEspRenderer {
 
     public static void renderInWorld(WorldRenderContext context) {
         ShaderPlayer module = frameModule;
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         frameReady = false;
         frameModule = null;
-        if (module == null || client.getFramebuffer() == null) return;
+        if (module == null || client.getMainRenderTarget() == null) return;
         // Smoke keeps fading out after the last model left the frame.
         if (!captured && !module.smoke()) return;
-        if (!prepare(client.getFramebuffer())) return;
+        if (!prepare(client.getMainRenderTarget())) return;
 
         RenderStateSnapshot stateSnapshot = RenderStateSnapshot.capture();
         try {
-            ShaderPlayerRenderer.render(mask, client.getFramebuffer(), module.settings());
+            ShaderPlayerRenderer.render(mask, client.getMainRenderTarget(), module.settings());
         } finally {
-            client.getFramebuffer().beginWrite(true);
+            client.getMainRenderTarget().bindWrite(true);
             stateSnapshot.restore();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
 
-    private static boolean prepare(Framebuffer main) {
-        if (main.textureWidth <= 0 || main.textureHeight <= 0) return false;
-        if (mask != null && width == main.textureWidth && height == main.textureHeight) return true;
+    private static boolean prepare(RenderTarget main) {
+        if (main.width <= 0 || main.height <= 0) return false;
+        if (mask != null && width == main.width && height == main.height) return true;
 
-        if (mask != null) mask.delete();
-        width = main.textureWidth;
-        height = main.textureHeight;
-        mask = new SimpleFramebuffer(width, height, true);
-        mask.setTexFilter(GL11.GL_LINEAR);
+        if (mask != null) mask.destroyBuffers();
+        width = main.width;
+        height = main.height;
+        mask = new TextureTarget(width, height, true);
+        mask.setFilterMode(GL11.GL_LINEAR);
         clearMask();
         return true;
     }
 
-    private static void copyDepth(int sourceFbo, Framebuffer destination) {
+    private static void copyDepth(int sourceFbo, RenderTarget destination) {
         int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, sourceFbo);
@@ -184,7 +184,7 @@ public final class ShaderEspRenderer {
         int viewportX = VIEWPORT[0], viewportY = VIEWPORT[1], viewportW = VIEWPORT[2], viewportH = VIEWPORT[3];
         float[] clearColor = new float[4];
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
-        mask.beginWrite(false);
+        mask.bindWrite(false);
         GL11.glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
@@ -193,7 +193,7 @@ public final class ShaderEspRenderer {
     }
 
     public static void reset() {
-        if (mask != null) mask.delete();
+        if (mask != null) mask.destroyBuffers();
         mask = null;
         if (buffers != null) buffers.close();
         buffers = null;
@@ -212,25 +212,25 @@ public final class ShaderEspRenderer {
      * allocators are reused across frames instead of reallocated per entity.
      */
     private static final class IsolatedEntityBuffers implements AutoCloseable {
-        private final BufferAllocator fallback = new BufferAllocator(RenderLayer.DEFAULT_BUFFER_SIZE);
-        private final LinkedHashMap<RenderLayer, BufferAllocator> fixed = new LinkedHashMap<>();
-        private final VertexConsumerProvider.Immediate consumers;
+        private final ByteBufferBuilder fallback = new ByteBufferBuilder(RenderType.TRANSIENT_BUFFER_SIZE);
+        private final LinkedHashMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
+        private final MultiBufferSource.BufferSource consumers;
 
         private IsolatedEntityBuffers() {
-            add(RenderLayer.getArmorEntityGlint());
-            add(RenderLayer.getGlint());
-            add(RenderLayer.getGlintTranslucent());
-            add(RenderLayer.getEntityGlint());
-            consumers = VertexConsumerProvider.immediate(fixed, fallback);
+            add(RenderType.armorEntityGlint());
+            add(RenderType.glint());
+            add(RenderType.glintTranslucent());
+            add(RenderType.entityGlint());
+            consumers = MultiBufferSource.immediateWithBuffers(fixed, fallback);
         }
 
-        private void add(RenderLayer layer) {
-            fixed.put(layer, new BufferAllocator(layer.getExpectedBufferSize()));
+        private void add(RenderType layer) {
+            fixed.put(layer, new ByteBufferBuilder(layer.bufferSize()));
         }
 
         @Override
         public void close() {
-            for (BufferAllocator allocator : fixed.values()) allocator.close();
+            for (ByteBufferBuilder allocator : fixed.values()) allocator.close();
             fallback.close();
         }
     }
@@ -238,7 +238,7 @@ public final class ShaderEspRenderer {
     private record RenderStateSnapshot(
             boolean blend, boolean depthTest, boolean cull, boolean depthMask, int depthFunc,
             int blendSrcRgb, int blendDstRgb, int blendSrcAlpha, int blendDstAlpha, int blendEquation,
-            ShaderProgram shader, int texture0, int texture1, int texture2, float[] shaderColor
+            CompiledShaderProgram shader, int texture0, int texture1, int texture2, float[] shaderColor
     ) {
         private static RenderStateSnapshot capture() {
             return new RenderStateSnapshot(

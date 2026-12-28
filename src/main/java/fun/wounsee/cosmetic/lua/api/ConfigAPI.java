@@ -1,5 +1,7 @@
 package fun.wounsee.cosmetic.lua.api;
 
+import LuaTable;
+import LuaValue;
 import com.google.gson.*;
 import fun.wounsee.cosmetic.CosmeticMod;
 import fun.wounsee.cosmetic.avatar.Avatar;

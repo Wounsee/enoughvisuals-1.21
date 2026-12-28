@@ -5,7 +5,7 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 @Register(name = "Low Armor Notify", id = "low_armor_notify", description = "Предупреждает о низкой прочности брони", category = Category.UTILS)
 public class LowArmorNotify extends Module {
@@ -22,14 +22,14 @@ public class LowArmorNotify extends Module {
         if (now - lastNotify < delaySec.get().intValue() * 1000L) return;
 
         int thresholdPercent = threshold.get().intValue();
-        for (ItemStack armor : mc.player.getArmorItems()) {
+        for (ItemStack armor : mc.player.getArmorSlots()) {
             if (armor.isEmpty()) continue;
             int max = armor.getMaxDamage();
-            int current = max - armor.getDamage();
+            int current = max - armor.getDamageValue();
             if (max > 0) {
                 int percent = (current * 100) / max;
                 if (percent <= thresholdPercent) {
-                    String name = armor.getName().getString();
+                    String name = armor.getHoverName().getString();
                     ClientActionUtil.clientMessage("§c" + name + " §fпрочность §e" + percent + "% §7(" + current + "/" + max + ")");
                     lastNotify = now;
                     return; // Одно предупреждение за раз

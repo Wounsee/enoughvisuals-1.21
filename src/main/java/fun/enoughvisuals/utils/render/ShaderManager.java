@@ -1,8 +1,6 @@
 package fun.enoughvisuals.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import org.joml.Matrix4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL20;
@@ -17,6 +15,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class ShaderManager {
 
@@ -89,18 +89,18 @@ public class ShaderManager {
         }
     }
 
-    public static void drawTexturedQuad(String shaderName, DrawContext ctx, float x, float y, float w, float h, float pad,
+    public static void drawTexturedQuad(String shaderName, GuiGraphics ctx, float x, float y, float w, float h, float pad,
                                         float u, float v, float uW, float vH, float tW, float tH) {
         Integer program = programs.get(shaderName);
         if (program == null) return;
 
         try {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            int fbW = mc.getWindow().getFramebufferWidth();
-            int fbH = mc.getWindow().getFramebufferHeight();
-            float scale = (float) mc.getWindow().getScaleFactor();
+            Minecraft mc = Minecraft.getInstance();
+            int fbW = mc.getWindow().getWidth();
+            int fbH = mc.getWindow().getHeight();
+            float scale = (float) mc.getWindow().getGuiScale();
 
-            Matrix4f mat = ctx != null ? ctx.getMatrices().peek().getPositionMatrix() : new Matrix4f().identity();
+            Matrix4f mat = ctx != null ? ctx.pose().last().pose() : new Matrix4f().identity();
 
             // Расширяем геометрию на pad для сглаживания краев
             float minX = x - pad; float minY = y - pad;
@@ -266,17 +266,17 @@ public class ShaderManager {
         programActive = false;
     }
 
-    public static void drawQuad(String shaderName, DrawContext ctx, float x, float y, float w, float h, float pad) {
+    public static void drawQuad(String shaderName, GuiGraphics ctx, float x, float y, float w, float h, float pad) {
         Integer program = programs.get(shaderName);
         if (program == null) return;
 
         try {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            int fbW = mc.getWindow().getFramebufferWidth();
-            int fbH = mc.getWindow().getFramebufferHeight();
-            float scale = (float) mc.getWindow().getScaleFactor();
+            Minecraft mc = Minecraft.getInstance();
+            int fbW = mc.getWindow().getWidth();
+            int fbH = mc.getWindow().getHeight();
+            float scale = (float) mc.getWindow().getGuiScale();
 
-            Matrix4f mat = ctx != null ? ctx.getMatrices().peek().getPositionMatrix() : new Matrix4f().identity();
+            Matrix4f mat = ctx != null ? ctx.pose().last().pose() : new Matrix4f().identity();
             float x0 = x - pad, y0 = y - pad;
             float x1 = x + w + pad, y1 = y + h + pad;
             float p1x = mat.m00() * x0 + mat.m10() * y0 + mat.m30();

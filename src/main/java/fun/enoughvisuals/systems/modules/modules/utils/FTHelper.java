@@ -1,6 +1,12 @@
 package fun.enoughvisuals.systems.modules.modules.utils;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
@@ -14,20 +20,20 @@ import fun.enoughvisuals.utils.system.ClientLanguage;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.Camera;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.render.*;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
@@ -81,23 +87,23 @@ public class FTHelper extends Module {
     }
 
     // === 2D РЕНДЕР ===
-    private void onRender2D(DrawContext ctx, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    private void onRender2D(GuiGraphics ctx, net.minecraft.client.DeltaTracker tickCounter) {
     }
 
     // === 3D РЕНДЕР (ФОРМЫ И СНЕЖОК) ===
     private void onRender3D(WorldRenderContext context) {
         if (!isEnabled() || !isInGame()) return;
 
-        MatrixStack stack = context.matrixStack();
+        PoseStack stack = context.matrixStack();
         Camera camera = context.camera();
-        Vec3d camPos = camera.getPos();
+        Vec3 camPos = camera.getPosition();
 
-        ItemStack handStack = mc.player.getMainHandStack();
+        ItemStack handStack = mc.player.getMainHandItem();
         Item heldItem = handStack.getItem();
-        String itemName = handStack.getName().getString().toLowerCase();
-        BlockPos playerPos = mc.player.getBlockPos();
-        float tickDelta = context.tickCounter() == null ? 1.0f : context.tickCounter().getTickDelta(true);
-        Vec3d playerRenderPos = interpolatedPos(mc.player, tickDelta);
+        String itemName = handStack.getHoverName().getString().toLowerCase();
+        BlockPos playerPos = mc.player.blockPosition();
+        float tickDelta = context.tickCounter() == null ? 1.0f : context.tickCounter().getGameTimeDeltaPartialTick(true);
+        Vec3 playerRenderPos = interpolatedPos(mc.player, tickDelta);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -105,9 +111,9 @@ public class FTHelper extends Module {
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
         RenderSystem.lineWidth(2.0f);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        stack.push();
+        stack.pushPose();
         stack.translate(-camPos.x, -camPos.y, -camPos.z);
 
         // 2. Превью Пласта
@@ -117,29 +123,29 @@ public class FTHelper extends Module {
 
         // 3. Статичные Круги
         if (dustEnabled.get() && heldItem == Items.SUGAR && itemName.contains("пыль")) {
-            Vec3d center = playerRenderPos;
+            Vec3 center = playerRenderPos;
             drawCircle(stack, center, 10, chooseAreaColor(dustColor.get(), hasPlayerInRadius(center, 10)));
         }
 
         if (disorientEnabled.get() && heldItem == Items.ENDER_EYE && itemName.contains("дезориентация")) {
-            Vec3d center = playerRenderPos;
+            Vec3 center = playerRenderPos;
             drawCircle(stack, center, 10, chooseAreaColor(disorientColor.get(), hasPlayerInRadius(center, 10)));
         }
 
         if (godAuraEnabled.get() && heldItem == Items.PHANTOM_MEMBRANE && itemName.contains("божья аура")) {
-            Vec3d center = playerRenderPos;
+            Vec3 center = playerRenderPos;
             drawCircle(stack, center, 2, chooseAreaColor(godAuraColor.get(), hasPlayerInRadius(center, 2)));
         }
 
         // 4. Снежок заморозки (Только точка падения!)
         if (freezeEnabled.get() && heldItem == Items.SNOWBALL && itemName.contains("заморозк")) {
-            Vec3d hitPos = calculateSnowballHitPos(mc.player);
+            Vec3 hitPos = calculateSnowballHitPos(mc.player);
             if (hitPos != null) {
                 drawCircle(stack, hitPos, 7.0, chooseAreaColor(freezeColor.get(), hasPlayerInRadius(hitPos, 7.0)));
             }
         }
 
-        stack.pop();
+        stack.popPose();
 
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
@@ -148,51 +154,51 @@ public class FTHelper extends Module {
     }
 
     // === ПРЕДИКТ ПОЛЕТА СНЕЖКА ===
-    private Vec3d calculateSnowballHitPos(PlayerEntity player) {
+    private Vec3 calculateSnowballHitPos(Player player) {
         double x = player.getX();
         double y = player.getEyeY() - 0.1;
         double z = player.getZ();
 
-        float yaw = player.getYaw();
-        float pitch = player.getPitch();
+        float yaw = player.getYRot();
+        float pitch = player.getXRot();
 
-        double vx = -MathHelper.sin(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F);
-        double vy = -MathHelper.sin(pitch * 0.017453292F);
-        double vz = MathHelper.cos(yaw * 0.017453292F) * MathHelper.cos(pitch * 0.017453292F);
+        double vx = -Mth.sin(yaw * 0.017453292F) * Mth.cos(pitch * 0.017453292F);
+        double vy = -Mth.sin(pitch * 0.017453292F);
+        double vz = Mth.cos(yaw * 0.017453292F) * Mth.cos(pitch * 0.017453292F);
 
-        Vec3d velocity = new Vec3d(vx, vy, vz).normalize().multiply(1.5);
+        Vec3 velocity = new Vec3(vx, vy, vz).normalize().scale(1.5);
 
         for (int i = 0; i < 200; i++) {
-            Vec3d currentPos = new Vec3d(x, y, z);
-            Vec3d nextPos = currentPos.add(velocity);
+            Vec3 currentPos = new Vec3(x, y, z);
+            Vec3 nextPos = currentPos.add(velocity);
 
-            RaycastContext context = new RaycastContext(currentPos, nextPos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player);
-            HitResult hit = mc.world.raycast(context);
+            ClipContext context = new ClipContext(currentPos, nextPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player);
+            HitResult hit = mc.level.clip(context);
 
             if (hit.getType() != HitResult.Type.MISS) {
-                return hit.getPos();
+                return hit.getLocation();
             }
 
             x = nextPos.x;
             y = nextPos.y;
             z = nextPos.z;
 
-            velocity = velocity.multiply(0.99);
+            velocity = velocity.scale(0.99);
             velocity = velocity.subtract(0, 0.03, 0);
         }
         return null;
     }
 
     // === МЕТОДЫ ОТРИСОВКИ ФОРМ ===
-    private void drawBox(MatrixStack stack, BlockPos min, BlockPos max, int color) {
+    private void drawBox(PoseStack stack, BlockPos min, BlockPos max, int color) {
         drawFilledBox(stack, min, max, toFillColor(color));
         drawWireBox(stack, min, max, color);
     }
 
-    private void drawFilledBox(MatrixStack stack, BlockPos min, BlockPos max, int color) {
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        Matrix4f m = stack.peek().getPositionMatrix();
+    private void drawFilledBox(PoseStack stack, BlockPos min, BlockPos max, int color) {
+        Tesselator tess = Tesselator.getInstance();
+        BufferBuilder buf = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        Matrix4f m = stack.last().pose();
 
         float a = alpha(color);
         float r = red(color);
@@ -209,13 +215,13 @@ public class FTHelper extends Module {
         addQuad(buf, m, x2, y1, z2, x2, y2, z2, x1, y2, z2, x1, y1, z2, r, g, b, a);
         addQuad(buf, m, x1, y1, z2, x1, y2, z2, x1, y2, z1, x1, y1, z1, r, g, b, a);
 
-        BufferRenderer.drawWithGlobalProgram(buf.end());
+        BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 
-    private void drawWireBox(MatrixStack stack, BlockPos min, BlockPos max, int color) {
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-        Matrix4f m = stack.peek().getPositionMatrix();
+    private void drawWireBox(PoseStack stack, BlockPos min, BlockPos max, int color) {
+        Tesselator tess = Tesselator.getInstance();
+        BufferBuilder buf = tess.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        Matrix4f m = stack.last().pose();
 
         float a = alpha(color);
         float r = red(color);
@@ -240,7 +246,7 @@ public class FTHelper extends Module {
         addLine(buf, m, x2, y1, z2, x2, y2, z2, r, g, b, a);
         addLine(buf, m, x1, y1, z2, x1, y2, z2, r, g, b, a);
 
-        BufferRenderer.drawWithGlobalProgram(buf.end());
+        BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 
     private void addQuad(BufferBuilder buf, Matrix4f m,
@@ -249,20 +255,20 @@ public class FTHelper extends Module {
                          float x3, float y3, float z3,
                          float x4, float y4, float z4,
                          float r, float g, float b, float a) {
-        buf.vertex(m, x1, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z2).color(r, g, b, a);
-        buf.vertex(m, x3, y3, z3).color(r, g, b, a);
-        buf.vertex(m, x4, y4, z4).color(r, g, b, a);
+        buf.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
+        buf.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
+        buf.addVertex(m, x3, y3, z3).setColor(r, g, b, a);
+        buf.addVertex(m, x4, y4, z4).setColor(r, g, b, a);
     }
 
     private void addLine(BufferBuilder buf, Matrix4f m, float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
-        buf.vertex(m, x1, y1, z1).color(r, g, b, a);
-        buf.vertex(m, x2, y2, z2).color(r, g, b, a);
+        buf.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
+        buf.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
     }
 
-    private void drawPlast(MatrixStack stack, BlockPos playerPos, float tickDelta) {
+    private void drawPlast(PoseStack stack, BlockPos playerPos, float tickDelta) {
         if (isDiagonalPlastYaw(tickDelta)) {
-            Vec3d look = interpolatedLookVector(tickDelta);
+            Vec3 look = interpolatedLookVector(tickDelta);
             drawDiagonalPlast(stack, playerPos, look.x >= 0.0 ? 1 : -1, look.z >= 0.0 ? 1 : -1);
             return;
         }
@@ -272,12 +278,12 @@ public class FTHelper extends Module {
         BlockPos min = null, max = null;
 
         switch (dir) {
-            case NORTH -> { min = origin.add(-2, 0, -4); max = origin.add(3, 4, -2); }
-            case SOUTH -> { min = origin.add(-2, 0, 2); max = origin.add(3, 4, 4); }
-            case WEST  -> { min = origin.add(-4, 0, -2); max = origin.add(-2, 4, 3); }
-            case EAST  -> { min = origin.add(2, 0, -2); max = origin.add(4, 4, 3); }
-            case UP    -> { min = origin.add(-2, 3, -2); max = origin.add(3, 5, 3); }
-            case DOWN  -> { min = origin.add(-2, -5, -2); max = origin.add(3, -3, 3); }
+            case NORTH -> { min = origin.offset(-2, 0, -4); max = origin.offset(3, 4, -2); }
+            case SOUTH -> { min = origin.offset(-2, 0, 2); max = origin.offset(3, 4, 4); }
+            case WEST  -> { min = origin.offset(-4, 0, -2); max = origin.offset(-2, 4, 3); }
+            case EAST  -> { min = origin.offset(2, 0, -2); max = origin.offset(4, 4, 3); }
+            case UP    -> { min = origin.offset(-2, 3, -2); max = origin.offset(3, 5, 3); }
+            case DOWN  -> { min = origin.offset(-2, -5, -2); max = origin.offset(3, -3, 3); }
         }
 
         if (min != null) {
@@ -285,7 +291,7 @@ public class FTHelper extends Module {
         }
     }
 
-    private void drawDiagonalPlast(MatrixStack stack, BlockPos origin, int sx, int sz) {
+    private void drawDiagonalPlast(PoseStack stack, BlockPos origin, int sx, int sz) {
         List<BlockPos> cells = new ArrayList<>();
         double invSqrt2 = 1.0 / Math.sqrt(2.0);
 
@@ -297,14 +303,14 @@ public class FTHelper extends Module {
                 double lateral = (cx * -sz + cz * sx) * invSqrt2;
 
                 if (forward >= 2.0 && forward <= 4.0 && lateral >= -2.0 && lateral <= 2.0) {
-                    cells.add(origin.add(dx, 0, dz));
+                    cells.add(origin.offset(dx, 0, dz));
                 }
             }
         }
 
         boolean hasPlayerInside = false;
         for (BlockPos cell : cells) {
-            if (hasPlayerInBox(cell, cell.add(1, 4, 1))) {
+            if (hasPlayerInBox(cell, cell.offset(1, 4, 1))) {
                 hasPlayerInside = true;
                 break;
             }
@@ -312,19 +318,19 @@ public class FTHelper extends Module {
 
         int color = chooseAreaColor(plastColor.get(), hasPlayerInside);
         for (BlockPos cell : cells) {
-            drawBox(stack, cell, cell.add(1, 4, 1), color);
+            drawBox(stack, cell, cell.offset(1, 4, 1), color);
         }
     }
 
-    private void drawCircle(MatrixStack stack, Vec3d center, double radius, int color) {
+    private void drawCircle(PoseStack stack, Vec3 center, double radius, int color) {
         drawFilledCircle(stack, center, radius, toFillColor(color));
         drawWireCircle(stack, center, radius, color);
     }
 
-    private void drawFilledCircle(MatrixStack stack, Vec3d center, double radius, int color) {
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-        Matrix4f m = stack.peek().getPositionMatrix();
+    private void drawFilledCircle(PoseStack stack, Vec3 center, double radius, int color) {
+        Tesselator tess = Tesselator.getInstance();
+        BufferBuilder buf = tess.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        Matrix4f m = stack.last().pose();
 
         float r = red(color);
         float g = green(color);
@@ -340,18 +346,18 @@ public class FTHelper extends Module {
             float x2 = (float) (center.x + Math.cos(angle2) * radius);
             float z2 = (float) (center.z + Math.sin(angle2) * radius);
 
-            buf.vertex(m, (float) center.x, y, (float) center.z).color(r, g, b, a);
-            buf.vertex(m, x1, y, z1).color(r, g, b, a);
-            buf.vertex(m, x2, y, z2).color(r, g, b, a);
+            buf.addVertex(m, (float) center.x, y, (float) center.z).setColor(r, g, b, a);
+            buf.addVertex(m, x1, y, z1).setColor(r, g, b, a);
+            buf.addVertex(m, x2, y, z2).setColor(r, g, b, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buf.end());
+        BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 
-    private void drawWireCircle(MatrixStack stack, Vec3d center, double radius, int color) {
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.DrawMode.DEBUG_LINE_STRIP, VertexFormats.POSITION_COLOR);
-        Matrix4f m = stack.peek().getPositionMatrix();
+    private void drawWireCircle(PoseStack stack, Vec3 center, double radius, int color) {
+        Tesselator tess = Tesselator.getInstance();
+        BufferBuilder buf = tess.begin(VertexFormat.Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
+        Matrix4f m = stack.last().pose();
 
         float r = red(color);
         float g = green(color);
@@ -362,39 +368,39 @@ public class FTHelper extends Module {
             double angle = (i * Math.PI * 2) / 48;
             double x = center.x + Math.cos(angle) * radius;
             double z = center.z + Math.sin(angle) * radius;
-            buf.vertex(m, (float)x, (float)center.y + 0.1f, (float)z).color(r, g, b, a);
+            buf.addVertex(m, (float)x, (float)center.y + 0.1f, (float)z).setColor(r, g, b, a);
         }
-        BufferRenderer.drawWithGlobalProgram(buf.end());
+        BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 
     private int chooseAreaColor(int normalColor, boolean hasPlayerInside) {
         return hasPlayerInside ? playerInsideColor.get() : normalColor;
     }
 
-    private boolean hasPlayerInRadius(Vec3d center, double radius) {
+    private boolean hasPlayerInRadius(Vec3 center, double radius) {
         double radiusSq = radius * radius;
-        for (PlayerEntity player : mc.world.getPlayers()) {
+        for (Player player : mc.level.players()) {
             if (player == mc.player) continue;
-            if (player.squaredDistanceTo(center) <= radiusSq) {
+            if (player.distanceToSqr(center) <= radiusSq) {
                 return true;
             }
         }
         return false;
     }
 
-    private Vec3d interpolatedPos(PlayerEntity player, float tickDelta) {
-        return new Vec3d(
-                MathHelper.lerp(tickDelta, player.prevX, player.getX()),
-                MathHelper.lerp(tickDelta, player.prevY, player.getY()),
-                MathHelper.lerp(tickDelta, player.prevZ, player.getZ())
+    private Vec3 interpolatedPos(Player player, float tickDelta) {
+        return new Vec3(
+                Mth.lerp(tickDelta, player.xo, player.getX()),
+                Mth.lerp(tickDelta, player.yo, player.getY()),
+                Mth.lerp(tickDelta, player.zo, player.getZ())
         );
     }
 
     private Direction resolvePlastDirection(float tickDelta) {
-        Vec3d look = interpolatedLookVector(tickDelta);
+        Vec3 look = interpolatedLookVector(tickDelta);
         double ax = Math.abs(look.x);
         double az = Math.abs(look.z);
-        float pitch = MathHelper.lerp(tickDelta, mc.player.prevPitch, mc.player.getPitch());
+        float pitch = Mth.lerp(tickDelta, mc.player.xRotO, mc.player.getXRot());
 
         if (pitch <= -60.0f) {
             return Direction.UP;
@@ -409,12 +415,12 @@ public class FTHelper extends Module {
     }
 
     private boolean isDiagonalPlastYaw(float tickDelta) {
-        float pitch = MathHelper.lerp(tickDelta, mc.player.prevPitch, mc.player.getPitch());
+        float pitch = Mth.lerp(tickDelta, mc.player.xRotO, mc.player.getXRot());
         if (Math.abs(pitch) >= 60.0f) {
             return false;
         }
 
-        float yaw = MathHelper.wrapDegrees(MathHelper.lerp(tickDelta, mc.player.prevYaw, mc.player.getYaw()));
+        float yaw = Mth.wrapDegrees(Mth.lerp(tickDelta, mc.player.yRotO, mc.player.getYRot()));
         return isYawNearDiagonal(yaw, 45.0f)
                 || isYawNearDiagonal(yaw, -45.0f)
                 || isYawNearDiagonal(yaw, 135.0f)
@@ -422,19 +428,19 @@ public class FTHelper extends Module {
     }
 
     private boolean isYawNearDiagonal(float yaw, float target) {
-        float delta = Math.abs(MathHelper.wrapDegrees(yaw - target));
+        float delta = Math.abs(Mth.wrapDegrees(yaw - target));
         return delta <= 20.0f;
     }
 
-    private Vec3d interpolatedLookVector(float tickDelta) {
-        float yaw = MathHelper.lerp(tickDelta, mc.player.prevYaw, mc.player.getYaw());
-        float pitch = MathHelper.lerp(tickDelta, mc.player.prevPitch, mc.player.getPitch());
+    private Vec3 interpolatedLookVector(float tickDelta) {
+        float yaw = Mth.lerp(tickDelta, mc.player.yRotO, mc.player.getYRot());
+        float pitch = Mth.lerp(tickDelta, mc.player.xRotO, mc.player.getXRot());
         float yawRad = yaw * 0.017453292F;
         float pitchRad = pitch * 0.017453292F;
-        double x = -MathHelper.sin(yawRad) * MathHelper.cos(pitchRad);
-        double y = -MathHelper.sin(pitchRad);
-        double z = MathHelper.cos(yawRad) * MathHelper.cos(pitchRad);
-        return new Vec3d(x, y, z);
+        double x = -Mth.sin(yawRad) * Mth.cos(pitchRad);
+        double y = -Mth.sin(pitchRad);
+        double z = Mth.cos(yawRad) * Mth.cos(pitchRad);
+        return new Vec3(x, y, z);
     }
 
     private boolean hasPlayerInBox(BlockPos min, BlockPos max) {
@@ -445,7 +451,7 @@ public class FTHelper extends Module {
         double y2 = Math.max(min.getY(), max.getY());
         double z2 = Math.max(min.getZ(), max.getZ());
 
-        for (PlayerEntity player : mc.world.getPlayers()) {
+        for (Player player : mc.level.players()) {
             if (player == mc.player) continue;
             double x = player.getX();
             double y = player.getY();
@@ -481,11 +487,11 @@ public class FTHelper extends Module {
     }
 
     // Проекция 3D -> 2D
-    private static Vec3d projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3d camPos = camera.getPos();
+    private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
+        Vec3 camPos = camera.getPosition();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
-        Quaternionf rotation = new Quaternionf(camera.getRotation()).conjugate();
+        Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();
         pos.rotate(rotation);
 
         if (pos.z >= 0) return null;
@@ -494,8 +500,8 @@ public class FTHelper extends Module {
         double fov = gameRendererAccessor.invokeGetFov(camera, tickDelta, true);
         float halfFovTan = (float) Math.tan(Math.toRadians(fov) / 2.0);
 
-        float screenWidth = mc.getWindow().getScaledWidth();
-        float screenHeight = mc.getWindow().getScaledHeight();
+        float screenWidth = mc.getWindow().getGuiScaledWidth();
+        float screenHeight = mc.getWindow().getGuiScaledHeight();
 
         float scale = (screenHeight / 2.0f) / halfFovTan;
 
@@ -504,6 +510,6 @@ public class FTHelper extends Module {
 
         if (screenX < -500 || screenX > screenWidth + 500 || screenY < -500 || screenY > screenHeight + 500) return null;
 
-        return new Vec3d(screenX, screenY, 0);
+        return new Vec3(screenX, screenY, 0);
     }
 }

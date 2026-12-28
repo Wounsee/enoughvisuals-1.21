@@ -13,11 +13,11 @@ import net.funtimeevents.api.FunTimeEventsAPI;
 import net.funtimeevents.model.EventCoordinates;
 import net.funtimeevents.model.EventResponse;
 import net.funtimeevents.model.MineResponse;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardEntry;
-import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.Scoreboard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -90,7 +90,7 @@ public final class EventFeedService {
         return INSTANCE;
     }
 
-    public void onClientTick(MinecraftClient client) {
+    public void onClientTick(Minecraft client) {
         String host = ServerUtil.getCurrentServerHost();
         if (!host.equals(scopeHost)) {
             scopeHost = host;
@@ -99,7 +99,7 @@ public final class EventFeedService {
             deadlines.clear();
             items = List.of();
         }
-        if (client == null || client.world == null || client.player == null) {
+        if (client == null || client.level == null || client.player == null) {
             status = Status.IDLE;
             statusText = "Зайдите на FunTime или HolyWorld";
             items = List.of();
@@ -157,7 +157,7 @@ public final class EventFeedService {
         String normalized = line.replace("\n", " ").replaceAll("\\s+", " ").trim();
         String lower = normalized.toLowerCase(Locale.ROOT);
         long now = System.currentTimeMillis();
-        ServerContext context = detectCurrentContext(MinecraftClient.getInstance());
+        ServerContext context = detectCurrentContext(Minecraft.getInstance());
         int serverId = context.serverId();
         String serverType = context.serverType().isBlank() ? "ANARCHY" : context.serverType();
 
@@ -201,8 +201,8 @@ public final class EventFeedService {
     }
 
     public void refreshNow() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.world == null || client.player == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.level == null || client.player == null) {
             status = Status.IDLE;
             statusText = "Сначала подключитесь к серверу";
             return;
@@ -223,7 +223,7 @@ public final class EventFeedService {
 
     public EventAction actionFor(EventItem item) {
         if (item == null) return EventAction.NONE;
-        ServerContext context = detectCurrentContext(MinecraftClient.getInstance());
+        ServerContext context = detectCurrentContext(Minecraft.getInstance());
         boolean sameProvider = context.source() == item.source();
         boolean sameServer = sameProvider && context.serverId() > 0 && item.serverId() > 0
                 && context.serverId() == item.serverId()
@@ -242,12 +242,12 @@ public final class EventFeedService {
         if (action != EventAction.CONNECT) return false;
         long now = System.currentTimeMillis();
         if (now - lastConnectAt < CONNECT_DEBOUNCE_MS) return false;
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.getNetworkHandler() == null) return false;
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.getConnection() == null) return false;
         String command = EventFeedAlgorithms.connectCommand(item.source(), item.serverType(), item.serverId());
         if (command.isBlank()) return false;
         lastConnectAt = now;
-        client.getNetworkHandler().sendChatCommand(command);
+        client.getConnection().sendCommand(command);
         client.setScreen(null);
         return true;
     }
@@ -422,7 +422,7 @@ public final class EventFeedService {
     }
 
     private synchronized void publish(List<EventItem> incoming, String readyText) {
-        ServerContext context = detectCurrentContext(MinecraftClient.getInstance());
+        ServerContext context = detectCurrentContext(Minecraft.getInstance());
         List<EventItem> next = new ArrayList<>(EventFeedAlgorithms.deduplicate(
                 incoming, EventItem::key, EventFeedService::mergeItems));
         next.sort(Comparator
@@ -476,19 +476,19 @@ public final class EventFeedService {
         };
     }
 
-    private static ServerContext detectCurrentContext(MinecraftClient client) {
+    private static ServerContext detectCurrentContext(Minecraft client) {
         Source source = ServerUtil.isFunTimeEventsServer() ? Source.FUNTIME
                 : ServerUtil.isHolyWorldEventsServer() ? Source.HOLYWORLD : null;
-        if (source == null || client == null || client.world == null) return ServerContext.NONE;
+        if (source == null || client == null || client.level == null) return ServerContext.NONE;
         List<String> context = new ArrayList<>();
         try {
-            Scoreboard scoreboard = client.world.getScoreboard();
-            ScoreboardObjective objective = scoreboard == null ? null
-                    : scoreboard.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+            Scoreboard scoreboard = client.level.getScoreboard();
+            Objective objective = scoreboard == null ? null
+                    : scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
             if (objective != null) {
                 if (objective.getDisplayName() != null) context.add(objective.getDisplayName().getString());
-                for (ScoreboardEntry entry : scoreboard.getScoreboardEntries(objective)) {
-                    if (!entry.hidden() && entry.name() != null) context.add(entry.name().getString());
+                for (PlayerScoreEntry entry : scoreboard.listPlayerScores(objective)) {
+                    if (!entry.isHidden() && entry.ownerName() != null) context.add(entry.ownerName().getString());
                 }
             }
         } catch (Throwable ignored) {

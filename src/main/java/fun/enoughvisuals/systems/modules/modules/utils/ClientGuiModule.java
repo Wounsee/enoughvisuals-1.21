@@ -3,7 +3,7 @@ package fun.enoughvisuals.systems.modules.modules.utils;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.settings.ClickSetting;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 public abstract class ClientGuiModule extends Module {
     protected ClientGuiModule() {

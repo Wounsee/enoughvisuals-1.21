@@ -2,10 +2,9 @@ package fun.enoughvisuals.systems.cosmetic.pulse;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.client.render.entity.feature.FeatureRenderer;
-import net.minecraft.client.render.entity.feature.FeatureRendererContext;
-
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import java.lang.reflect.Constructor;
 
 /** Starts only the local Pulse renderers. The recovered Pulse network and its extra menu stay disabled. */
@@ -16,11 +15,11 @@ public final class PulseLocalClient implements ClientModInitializer {
         PulseCosmeticBridge.clear("CAPE");
         PulseCosmeticBridge.clear("GRAFFITI");
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
-            if (!(renderer instanceof PlayerEntityRenderer)) return;
+            if (!(renderer instanceof PlayerRenderer)) return;
             try {
                 Class<?> type = Class.forName("dev.pulse.cosmetics.PulseCosmeticsFeatureRenderer");
-                Constructor<?> constructor = type.getConstructor(FeatureRendererContext.class);
-                helper.register((FeatureRenderer) constructor.newInstance(renderer));
+                Constructor<?> constructor = type.getConstructor(RenderLayerParent.class);
+                helper.register((RenderLayer) constructor.newInstance(renderer));
             } catch (ReflectiveOperationException exception) {
                 throw new IllegalStateException("Unable to start the embedded Pulse cosmetic renderer", exception);
             }

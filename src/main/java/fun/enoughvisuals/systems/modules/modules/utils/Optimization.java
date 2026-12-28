@@ -5,11 +5,10 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.option.GraphicsMode;
-import net.minecraft.particle.ParticlesMode;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.GraphicsStatus;
+import net.minecraft.server.level.ParticleStatus;
 
 @Register(
         name = "Optimization",
@@ -52,8 +51,8 @@ public final class Optimization extends Module {
     private Integer originalMaxFps;
     private Boolean originalRawMouse;
     private Boolean originalVsync;
-    private GraphicsMode originalGraphicsMode;
-    private ParticlesMode originalParticlesMode;
+    private GraphicsStatus originalGraphicsMode;
+    private ParticleStatus originalParticlesMode;
     private Double originalEntityDistance;
 
     private Thread renderThread;
@@ -110,7 +109,7 @@ public final class Optimization extends Module {
         if (optimization == null || !optimization.isEnabled() || !optimization.limitParticles.get()) return true;
         if (mc.player == null) return true;
         double maxDistance = optimization.particleDistance.get();
-        if (mc.player.squaredDistanceTo(x, y, z) > maxDistance * maxDistance) return false;
+        if (mc.player.distanceToSqr(x, y, z) > maxDistance * maxDistance) return false;
         if (optimization.currentParticleCount >= optimization.particleCap.get().intValue()) return false;
         optimization.currentParticleCount++;
         return true;
@@ -143,14 +142,14 @@ public final class Optimization extends Module {
 
     private void captureOriginalOptions() {
         if (mc.options == null) return;
-        if (originalViewDistance == null) originalViewDistance = mc.options.getViewDistance().getValue();
-        if (originalAo == null) originalAo = mc.options.getAo().getValue();
-        if (originalMaxFps == null) originalMaxFps = mc.options.getMaxFps().getValue();
-        if (originalRawMouse == null) originalRawMouse = mc.options.getRawMouseInput().getValue();
-        if (originalVsync == null) originalVsync = mc.options.getEnableVsync().getValue();
-        if (originalGraphicsMode == null) originalGraphicsMode = mc.options.getGraphicsMode().getValue();
-        if (originalParticlesMode == null) originalParticlesMode = mc.options.getParticles().getValue();
-        if (originalEntityDistance == null) originalEntityDistance = mc.options.getEntityDistanceScaling().getValue();
+        if (originalViewDistance == null) originalViewDistance = mc.options.renderDistance().get();
+        if (originalAo == null) originalAo = mc.options.ambientOcclusion().get();
+        if (originalMaxFps == null) originalMaxFps = mc.options.framerateLimit().get();
+        if (originalRawMouse == null) originalRawMouse = mc.options.rawMouseInput().get();
+        if (originalVsync == null) originalVsync = mc.options.enableVsync().get();
+        if (originalGraphicsMode == null) originalGraphicsMode = mc.options.graphicsMode().get();
+        if (originalParticlesMode == null) originalParticlesMode = mc.options.particles().get();
+        if (originalEntityDistance == null) originalEntityDistance = mc.options.entityDistanceScaling().get();
     }
 
     private void applyMinecraftSettings() {
@@ -158,55 +157,55 @@ public final class Optimization extends Module {
         captureOriginalOptions();
         boolean reloadRenderer = false;
 
-        if (mc.options.getEnableVsync().getValue()) mc.options.getEnableVsync().setValue(false);
-        if (!mc.options.getRawMouseInput().getValue()) mc.options.getRawMouseInput().setValue(true);
-        if (mc.options.getMaxFps().getValue() != VANILLA_UNLIMITED_FPS) {
-            mc.options.getMaxFps().setValue(VANILLA_UNLIMITED_FPS);
+        if (mc.options.enableVsync().get()) mc.options.enableVsync().set(false);
+        if (!mc.options.rawMouseInput().get()) mc.options.rawMouseInput().set(true);
+        if (mc.options.framerateLimit().get() != VANILLA_UNLIMITED_FPS) {
+            mc.options.framerateLimit().set(VANILLA_UNLIMITED_FPS);
         }
 
         if (minecraftSettings.get()) {
             int viewDistance = chunkDistance.get().intValue();
-            if (mc.options.getViewDistance().getValue() != viewDistance) {
-                mc.options.getViewDistance().setValue(viewDistance);
+            if (mc.options.renderDistance().get() != viewDistance) {
+                mc.options.renderDistance().set(viewDistance);
                 reloadRenderer = true;
             }
             if (fastGraphics.get()) {
-                if (mc.options.getAo().getValue()) mc.options.getAo().setValue(false);
-                if (mc.options.getGraphicsMode().getValue() != GraphicsMode.FAST) {
-                    mc.options.getGraphicsMode().setValue(GraphicsMode.FAST);
+                if (mc.options.ambientOcclusion().get()) mc.options.ambientOcclusion().set(false);
+                if (mc.options.graphicsMode().get() != GraphicsStatus.FAST) {
+                    mc.options.graphicsMode().set(GraphicsStatus.FAST);
                     reloadRenderer = true;
                 }
             }
-            if (minimalParticles.get() && mc.options.getParticles().getValue() != ParticlesMode.MINIMAL) {
-                mc.options.getParticles().setValue(ParticlesMode.MINIMAL);
+            if (minimalParticles.get() && mc.options.particles().get() != ParticleStatus.MINIMAL) {
+                mc.options.particles().set(ParticleStatus.MINIMAL);
             }
             double distanceScale = entityDistance.get() / 100.0;
-            if (Math.abs(mc.options.getEntityDistanceScaling().getValue() - distanceScale) > 0.001) {
-                mc.options.getEntityDistanceScaling().setValue(distanceScale);
+            if (Math.abs(mc.options.entityDistanceScaling().get() - distanceScale) > 0.001) {
+                mc.options.entityDistanceScaling().set(distanceScale);
             }
         }
 
-        if (reloadRenderer && mc.worldRenderer != null) mc.worldRenderer.reload();
+        if (reloadRenderer && mc.levelRenderer != null) mc.levelRenderer.allChanged();
     }
 
     private void restoreOptions() {
         if (mc.options == null) return;
         boolean reloadRenderer = false;
         if (originalViewDistance != null) {
-            mc.options.getViewDistance().setValue(originalViewDistance);
+            mc.options.renderDistance().set(originalViewDistance);
             reloadRenderer = true;
         }
-        if (originalAo != null) mc.options.getAo().setValue(originalAo);
-        if (originalMaxFps != null) mc.options.getMaxFps().setValue(originalMaxFps);
-        if (originalRawMouse != null) mc.options.getRawMouseInput().setValue(originalRawMouse);
-        if (originalVsync != null) mc.options.getEnableVsync().setValue(originalVsync);
+        if (originalAo != null) mc.options.ambientOcclusion().set(originalAo);
+        if (originalMaxFps != null) mc.options.framerateLimit().set(originalMaxFps);
+        if (originalRawMouse != null) mc.options.rawMouseInput().set(originalRawMouse);
+        if (originalVsync != null) mc.options.enableVsync().set(originalVsync);
         if (originalGraphicsMode != null) {
-            mc.options.getGraphicsMode().setValue(originalGraphicsMode);
+            mc.options.graphicsMode().set(originalGraphicsMode);
             reloadRenderer = true;
         }
-        if (originalParticlesMode != null) mc.options.getParticles().setValue(originalParticlesMode);
-        if (originalEntityDistance != null) mc.options.getEntityDistanceScaling().setValue(originalEntityDistance);
-        if (reloadRenderer && mc.worldRenderer != null) mc.worldRenderer.reload();
+        if (originalParticlesMode != null) mc.options.particles().set(originalParticlesMode);
+        if (originalEntityDistance != null) mc.options.entityDistanceScaling().set(originalEntityDistance);
+        if (reloadRenderer && mc.levelRenderer != null) mc.levelRenderer.allChanged();
 
         originalViewDistance = null;
         originalAo = null;

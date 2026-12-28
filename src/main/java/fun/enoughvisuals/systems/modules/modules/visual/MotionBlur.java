@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 
 @Register(name = "MotionBlur", id = "motion_blur", description = "Кинематографичное размытие при движении камеры", category = Category.VISUAL)
@@ -38,7 +38,7 @@ public final class MotionBlur extends Module {
 
     public static void captureWorldMatrices(WorldRenderContext context) {
         if (active() == null || context == null || context.matrixStack() == null) return;
-        LAST_POSITION.set(context.matrixStack().peek().getPositionMatrix());
+        LAST_POSITION.set(context.matrixStack().last().pose());
         LAST_PROJECTION.set(RenderSystem.getProjectionMatrix());
         matricesReady = true;
     }
@@ -52,13 +52,13 @@ public final class MotionBlur extends Module {
 
     public static void renderExact() {
         MotionBlur module = active();
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (module == null || !matricesReady || client.currentScreen != null || client.world == null
-                || client.player == null || client.gameRenderer == null || client.gameRenderer.getCamera() == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (module == null || !matricesReady || client.screen != null || client.level == null
+                || client.player == null || client.gameRenderer == null || client.gameRenderer.getMainCamera() == null) return;
         long now = System.nanoTime();
         float frameMs = lastFrameNanos == 0L ? 16.7F : (now - lastFrameNanos) / 1_000_000.0F;
         lastFrameNanos = now;
-        int fps = client.getCurrentFps();
+        int fps = client.getFps();
         if (frameMs > 42.0F || fps > 0 && fps < 28) {
             fun.enoughvisuals.port.MotionBlurRenderer.getINSTANCE().invoke3();
             return;
@@ -73,7 +73,7 @@ public final class MotionBlur extends Module {
         state.intValue = fps < 45 ? 4 : fps < 75 ? 6 : 8;
         fun.enoughvisuals.port.MotionBlurRenderer.getINSTANCE().invoke(
                 client,
-                client.gameRenderer.getCamera(),
+                client.gameRenderer.getMainCamera(),
                 new Matrix4f(LAST_POSITION),
                 new Matrix4f(LAST_PROJECTION),
                 state);

@@ -5,8 +5,8 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.CameraType;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 @Register(
@@ -24,7 +24,7 @@ public final class FreeLook extends Module {
     private boolean active;
     private float cameraYaw;
     private float cameraPitch;
-    private Perspective previousPerspective = Perspective.FIRST_PERSON;
+    private CameraType previousPerspective = CameraType.FIRST_PERSON;
 
     public FreeLook() {
         instance = this;
@@ -45,7 +45,7 @@ public final class FreeLook extends Module {
     public static boolean handleLookDelta(double yawDelta, double pitchDelta) {
         if (!isActive()) return false;
         instance.cameraYaw += (float) (yawDelta * 0.15);
-        instance.cameraPitch = MathHelper.clamp(
+        instance.cameraPitch = Mth.clamp(
                 instance.cameraPitch + (float) (pitchDelta * 0.15), -90f, 90f);
         return true;
     }
@@ -53,15 +53,15 @@ public final class FreeLook extends Module {
     @Override
     public void onTick() {
         boolean shouldBeActive = isInGame()
-                && mc.currentScreen == null
+                && mc.screen == null
                 && activationBind.isBound()
                 && isHeld(activationBind.get());
 
         if (shouldBeActive && !active) activateCamera();
         else if (!shouldBeActive && active) deactivateCamera();
 
-        if (active && mc.options.getPerspective() != Perspective.THIRD_PERSON_BACK) {
-            mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+        if (active && mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
     }
 
@@ -72,22 +72,22 @@ public final class FreeLook extends Module {
 
     private void activateCamera() {
         if (mc.player == null || mc.options == null) return;
-        previousPerspective = mc.options.getPerspective();
-        cameraYaw = mc.player.getYaw();
-        cameraPitch = mc.player.getPitch();
+        previousPerspective = mc.options.getCameraType();
+        cameraYaw = mc.player.getYRot();
+        cameraPitch = mc.player.getXRot();
         active = true;
-        mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
     }
 
     private void deactivateCamera() {
         if (!active) return;
         active = false;
-        if (mc.options != null) mc.options.setPerspective(previousPerspective);
+        if (mc.options != null) mc.options.setCameraType(previousPerspective);
     }
 
     private static boolean isHeld(int bind) {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
-        long window = mc.getWindow().getHandle();
+        long window = mc.getWindow().getWindow();
         if (bind >= 1000) {
             return GLFW.glfwGetMouseButton(window, bind - 1000) == GLFW.GLFW_PRESS;
         }

@@ -16,6 +16,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import Entity;
 import fun.wounsee.cosmetic.avatar.Avatar;
 import fun.wounsee.cosmetic.avatar.AvatarManager;
 import fun.wounsee.cosmetic.lua.LuaWhitelist;

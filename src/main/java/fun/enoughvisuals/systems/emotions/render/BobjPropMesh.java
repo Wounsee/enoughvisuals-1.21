@@ -2,14 +2,13 @@ package fun.enoughvisuals.systems.emotions.render;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -137,14 +136,14 @@ final class BobjPropMesh {
 
     void render(
             BobjRig.Pose pose,
-            MatrixStack matrices,
+            PoseStack matrices,
             VertexConsumer vertices,
             int light,
             int overlay,
             float alpha
     ) {
         Map<String, Matrix3f> normalMatrices = new HashMap<>();
-        MatrixStack.Entry entry = matrices.peek();
+        PoseStack.Pose entry = matrices.last();
         Vector4f transformedPosition = new Vector4f();
         Vector3f transformedNormal = new Vector3f();
         Vector3f finalNormal = new Vector3f();
@@ -222,7 +221,7 @@ final class BobjPropMesh {
 
     private static void emitVertex(
             VertexConsumer vertices,
-            MatrixStack.Entry entry,
+            PoseStack.Pose entry,
             float x,
             float y,
             float z,
@@ -233,12 +232,12 @@ final class BobjPropMesh {
             int overlay,
             int alphaByte
     ) {
-        vertices.vertex(entry, x, MINECRAFT_MODEL_FLOOR_Y - y, -z)
-                .color(255, 255, 255, alphaByte)
-                .texture(u, v)
-                .overlay(overlay)
-                .light(light)
-                .normal(entry, normal.x, normal.y, normal.z);
+        vertices.addVertex(entry, x, MINECRAFT_MODEL_FLOOR_Y - y, -z)
+                .setColor(255, 255, 255, alphaByte)
+                .setUv(u, v)
+                .setOverlay(overlay)
+                .setLight(light)
+                .setNormal(entry, normal.x, normal.y, normal.z);
     }
 
     int triangleCount() {

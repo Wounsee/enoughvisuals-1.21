@@ -1,5 +1,10 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -9,14 +14,16 @@ import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.Util;
+import net.minecraft.client.Camera;
 import net.minecraft.client.render.*;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.TriState;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -37,7 +44,7 @@ public class WorldCubes extends Module {
     public final SliderSetting glowBright = add(new SliderSetting("Яркость свечения", "glow_bright", "Яркость свечения", 1.8, 0.5, 4.0, 0.1));
 
     private static final int CELL = 12;
-    private final BufferAllocator allocator = new BufferAllocator(1 << 18);
+    private final ByteBufferBuilder allocator = new ByteBufferBuilder(1 << 18);
 
     private int currOx, currOy, currOz;
     private int prevOx, prevOy, prevOz;
@@ -66,7 +73,7 @@ public class WorldCubes extends Module {
 
     public static void renderInWorld(WorldRenderContext context) {
         WorldCubes module = active();
-        if (module == null || mc.player == null || mc.world == null) return;
+        if (module == null || mc.player == null || mc.level == null) return;
 
         int ox = snapDown(mc.player.getX());
         int oy = snapDown(mc.player.getY());
@@ -84,7 +91,7 @@ public class WorldCubes extends Module {
             module.shiftStartTime = now;
         }
 
-        float progress = MathHelper.clamp((float) (now - module.shiftStartTime) / SHIFT_DURATION_MS, 0f, 1f);
+        float progress = Mth.clamp((float) (now - module.shiftStartTime) / SHIFT_DURATION_MS, 0f, 1f);
         float t = 1f - (1f - progress) * (1f - progress);
 
         int col = module.getColor();
@@ -96,11 +103,11 @@ public class WorldCubes extends Module {
         int rI = module.range.get().intValue();
         int vI = module.vRange.get().intValue();
 
-        Vec3d cam = context.camera().getPos();
-        MatrixStack stack = context.matrixStack();
-        Matrix4f mat = stack.peek().getPositionMatrix();
+        Vec3 cam = context.camera().getPosition();
+        PoseStack stack = context.matrixStack();
+        Matrix4f mat = stack.last().pose();
 
-        VertexConsumerProvider.Immediate immediate = VertexConsumerProvider.immediate(module.allocator);
+        MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(module.allocator);
         VertexConsumer lb = immediate.getBuffer(LINE_LAYER);
 
         if (t < 0.999f) {
@@ -124,10 +131,10 @@ public class WorldCubes extends Module {
                     cr, cg, cb, newGlowA, gs, rI, vI);
         }
 
-        immediate.draw();
+        immediate.endBatch();
     }
 
-    private void drawLines(VertexConsumer lb, Matrix4f mat, Vec3d cam,
+    private void drawLines(VertexConsumer lb, Matrix4f mat, Vec3 cam,
                            int ox, int oy, int oz,
                            int cr, int cg, int cb, int alpha,
                            int rI, int vI) {
@@ -141,8 +148,8 @@ public class WorldCubes extends Module {
         for (int x = xMin; x <= xMax; x += CELL) {
             for (int z = zMin; z <= zMax; z += CELL) {
                 float rx = (float) (x - cam.x), rz = (float) (z - cam.z);
-                lb.vertex(mat, rx, (float) (yMin - cam.y), rz).color(cr, cg, cb, alpha);
-                lb.vertex(mat, rx, (float) (yMax - cam.y), rz).color(cr, cg, cb, alpha);
+                lb.addVertex(mat, rx, (float) (yMin - cam.y), rz).setColor(cr, cg, cb, alpha);
+                lb.addVertex(mat, rx, (float) (yMax - cam.y), rz).setColor(cr, cg, cb, alpha);
             }
         }
 
@@ -150,8 +157,8 @@ public class WorldCubes extends Module {
             float ry = (float) (y - cam.y);
             for (int z = zMin; z <= zMax; z += CELL) {
                 float rz = (float) (z - cam.z);
-                lb.vertex(mat, (float) (xMin - cam.x), ry, rz).color(cr, cg, cb, alpha);
-                lb.vertex(mat, (float) (xMax - cam.x), ry, rz).color(cr, cg, cb, alpha);
+                lb.addVertex(mat, (float) (xMin - cam.x), ry, rz).setColor(cr, cg, cb, alpha);
+                lb.addVertex(mat, (float) (xMax - cam.x), ry, rz).setColor(cr, cg, cb, alpha);
             }
         }
 
@@ -159,14 +166,14 @@ public class WorldCubes extends Module {
             float ry = (float) (y - cam.y);
             for (int x = xMin; x <= xMax; x += CELL) {
                 float rx = (float) (x - cam.x);
-                lb.vertex(mat, rx, ry, (float) (zMin - cam.z)).color(cr, cg, cb, alpha);
-                lb.vertex(mat, rx, ry, (float) (zMax - cam.z)).color(cr, cg, cb, alpha);
+                lb.addVertex(mat, rx, ry, (float) (zMin - cam.z)).setColor(cr, cg, cb, alpha);
+                lb.addVertex(mat, rx, ry, (float) (zMax - cam.z)).setColor(cr, cg, cb, alpha);
             }
         }
     }
 
-    private void drawGlows(WorldRenderContext ctx, VertexConsumerProvider.Immediate immediate, RenderLayer glowLayer,
-                           Matrix4f mat, Vec3d cam,
+    private void drawGlows(WorldRenderContext ctx, MultiBufferSource.BufferSource immediate, RenderType glowLayer,
+                           Matrix4f mat, Vec3 cam,
                            int ox, int oy, int oz,
                            int cr, int cg, int cb, int alpha,
                            float gs, int rI, int vI) {
@@ -178,14 +185,14 @@ public class WorldCubes extends Module {
         int yMax = oy + vI * CELL;
 
         Camera camera = ctx.camera();
-        Quaternionf q = camera.getRotation();
+        Quaternionf q = camera.rotation();
         Vector3f c0 = new Vector3f(-gs, -gs, 0).rotate(q);
         Vector3f c1 = new Vector3f(gs, -gs, 0).rotate(q);
         Vector3f c2 = new Vector3f(gs, gs, 0).rotate(q);
         Vector3f c3 = new Vector3f(-gs, gs, 0).rotate(q);
 
-        float yawRad = (float) Math.toRadians(camera.getYaw());
-        float pitchRad = (float) Math.toRadians(camera.getPitch());
+        float yawRad = (float) Math.toRadians(camera.getYRot());
+        float pitchRad = (float) Math.toRadians(camera.getXRot());
         float cosPitch = (float) Math.cos(pitchRad);
         float lx = (float) (-Math.sin(yawRad) * cosPitch);
         float ly = (float) -Math.sin(pitchRad);
@@ -202,10 +209,10 @@ public class WorldCubes extends Module {
 
                     if (rx * lx + ry * ly + rz * lz < -gs * 2) continue;
 
-                    gb.vertex(mat, rx + c0.x, ry + c0.y, rz + c0.z).texture(0, 1).color(cr, cg, cb, alpha);
-                    gb.vertex(mat, rx + c1.x, ry + c1.y, rz + c1.z).texture(1, 1).color(cr, cg, cb, alpha);
-                    gb.vertex(mat, rx + c2.x, ry + c2.y, rz + c2.z).texture(1, 0).color(cr, cg, cb, alpha);
-                    gb.vertex(mat, rx + c3.x, ry + c3.y, rz + c3.z).texture(0, 0).color(cr, cg, cb, alpha);
+                    gb.addVertex(mat, rx + c0.x, ry + c0.y, rz + c0.z).setUv(0, 1).setColor(cr, cg, cb, alpha);
+                    gb.addVertex(mat, rx + c1.x, ry + c1.y, rz + c1.z).setUv(1, 1).setColor(cr, cg, cb, alpha);
+                    gb.addVertex(mat, rx + c2.x, ry + c2.y, rz + c2.z).setUv(1, 0).setColor(cr, cg, cb, alpha);
+                    gb.addVertex(mat, rx + c3.x, ry + c3.y, rz + c3.z).setUv(0, 0).setColor(cr, cg, cb, alpha);
                 }
             }
         }
@@ -215,40 +222,40 @@ public class WorldCubes extends Module {
         return (int) Math.floor(v / CELL) * CELL;
     }
 
-    private static final Identifier GLOW_TEX_BIG = Identifier.of("enough", "textures/particles/glow.png");
-    private static final Identifier GLOW_TEX_CIRCLE = Identifier.of("enough", "textures/particles/circle.png");
+    private static final ResourceLocation GLOW_TEX_BIG = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/glow.png");
+    private static final ResourceLocation GLOW_TEX_CIRCLE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/circle.png");
 
-    public static final Function<Identifier, RenderLayer> ROMB_ESP =
-            Util.memoize(texture -> RenderLayer.of(
+    public static final Function<ResourceLocation, RenderType> ROMB_ESP =
+            Util.memoize(texture -> RenderType.create(
                     "world_cubes_glow_" + texture,
-                    VertexFormats.POSITION_TEXTURE_COLOR,
-                    VertexFormat.DrawMode.QUADS,
+                    DefaultVertexFormat.POSITION_TEX_COLOR,
+                    VertexFormat.Mode.QUADS,
                     1536,
                     false,
                     true,
-                    RenderLayer.MultiPhaseParameters.builder()
-                            .texture(new RenderPhase.Texture(texture, TriState.FALSE, false))
-                            .program(RenderPhase.POSITION_TEXTURE_COLOR_PROGRAM)
-                            .transparency(RenderPhase.LIGHTNING_TRANSPARENCY)
-                            .cull(RenderPhase.DISABLE_CULLING)
-                            .depthTest(RenderPhase.LEQUAL_DEPTH_TEST)
-                            .writeMaskState(RenderPhase.COLOR_MASK)
-                            .build(false)
+                    RenderType.CompositeState.builder()
+                            .setTextureState(new RenderStateShard.TextureStateShard(texture, TriState.FALSE, false))
+                            .setShaderState(RenderStateShard.POSITION_TEXTURE_COLOR_SHADER)
+                            .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                            .setCullState(RenderStateShard.NO_CULL)
+                            .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                            .createCompositeState(false)
             ));
 
-    private static final RenderLayer LINE_LAYER = RenderLayer.of(
+    private static final RenderType LINE_LAYER = RenderType.create(
             "world_cubes_lines",
-            VertexFormats.POSITION_COLOR,
-            VertexFormat.DrawMode.DEBUG_LINES,
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.DEBUG_LINES,
             1 << 14,
             false,
             true,
-            RenderLayer.MultiPhaseParameters.builder()
-                    .program(RenderPhase.POSITION_COLOR_PROGRAM)
-                    .transparency(RenderPhase.LIGHTNING_TRANSPARENCY)
-                    .cull(RenderPhase.DISABLE_CULLING)
-                    .depthTest(RenderPhase.LEQUAL_DEPTH_TEST)
-                    .writeMaskState(RenderPhase.COLOR_MASK)
-                    .build(false)
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false)
     );
 }

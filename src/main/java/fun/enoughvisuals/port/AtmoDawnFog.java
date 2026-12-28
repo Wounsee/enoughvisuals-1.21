@@ -1,13 +1,13 @@
 package fun.enoughvisuals.port;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.Color;
 import java.nio.FloatBuffer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.Window;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
@@ -127,24 +127,24 @@ public class AtmoDawnFog extends Module {
    public void onWorldRenderContext(WorldRenderContextEvent worldRenderContextEvent) {
       if (this.enabled && !this.flag2 && worldRenderContextEvent != null) {
          if (RenderSystem.isOnRenderThread()) {
-            MinecraftClient client = worldRenderContextEvent.getClient();
-            if (client != null && client.world != null && client.player != null && worldRenderContextEvent.getWorldRenderCapture() != null) {
+            Minecraft client = worldRenderContextEvent.getClient();
+            if (client != null && client.level != null && client.player != null && worldRenderContextEvent.getWorldRenderCapture() != null) {
                Camera camera = worldRenderContextEvent.getWorldRenderCapture().getCamera();
                if (camera != null) {
                   Window window = client.getWindow();
-                  if (window != null && !window.hasZeroWidthOrHeight()) {
-                     int intValue = window.getFramebufferWidth();
-                     int intValue2 = window.getFramebufferHeight();
+                  if (window != null && !window.isMinimized()) {
+                     int intValue = window.getWidth();
+                     int intValue2 = window.getHeight();
                      if (intValue > 1 && intValue2 > 1) {
-                        Framebuffer framebuffer = client.getFramebuffer();
+                        RenderTarget framebuffer = client.getMainRenderTarget();
                         if (framebuffer != null) {
-                           int intValue3 = compute3(framebuffer.getColorAttachment());
-                           int intValue4 = compute3(framebuffer.getDepthAttachment());
+                           int intValue3 = compute3(framebuffer.getColorTextureId());
+                           int intValue4 = compute3(framebuffer.getDepthTextureId());
                            if (intValue3 > 0 && intValue4 > 0) {
                               if (!(this.plotnost.getValue() <= 1.0E-4F)) {
                                  float floatValue = worldRenderContextEvent.getFloatValue();
-                                 float floatValue2 = ((float)(client.world.getTime() % 100000L) + floatValue) * 0.05F;
-                                 float floatValue3 = client.world.getSkyAngleRadians(floatValue);
+                                 float floatValue2 = ((float)(client.level.getGameTime() % 100000L) + floatValue) * 0.05F;
+                                 float floatValue3 = client.level.getSunAngle(floatValue);
                                  float floatValue4 = -((float)Math.sin(floatValue3));
                                  int intValue5 = this.compute();
                                  float floatValue5 = this.measure2(intValue5);
@@ -157,7 +157,7 @@ public class AtmoDawnFog extends Module {
                                  int intValue6 = this.compute2(intValue5);
                                  float floatValue10 = 192.0F;
                                  if (client.options != null) {
-                                    floatValue10 = ((Integer)client.options.getViewDistance().getValue()).intValue() * 16.0F;
+                                    floatValue10 = ((Integer)client.options.renderDistance().get()).intValue() * 16.0F;
                                  }
 
                                  FramebufferUtils.GlStateSnapshot glStateSnapshot = FramebufferUtils.captureGlState();
@@ -176,7 +176,7 @@ public class AtmoDawnFog extends Module {
                                                       break label219;
                                                    }
 
-                                                   Vec3d vec3d2 = camera.getPos();
+                                                   Vec3 vec3d2 = camera.getPosition();
                                                    this.matrix4f3.set(worldRenderContextEvent.resolve2());
                                                    this.matrix4f4.set(worldRenderContextEvent.resolve3());
                                                    this.invoke2(floatValue7, floatValue8);
@@ -280,7 +280,7 @@ public class AtmoDawnFog extends Module {
       }
    }
 
-   private void invoke(int i, int j, int k, int l, Vec3d vec3d, float f, float g, float h, int m, int n, float o) {
+   private void invoke(int i, int j, int k, int l, Vec3 vec3d, float f, float g, float h, int m, int n, float o) {
       GL30.glBindFramebuffer(36160, this.intValue30);
       GL30.glFramebufferTexture2D(36160, 36064, 3553, i, 0);
       GL11.glDrawBuffer(36064);

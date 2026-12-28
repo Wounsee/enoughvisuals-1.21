@@ -18,11 +18,6 @@ import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.BlockPos;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -31,6 +26,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 
 public final class IntegratedToolPage {
     public enum Type {
@@ -154,7 +154,7 @@ public final class IntegratedToolPage {
 
     public Type type() { return type; }
 
-    public void render(DrawContext context, float x, float y, float width, float height, float scale,
+    public void render(GuiGraphics context, float x, float y, float width, float height, float scale,
                        int mouseX, int mouseY, float alpha, String searchQuery) {
         this.x = x;
         this.y = y;
@@ -198,7 +198,7 @@ public final class IntegratedToolPage {
         renderEditor(context, editorX + offset, editorY, editorW, editorH, scale, mouseX, mouseY, pageAlpha);
     }
 
-    private void renderInventoryManager(DrawContext context, float px, float py, float pw, float ph, float s,
+    private void renderInventoryManager(GuiGraphics context, float px, float py, float pw, float ph, float s,
                                         int mouseX, int mouseY, float alpha, float offset) {
         PageState state = state();
         state.buttons.clear();
@@ -243,7 +243,7 @@ public final class IntegratedToolPage {
         listMaxScroll = Math.max(0f, rows.size() * rowH - listH);
         listScrollTarget = Math.max(-listMaxScroll, Math.min(0f, listScrollTarget));
 
-        context.draw();
+        context.flush();
         StencilUtil.enableScissor(listX, listY, listW, listH);
         float rowY = rowsTop + listScroll;
         int index = 0;
@@ -289,7 +289,7 @@ public final class IntegratedToolPage {
             rowY += rowH;
             index++;
         }
-        context.draw();
+        context.flush();
         StencilUtil.disableScissor();
         if (rows.isEmpty()) {
             CustomFontRenderer.drawCenteredText(context, ClientLanguage.text("ui.inventory_manager.empty", "Сохрани текущее расположение предметов"),
@@ -315,7 +315,7 @@ public final class IntegratedToolPage {
         }
     }
 
-    private void renderInventoryPreview(DrawContext context, float x, float y, float w, float h, float s, float alpha) {
+    private void renderInventoryPreview(GuiGraphics context, float x, float y, float w, float h, float s, float alpha) {
         LayoutView layout = InventoryLayoutManager.getInstance().find(state().selectedId);
         CustomFontRenderer.drawText(context, ClientLanguage.text("ui.inventory_manager.preview", "Предпросмотр"), x + 10f * s, y + 10f * s,
                 7.2f * s, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
@@ -386,7 +386,7 @@ public final class IntegratedToolPage {
                 hotbarY + slot + 11f * s, 5.5f * s, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawInventorySlot(DrawContext context, ItemStack stack, float x, float y, float size, float s,
+    private void drawInventorySlot(GuiGraphics context, ItemStack stack, float x, float y, float size, float s,
                                    float alpha, int missingAmount) {
         boolean missing = missingAmount > 0;
         float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 210.0);
@@ -403,21 +403,21 @@ public final class IntegratedToolPage {
         }
         if (stack == null || stack.isEmpty()) return;
         float itemScale = Math.max(0.45f, (size - 2f * s) / 16f);
-        context.getMatrices().push();
-        context.getMatrices().translate(x + s, y + s, 20f);
-        context.getMatrices().scale(itemScale, itemScale, 1f);
+        context.pose().pushPose();
+        context.pose().translate(x + s, y + s, 20f);
+        context.pose().scale(itemScale, itemScale, 1f);
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        context.drawItem(stack, 0, 0);
-        context.drawStackOverlay(MinecraftClient.getInstance().textRenderer, stack, 0, 0);
+        context.renderItem(stack, 0, 0);
+        context.renderItemDecorations(Minecraft.getInstance().font, stack, 0, 0);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        context.getMatrices().pop();
+        context.pose().popPose();
         if (missing) {
             RenderUtil.drawRoundedRect(context, x + 0.7f * s, y + 0.7f * s, size - 1.4f * s,
                     size - 1.4f * s, 2.2f * s, RenderUtil.withAlpha(0xFFFF1F3D, 0.16f * alpha));
         }
     }
 
-    private void renderInventoryButton(DrawContext context, String id, String text, float x, float y, float w, float h,
+    private void renderInventoryButton(GuiGraphics context, String id, String text, float x, float y, float w, float h,
                                        float s, int mouseX, int mouseY, boolean enabled, float alpha) {
         boolean hovered = enabled && hit(mouseX, mouseY, x, y, w, h);
         String key = Type.INVENTORIES.name() + ":" + id;
@@ -432,7 +432,7 @@ public final class IntegratedToolPage {
         state().buttons.add(new Button(id, new Bounds(x, y, w, h), enabled));
     }
 
-    private void drawInventoryRowButton(DrawContext context, String key, String text, float x, float y, float w, float h,
+    private void drawInventoryRowButton(GuiGraphics context, String key, String text, float x, float y, float w, float h,
                                         float s, int mouseX, int mouseY, float alpha, boolean danger) {
         boolean hovered = hit(mouseX, mouseY, x, y, w, h);
         float hover = RenderUtil.animate(buttonHoverAnimations.getOrDefault(key, 0f), hovered ? 1f : 0f,
@@ -447,7 +447,7 @@ public final class IntegratedToolPage {
                 5.3f * s, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void renderList(DrawContext context, float px, float py, float pw, float ph, float s,
+    private void renderList(GuiGraphics context, float px, float py, float pw, float ph, float s,
                             int mouseX, int mouseY, float alpha) {
         listX = px;
         listY = py;
@@ -474,7 +474,7 @@ public final class IntegratedToolPage {
         listMaxScroll = Math.max(0f, rows.size() * rowH - contentH);
         listScrollTarget = Math.max(-listMaxScroll, Math.min(0f, listScrollTarget));
 
-        context.draw();
+        context.flush();
         StencilUtil.enableScissor(px + 4f * s, contentY, pw - 8f * s, contentH);
         float rowY = contentY + listScroll;
         PageState state = state();
@@ -519,7 +519,7 @@ public final class IntegratedToolPage {
             rowY += rowH;
             rowIndex++;
         }
-        context.draw();
+        context.flush();
         StencilUtil.disableScissor();
 
         if (rows.isEmpty()) {
@@ -534,7 +534,7 @@ public final class IntegratedToolPage {
         }
     }
 
-    private void renderEditor(DrawContext context, float px, float py, float pw, float ph, float s,
+    private void renderEditor(GuiGraphics context, float px, float py, float pw, float ph, float s,
                               int mouseX, int mouseY, float alpha) {
         RenderUtil.drawRoundedRect(context, px, py, pw, ph, 8f * s,
                 RenderUtil.withAlpha(MenuScreen.CARD_BG, 0.87f * alpha));
@@ -610,7 +610,7 @@ public final class IntegratedToolPage {
         }
     }
 
-    private float renderInput(DrawContext context, Input input, String label, float x, float y, float w, float s, float alpha) {
+    private float renderInput(GuiGraphics context, Input input, String label, float x, float y, float w, float s, float alpha) {
         float appear = nextEditorElement();
         x += (1f - RenderUtil.easeOutQuart(appear)) * 13f * s;
         alpha *= RenderUtil.easeOutCubic(appear);
@@ -620,7 +620,7 @@ public final class IntegratedToolPage {
         return y + 31f * s;
     }
 
-    private void renderCompactInput(DrawContext context, Input input, String placeholder,
+    private void renderCompactInput(GuiGraphics context, Input input, String placeholder,
                                     float x, float y, float w, float s, float alpha) {
         boolean focused = focusedInput == input;
         float focus = RenderUtil.animate(inputFocusAnimations.getOrDefault(input, 0f), focused ? 1f : 0f,
@@ -648,7 +648,7 @@ public final class IntegratedToolPage {
         input.bounds = new Bounds(x, y, w, 19f * s);
     }
 
-    private float renderMacroKey(DrawContext context, PageState state, float x, float y, float w, float s,
+    private float renderMacroKey(GuiGraphics context, PageState state, float x, float y, float w, float s,
                                  int mouseX, int mouseY, float alpha) {
         float appear = nextEditorElement();
         x += (1f - RenderUtil.easeOutQuart(appear)) * 13f * s;
@@ -669,7 +669,7 @@ public final class IntegratedToolPage {
         return y + 23f * s;
     }
 
-    private float renderButton(DrawContext context, String id, String label, float x, float y, float w, float s,
+    private float renderButton(GuiGraphics context, String id, String label, float x, float y, float w, float s,
                                int mouseX, int mouseY, boolean enabled, float alpha) {
         float appear = nextEditorElement();
         x += (1f - RenderUtil.easeOutQuart(appear)) * 13f * s;
@@ -982,7 +982,7 @@ public final class IntegratedToolPage {
             }
             case "config_folder" -> {
                 try {
-                    Util.getOperatingSystem().open(ConfigSystem.getInstance().getConfigDirectory().toFile());
+                    Util.getPlatform().openFile(ConfigSystem.getInstance().getConfigDirectory().toFile());
                     notice(true, ClientLanguage.text("ui.client_tools.configs.folder_opened", "Папка открыта"), "");
                 } catch (Exception exception) {
                     notice(false, "", ClientLanguage.text("ui.client_tools.configs.folder_fail", "Не удалось открыть папку"));

@@ -8,16 +8,15 @@ import fun.enoughvisuals.systems.modules.settings.ClickSetting;
 import fun.enoughvisuals.systems.modules.settings.ItemSelectSetting;
 import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @Register(name = "Fast Swap", id = "fast_swap", description = "", category = Category.UTILS)
 public class FastSwap extends Module {
@@ -67,24 +66,24 @@ public class FastSwap extends Module {
 
     public static void onKey(int key) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || !ClientActionUtil.inGame() || INSTANCE.swapStep >= 0) return;
-        if (INSTANCE.gapple.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)); return; }
-        if (INSTANCE.exp.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.EXPERIENCE_BOTTLE)); return; }
-        if (INSTANCE.totem.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.TOTEM_OF_UNDYING)); return; }
-        if (INSTANCE.chorus.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.CHORUS_FRUIT)); return; }
-        if (INSTANCE.trap.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.NETHERITE_SCRAP)); return; }
-        if (INSTANCE.plast.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.DRIED_KELP)); return; }
-        if (INSTANCE.snowball.isKey(key)) { INSTANCE.startSelect(stack -> stack.isOf(Items.SNOWBALL)); return; }
+        if (INSTANCE.gapple.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)); return; }
+        if (INSTANCE.exp.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.EXPERIENCE_BOTTLE)); return; }
+        if (INSTANCE.totem.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.TOTEM_OF_UNDYING)); return; }
+        if (INSTANCE.chorus.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.CHORUS_FRUIT)); return; }
+        if (INSTANCE.trap.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.NETHERITE_SCRAP)); return; }
+        if (INSTANCE.plast.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.DRIED_KELP)); return; }
+        if (INSTANCE.snowball.isKey(key)) { INSTANCE.startSelect(stack -> stack.is(Items.SNOWBALL)); return; }
         for (int i = 0; i < INSTANCE.customItems.size(); i++) {
             ItemSelectSetting itemSetting = INSTANCE.customItems.get(i);
             BindSetting keySetting = INSTANCE.customKeys.get(i);
             if (!keySetting.isKey(key)) continue;
             String itemId = itemSetting.get();
             if (itemId == null || itemId.isBlank()) continue;
-            Identifier id = Identifier.tryParse(itemId);
+            ResourceLocation id = ResourceLocation.tryParse(itemId);
             if (id == null) continue;
-            Item item = Registries.ITEM.get(id);
+            Item item = BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == Items.AIR) continue;
-            INSTANCE.startSelect(stack -> stack.isOf(item));
+            INSTANCE.startSelect(stack -> stack.is(item));
             return;
         }
     }
@@ -93,7 +92,7 @@ public class FastSwap extends Module {
         java.util.Optional<Integer> hotbar = ClientActionUtil.findHotbar(predicate);
         if (hotbar.isPresent()) {
             targetHotbarSlot = hotbar.get();
-            originalHotbarSlot = mc.player.getInventory().selectedSlot;
+            originalHotbarSlot = mc.player.getInventory().selected;
             swapStep = 0;
             swapDelay = 2;
             return;
@@ -120,7 +119,7 @@ public class FastSwap extends Module {
 
         if (pendingInvSlot >= 0) {
             stopMovement();
-            if (!(mc.currentScreen instanceof InventoryScreen)) {
+            if (!(mc.screen instanceof InventoryScreen)) {
                 clearAll();
                 return;
             }
@@ -128,13 +127,13 @@ public class FastSwap extends Module {
 
             int freeHotbar = -1;
             for (int i = 0; i < 9; i++) {
-                if (mc.player.getInventory().getStack(i).isEmpty()) {
+                if (mc.player.getInventory().getItem(i).isEmpty()) {
                     freeHotbar = i;
                     break;
                 }
             }
             if (freeHotbar == -1) {
-                freeHotbar = mc.player.getInventory().selectedSlot;
+                freeHotbar = mc.player.getInventory().selected;
             }
 
             if (ClientActionUtil.swapToHotbar(pendingInvSlot, freeHotbar)) {
@@ -142,7 +141,7 @@ public class FastSwap extends Module {
                 ClientActionUtil.setSilentInventory(false);
                 mc.setScreen(null);
                 targetHotbarSlot = freeHotbar;
-                originalHotbarSlot = mc.player.getInventory().selectedSlot;
+                originalHotbarSlot = mc.player.getInventory().selected;
                 swapStep = 0;
                 swapDelay = 2;
             }
@@ -154,7 +153,7 @@ public class FastSwap extends Module {
             if (swapDelay-- > 0) return;
 
             if (swapStep == 0) {
-                mc.player.getInventory().selectedSlot = targetHotbarSlot;
+                mc.player.getInventory().selected = targetHotbarSlot;
                 swapStep = -1;
             }
         }
@@ -175,7 +174,7 @@ public class FastSwap extends Module {
 
     private void stopMovement() {
         if (mc.player == null || mc.player.input == null) return;
-        mc.player.input.movementForward = 0;
-        mc.player.input.movementSideways = 0;
+        mc.player.input.forwardImpulse = 0;
+        mc.player.input.leftImpulse = 0;
     }
 }

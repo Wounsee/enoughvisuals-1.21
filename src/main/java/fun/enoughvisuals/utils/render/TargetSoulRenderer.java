@@ -1,21 +1,21 @@
 package fun.enoughvisuals.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import fun.enoughvisuals.port.EasedAnimation;
@@ -23,7 +23,7 @@ import fun.enoughvisuals.port.Easings;
 
 /** Ported TargetESP's "Обычный" ghost mode, with only the 1.21.4 buffer adapter changed. */
 public final class TargetSoulRenderer {
-    private static final Identifier GLOW = Identifier.of("enoughfx", "textures/world/glow.png");
+    private static final ResourceLocation GLOW = ResourceLocation.fromNamespaceAndPath("enoughfx", "textures/world/glow.png");
     private final EasedAnimation hurtAnimation = new EasedAnimation();
     private long timestamp;
     private int targetId = Integer.MIN_VALUE;
@@ -35,7 +35,7 @@ public final class TargetSoulRenderer {
     }
 
     public void render(WorldRenderContext context, LivingEntity livingEntity, float alpha, float tickDelta, boolean throughWalls) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (livingEntity == null || context == null || context.matrixStack() == null || context.camera() == null) {
             return;
         }
@@ -44,7 +44,7 @@ public final class TargetSoulRenderer {
             timestamp = 0L;
         }
 
-        double doubleValue68 = 0.3 + livingEntity.getWidth() / 2.0F;
+        double doubleValue68 = 0.3 + livingEntity.getBbWidth() / 2.0F;
         hurtAnimation.check();
         int intValue68 = livingEntity.hurtTime;
         float floatValue76 = (float)Math.sin(intValue68 * (Math.PI / 20));
@@ -54,15 +54,15 @@ public final class TargetSoulRenderer {
         float floatValue79 = 0.4F - 0.1F * floatValue77;
         double doubleValue69 = 6 - (int)(1.0F * floatValue77);
         int intValue69 = 40 - (int)(12.0F * floatValue77);
-        Vec3d vec3d24 = client.gameRenderer.getCamera().getPos();
-        Camera camera8 = client.gameRenderer.getCamera();
+        Vec3 vec3d24 = client.gameRenderer.getMainCamera().getPosition();
+        Camera camera8 = client.gameRenderer.getMainCamera();
         if (timestamp == 0L) {
             timestamp = System.currentTimeMillis();
         }
 
         long longValue8 = System.currentTimeMillis();
-        Vec3d vec3d25 = livingEntity.getLerpedPos(tickDelta);
-        vec3d25 = new Vec3d(vec3d25.x, vec3d25.y + 0.32 + livingEntity.getHeight() / 2.0F, vec3d25.z);
+        Vec3 vec3d25 = livingEntity.getPosition(tickDelta);
+        vec3d25 = new Vec3(vec3d25.x, vec3d25.y + 0.32 + livingEntity.getBbHeight() / 2.0F, vec3d25.z);
         double doubleValue70 = vec3d25.x + 0.2;
         double doubleValue71 = vec3d25.y;
         double doubleValue72 = vec3d25.z;
@@ -88,12 +88,12 @@ public final class TargetSoulRenderer {
         }
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, GLOW);
 
-        BufferBuilder vertexConsumer9 = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        MatrixStack matrixStack = context.matrixStack();
-        matrixStack.push();
+        BufferBuilder vertexConsumer9 = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        PoseStack matrixStack = context.matrixStack();
+        matrixStack.pushPose();
         matrixStack.translate(doubleValue70 - vec3d24.x, doubleValue71 - vec3d24.y, doubleValue72 - vec3d24.z);
         float floatValue81 = 0.3F;
 
@@ -105,11 +105,11 @@ public final class TargetSoulRenderer {
             float floatValue82 = (float)intValue75 / (intValue69 - 1);
             float floatValue83 = 1.0F - floatValue82 * floatValue81;
             float floatValue84 = floatValue79 * floatValue83;
-            matrixStack.push();
+            matrixStack.pushPose();
             matrixStack.translate(doubleValue74, doubleValue76, -doubleValue75);
             billboard(matrixStack, camera8, floatValue84);
-            invoke16(vertexConsumer9, matrixStack.peek().getPositionMatrix(), intValue71, intValue72, intValue73, intValue74, floatValue84);
-            matrixStack.pop();
+            invoke16(vertexConsumer9, matrixStack.last().pose(), intValue71, intValue72, intValue73, intValue74, floatValue84);
+            matrixStack.popPose();
         }
 
         for (int intValue76 = 0; intValue76 < intValue69; intValue76++) {
@@ -120,11 +120,11 @@ public final class TargetSoulRenderer {
             float floatValue85 = (float)intValue76 / (intValue69 - 1);
             float floatValue86 = 1.0F - floatValue85 * floatValue81;
             float floatValue87 = floatValue79 * floatValue86;
-            matrixStack.push();
+            matrixStack.pushPose();
             matrixStack.translate(-doubleValue78, doubleValue80, -doubleValue79);
             billboard(matrixStack, camera8, floatValue87);
-            invoke16(vertexConsumer9, matrixStack.peek().getPositionMatrix(), intValue71, intValue72, intValue73, intValue74, floatValue87);
-            matrixStack.pop();
+            invoke16(vertexConsumer9, matrixStack.last().pose(), intValue71, intValue72, intValue73, intValue74, floatValue87);
+            matrixStack.popPose();
         }
 
         for (int intValue77 = 0; intValue77 < intValue69; intValue77++) {
@@ -135,15 +135,15 @@ public final class TargetSoulRenderer {
             float floatValue88 = (float)intValue77 / (intValue69 - 1);
             float floatValue89 = 1.0F - floatValue88 * floatValue81;
             float floatValue90 = floatValue79 * floatValue89;
-            matrixStack.push();
+            matrixStack.pushPose();
             matrixStack.translate(doubleValue82, doubleValue84, doubleValue83);
             billboard(matrixStack, camera8, floatValue90);
-            invoke16(vertexConsumer9, matrixStack.peek().getPositionMatrix(), intValue71, intValue72, intValue73, intValue74, floatValue90);
-            matrixStack.pop();
+            invoke16(vertexConsumer9, matrixStack.last().pose(), intValue71, intValue72, intValue73, intValue74, floatValue90);
+            matrixStack.popPose();
         }
 
-        matrixStack.pop();
-        BufferRenderer.drawWithGlobalProgram(vertexConsumer9.end());
+        matrixStack.popPose();
+        BufferUploader.drawWithShader(vertexConsumer9.buildOrThrow());
 
         RenderSystem.depthMask(depthMask);
         RenderSystem.depthFunc(depthFunc);
@@ -153,10 +153,10 @@ public final class TargetSoulRenderer {
         RenderSystem.defaultBlendFunc();
     }
 
-    private static void billboard(MatrixStack matrixStack, Camera camera, float size) {
+    private static void billboard(PoseStack matrixStack, Camera camera, float size) {
         matrixStack.translate(-size / 2.0F, -size / 2.0F, 0.0F);
-        matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-camera.getYaw()));
-        matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(camera.getPitch()));
+        matrixStack.mulPose(Axis.YP.rotationDegrees(-camera.getYRot()));
+        matrixStack.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
         matrixStack.translate(size / 2.0F, size / 2.0F, 0.0F);
     }
 
@@ -185,6 +185,6 @@ public final class TargetSoulRenderer {
     }
 
     private static void vertex(BufferBuilder consumer, Matrix4f matrix, float x, float y, float u, float v, int color) {
-        consumer.vertex(matrix, x, y, 0.0F).texture(u, v).color(color);
+        consumer.addVertex(matrix, x, y, 0.0F).setUv(u, v).setColor(color);
     }
 }

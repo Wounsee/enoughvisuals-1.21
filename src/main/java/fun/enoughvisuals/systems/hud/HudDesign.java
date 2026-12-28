@@ -48,7 +48,7 @@ public final class HudDesign {
         return Math.max(0.5f, Math.min(2f, setting.get().floatValue() / 100f)) * baseScale;
     }
 
-    public static void drawPanel(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawPanel(net.minecraft.client.gui.GuiGraphics ctx,
                                  float x, float y, float width, float height,
                                  float radius, float alpha) {
         if (width <= 0f || height <= 0f || alpha <= 0.001f) return;
@@ -58,7 +58,7 @@ public final class HudDesign {
                 PANEL, alpha * 0.90f, alpha);
     }
 
-    public static void drawRounderPanel(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawRounderPanel(net.minecraft.client.gui.GuiGraphics ctx,
                                         float x, float y, float width, float height,
                                         float radius, float alpha) {
         float previous = RenderUtil.pushSquircleExponent(ROUNDER_HUD_EXPONENT);
@@ -69,7 +69,7 @@ public final class HudDesign {
         }
     }
 
-    public static void drawRounderRect(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawRounderRect(net.minecraft.client.gui.GuiGraphics ctx,
                                        float x, float y, float width, float height,
                                        float radius, int color) {
         float previous = RenderUtil.pushSquircleExponent(ROUNDER_HUD_EXPONENT);
@@ -80,7 +80,7 @@ public final class HudDesign {
         }
     }
 
-    public static void drawRounderRect(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawRounderRect(net.minecraft.client.gui.GuiGraphics ctx,
                                        float x, float y, float width, float height,
                                        float topLeft, float topRight, float bottomRight, float bottomLeft,
                                        int color) {
@@ -93,7 +93,7 @@ public final class HudDesign {
         }
     }
 
-    public static void drawRounderOutline(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawRounderOutline(net.minecraft.client.gui.GuiGraphics ctx,
                                           float x, float y, float width, float height,
                                           float radius, float lineWidth, int color) {
         float previous = RenderUtil.pushSquircleExponent(ROUNDER_HUD_EXPONENT);
@@ -104,13 +104,13 @@ public final class HudDesign {
         }
     }
 
-    public static void drawDivider(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawDivider(net.minecraft.client.gui.GuiGraphics ctx,
                                    float x, float y, float width, float alpha) {
         RenderUtil.drawRoundedRect(ctx, x, y, width, 1f, 0.5f,
                 RenderUtil.withAlpha(DIVIDER, alpha));
     }
 
-    public static void drawKeycap(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawKeycap(net.minecraft.client.gui.GuiGraphics ctx,
                                   float x, float y, float size, float alpha) {
         RenderUtil.drawRoundedRect(ctx, x, y, size, size, 3f,
                 RenderUtil.withAlpha(accent(), alpha * 0.20f));
@@ -121,12 +121,12 @@ public final class HudDesign {
      * explicit full-size #121214 rounded layer keeps the slot dark on bright
      * worlds and in GlassUtil's no-frame fallback.
      */
-    public static void drawItemSlot(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawItemSlot(net.minecraft.client.gui.GuiGraphics ctx,
                                     float x, float y, float size, float alpha) {
         drawItemSlot(ctx, x, y, size, alpha, true);
     }
 
-    public static void drawItemSlot(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawItemSlot(net.minecraft.client.gui.GuiGraphics ctx,
                                     float x, float y, float size, float alpha, boolean outline) {
         ItemSlotStyle style = itemSlotStyle(size, alpha);
         if (style.size() <= 0f || style.alpha() <= 0.001f) return;
@@ -175,7 +175,7 @@ public final class HudDesign {
     }
 
     /** Draws a clockwise squircle perimeter, starting at the top center. */
-    public static void drawProgressOutline(net.minecraft.client.gui.DrawContext ctx,
+    public static void drawProgressOutline(net.minecraft.client.gui.GuiGraphics ctx,
                                            float x, float y, float width, float height,
                                            float radius, float lineWidth, float progress, int color) {
         RenderUtil.drawSquircleProgressOutline(ctx, x, y, width, height,

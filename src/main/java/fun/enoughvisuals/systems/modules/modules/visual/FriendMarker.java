@@ -7,9 +7,9 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.utils.render.CrystalRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 @Register(
         name = "Friend Marker",
@@ -34,20 +34,20 @@ public class FriendMarker extends Module {
 
     public static void renderInWorld(WorldRenderContext context) {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (context.matrixStack() == null || context.tickCounter() == null) return;
 
-        float tickDelta = context.tickCounter().getTickDelta(true);
+        float tickDelta = context.tickCounter().getGameTimeDeltaPartialTick(true);
         int colorA = INSTANCE.color.get() & 0x00FFFFFF;
         int colorB = CrystalRenderer.mixColor(colorA, 0xFFFFFF, 0.45f);
-        Vec3d camera = context.camera() == null ? mc.player.getPos() : context.camera().getPos();
+        Vec3 camera = context.camera() == null ? mc.player.position() : context.camera().getPosition();
 
-        for (PlayerEntity player : mc.world.getPlayers()) {
+        for (Player player : mc.level.players()) {
             if (player == null || player == mc.player) continue;
             if (!player.isAlive() || player.isRemoved()) continue;
             if (player.isInvisible() || player.isInvisibleTo(mc.player)) continue;
-            if (camera.squaredDistanceTo(player.getPos()) > 96.0 * 96.0) continue;
-            Box renderBox = player.getBoundingBox().expand(0.35, 1.2, 0.35);
+            if (camera.distanceToSqr(player.position()) > 96.0 * 96.0) continue;
+            AABB renderBox = player.getBoundingBox().inflate(0.35, 1.2, 0.35);
             if (context.frustum() != null && !context.frustum().isVisible(renderBox)) continue;
             if (!FriendRepo.isFriend(player.getName().getString())) continue;
 

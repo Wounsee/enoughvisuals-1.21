@@ -5,12 +5,11 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.StringSetting;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-
 import java.util.Arrays;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @Register(name = "Trap Timer", id = "trap_timer", description = "Таймер перезарядки трапки на FunTime", category = Category.UTILS)
 public class TrapTimer extends Module {
@@ -47,11 +46,11 @@ public class TrapTimer extends Module {
         return "Драконья".equalsIgnoreCase(trapType.get()) ? TrapType.DRAGON : TrapType.NORMAL;
     }
 
-    public void onItemUse(PlayerEntity player, Hand hand) {
+    public void onItemUse(Player player, InteractionHand hand) {
         if (!isEnabled() || player == null || hand == null) {
             return;
         }
-        ItemStack stack = player.getStackInHand(hand);
+        ItemStack stack = player.getItemInHand(hand);
         if (stack == null || stack.isEmpty() || stack.getItem() != Items.NETHERITE_SCRAP) {
             return;
         }
@@ -59,11 +58,11 @@ public class TrapTimer extends Module {
         if (needle == null || needle.isEmpty()) {
             return;
         }
-        String itemName = stack.getName().getString().toLowerCase();
+        String itemName = stack.getHoverName().getString().toLowerCase();
         if (!itemName.contains(needle.toLowerCase())) {
             return;
         }
-        startTimer(stack.getName().getString());
+        startTimer(stack.getHoverName().getString());
     }
 
     @Override

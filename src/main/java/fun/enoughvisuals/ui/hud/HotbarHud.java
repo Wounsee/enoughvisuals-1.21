@@ -3,7 +3,7 @@ package fun.enoughvisuals.ui.hud;
 import fun.enoughvisuals.systems.hud.HudDesign;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 /** Layout/settings proxy for the custom hotbar rendered by InGameHud. */
 public final class HotbarHud extends HudElement {
@@ -28,7 +28,7 @@ public final class HotbarHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         // Actual item rendering happens at the vanilla hotbar stage so the
         // item renderer, overlays and attack indicator preserve their order.

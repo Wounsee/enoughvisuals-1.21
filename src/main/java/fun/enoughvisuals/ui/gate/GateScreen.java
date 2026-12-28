@@ -5,14 +5,13 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Util;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /**
  * Full-screen, resolution-independent gate shown when the backend reports
@@ -45,7 +44,7 @@ public final class GateScreen extends Screen {
     private boolean btnHover;
 
     public GateScreen() {
-        super(Text.literal("EnoughVisuals"));
+        super(Component.literal("EnoughVisuals"));
     }
 
     /** True if the gate is still required given the latest config. */
@@ -90,7 +89,7 @@ public final class GateScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         resolve();
         super.renderBackground(ctx, mouseX, mouseY, delta);
 
@@ -127,10 +126,10 @@ public final class GateScreen extends Screen {
         float cardX = (sw - cardW) / 2f;
         float cardY = (sh - cardH) / 2f;
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(sw / 2f, sh / 2f, 0);
-        ctx.getMatrices().scale(scale, scale, 1f);
-        ctx.getMatrices().translate(-sw / 2f, -sh / 2f, 0);
+        ctx.pose().pushPose();
+        ctx.pose().translate(sw / 2f, sh / 2f, 0);
+        ctx.pose().scale(scale, scale, 1f);
+        ctx.pose().translate(-sw / 2f, -sh / 2f, 0);
 
         // soft shadow + card
         RenderUtil.drawRoundedRect(ctx, cardX, cardY + 5f, cardW, cardH, 20f, SHADOW);
@@ -175,7 +174,7 @@ public final class GateScreen extends Screen {
                 btnY + (btnH - CustomFontRenderer.getTextHeight(lblSize, FontWeight.SEMIBOLD)) / 2f,
                 lblSize, 0xFFFFFFFF, FontWeight.SEMIBOLD);
 
-        ctx.getMatrices().pop();
+        ctx.pose().popPose();
 
         // hover test (in unscaled virtual coords approximation)
         btnHover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
@@ -214,7 +213,7 @@ public final class GateScreen extends Screen {
 
     private void openLink() {
         try {
-            Util.getOperatingSystem().open(URI.create(buttonUrl));
+            Util.getPlatform().openUri(URI.create(buttonUrl));
         } catch (Throwable ignored) {
         }
     }
@@ -225,7 +224,7 @@ public final class GateScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return true;
     }
 }

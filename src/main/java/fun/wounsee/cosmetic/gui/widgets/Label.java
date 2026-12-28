@@ -1,5 +1,6 @@
 package fun.wounsee.cosmetic.gui.widgets;
 
+import NarrationPriority;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

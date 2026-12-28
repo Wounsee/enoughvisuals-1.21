@@ -1,12 +1,12 @@
 package fun.enoughvisuals.port;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.FloatBuffer;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.util.Window;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -62,14 +62,14 @@ public final class HitRefractionRenderer {
    }
 
    public void invoke(
-      MinecraftClient minecraftClient, List<HitRefractionEffect> list, Matrix4f matrix4f, Matrix4f matrix4f2, Vec3d vec3d, boolean bl, boolean bl2, float f
+      Minecraft minecraftClient, List<HitRefractionEffect> list, Matrix4f matrix4f, Matrix4f matrix4f2, Vec3 vec3d, boolean bl, boolean bl2, float f
    ) {
       if (RenderSystem.isOnRenderThread()) {
          if (minecraftClient != null && list != null && !list.isEmpty() && matrix4f != null && matrix4f2 != null && vec3d != null) {
             Window window = minecraftClient.getWindow();
-            if (window != null && !window.hasZeroWidthOrHeight()) {
-               int intValue = window.getFramebufferWidth();
-               int intValue2 = window.getFramebufferHeight();
+            if (window != null && !window.isMinimized()) {
+               int intValue = window.getWidth();
+               int intValue2 = window.getHeight();
                if (intValue > 0 && intValue2 > 0) {
                   long longValue = System.currentTimeMillis();
                   this.floatBuffer3.clear();
@@ -334,21 +334,21 @@ public final class HitRefractionRenderer {
       return flag3;
    }
 
-   private int compute(MinecraftClient minecraftClient) {
-      Framebuffer framebuffer = minecraftClient.getFramebuffer();
+   private int compute(Minecraft minecraftClient) {
+      RenderTarget framebuffer = minecraftClient.getMainRenderTarget();
       if (framebuffer == null) {
          return 0;
       } else {
-         return framebuffer.getColorAttachment();
+         return framebuffer.getColorTextureId();
       }
    }
 
-   private int compute2(MinecraftClient minecraftClient) {
-      Framebuffer framebuffer2 = minecraftClient.getFramebuffer();
+   private int compute2(Minecraft minecraftClient) {
+      RenderTarget framebuffer2 = minecraftClient.getMainRenderTarget();
       if (framebuffer2 == null) {
          return 0;
       } else {
-         return framebuffer2.getDepthAttachment();
+         return framebuffer2.getDepthTextureId();
       }
    }
 

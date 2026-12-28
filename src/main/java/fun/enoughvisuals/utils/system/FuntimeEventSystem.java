@@ -3,13 +3,6 @@ package fun.enoughvisuals.utils.system;
 import fun.enoughvisuals.systems.gps.GpsSystem;
 import fun.enoughvisuals.systems.hud.HudNotificationCenter;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.text.Text;
-
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -17,6 +10,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
 
 public final class FuntimeEventSystem {
     private static final FuntimeEventSystem INSTANCE = new FuntimeEventSystem();
@@ -40,8 +39,8 @@ public final class FuntimeEventSystem {
         return INSTANCE;
     }
 
-    public void onClientTick(MinecraftClient client) {
-        if (client == null || client.player == null || client.world == null) {
+    public void onClientTick(Minecraft client) {
+        if (client == null || client.player == null || client.level == null) {
             activeScope = null;
             return;
         }
@@ -56,8 +55,8 @@ public final class FuntimeEventSystem {
         ScopeState state = states.computeIfAbsent(activeScope, k -> new ScopeState());
 
         if (!state.initialDelayRequested) {
-            if (client.player.networkHandler != null) {
-                client.player.networkHandler.sendChatCommand("event delay");
+            if (client.player.connection != null) {
+                client.player.connection.sendCommand("event delay");
                 state.initialDelayRequested = true;
             }
         }
@@ -233,11 +232,11 @@ public final class FuntimeEventSystem {
         return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1).toLowerCase(Locale.ROOT);
     }
 
-    private static ScopeData detectScope(MinecraftClient client) {
-        ServerInfo info = client.getCurrentServerEntry();
-        if (info == null || info.address == null) return ScopeData.invalid();
+    private static ScopeData detectScope(Minecraft client) {
+        ServerData info = client.getCurrentServer();
+        if (info == null || info.ip == null) return ScopeData.invalid();
 
-        String raw = info.address.toLowerCase(Locale.ROOT).trim();
+        String raw = info.ip.toLowerCase(Locale.ROOT).trim();
         if (!raw.contains("funtime.su")) return ScopeData.invalid();
 
         String host = raw;
@@ -265,13 +264,13 @@ public final class FuntimeEventSystem {
         return new ScopeData(true, host + ":" + port + "|" + anarchyPart);
     }
 
-    private static String getSidebarTitle(MinecraftClient client) {
+    private static String getSidebarTitle(Minecraft client) {
         try {
-            Scoreboard scoreboard = client.world == null ? null : client.world.getScoreboard();
+            Scoreboard scoreboard = client.level == null ? null : client.level.getScoreboard();
             if (scoreboard == null) return null;
-            ScoreboardObjective objective = scoreboard.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+            Objective objective = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
             if (objective == null) return null;
-            Text name = objective.getDisplayName();
+            Component name = objective.getDisplayName();
             return name == null ? null : name.getString();
         } catch (Throwable ignored) {
             return null;

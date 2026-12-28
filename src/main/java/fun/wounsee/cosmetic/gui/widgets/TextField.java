@@ -9,6 +9,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import NarrationPriority;
 import fun.wounsee.cosmetic.utils.FiguraIdentifier;
 import fun.wounsee.cosmetic.utils.FiguraText;
 import fun.wounsee.cosmetic.utils.TextUtils;

@@ -12,22 +12,21 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class EffectsHud extends HudElement {
     private static final float FIGMA_WIDTH = 237f;
@@ -47,24 +46,24 @@ public final class EffectsHud extends HudElement {
 
     @Override
     protected void update(float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         float frameDelta = RenderUtil.getFrameDelta();
         float s = HudDesign.scale(scale, 0.90f);
         float u = s / FIGMA_TO_HUD;
-        boolean editing = client.currentScreen instanceof ChatScreen;
+        boolean editing = client.screen instanceof ChatScreen;
 
-        List<StatusEffectInstance> active = new ArrayList<>(client.player.getActiveStatusEffects().values());
+        List<MobEffectInstance> active = new ArrayList<>(client.player.getActiveEffectsMap().values());
         active.sort(Comparator.comparingInt(EffectsHud::sortDuration).reversed());
         if (active.isEmpty() && editing) {
-            active.add(new StatusEffectInstance(StatusEffects.STRENGTH, 91 * 20, 0));
-            active.add(new StatusEffectInstance(StatusEffects.SPEED, 14 * 20, 1));
-            active.add(new StatusEffectInstance(StatusEffects.BLINDNESS, 4 * 20, 0));
+            active.add(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 91 * 20, 0));
+            active.add(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 14 * 20, 1));
+            active.add(new MobEffectInstance(MobEffects.BLINDNESS, 4 * 20, 0));
         }
 
         Map<String, EffectLine> next = new LinkedHashMap<>();
-        for (StatusEffectInstance effect : active) {
-            String key = "effect:" + Registries.STATUS_EFFECT.getId(effect.getEffectType().value());
+        for (MobEffectInstance effect : active) {
+            String key = "effect:" + BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect().value());
             next.put(key, EffectLine.effect(effect));
         }
         DonatePotionRegistry.Match donate = DonatePotionRegistry.match(active);
@@ -97,9 +96,9 @@ public final class EffectsHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null || h <= 0.5f) return;
         float s = HudDesign.scale(scale, 0.90f);
         float u = s / FIGMA_TO_HUD;
@@ -125,9 +124,9 @@ public final class EffectsHud extends HudElement {
             if (line.donate()) {
                 drawItem(ctx, line.stack(), x + 18f * u, rowY + 1f * u, 20f * u, rowAlpha);
             } else {
-                Sprite sprite = client.getStatusEffectSpriteManager().getSprite(line.effect().getEffectType());
+                TextureAtlasSprite sprite = client.getMobEffectTextures().get(line.effect().getEffect());
                 if (sprite != null) {
-                    ctx.drawSpriteStretched(net.minecraft.client.render.RenderLayer::getGuiTextured,
+                    ctx.blitSprite(net.minecraft.client.renderer.RenderType::guiTextured,
                             sprite, Math.round(x + 18f * u), Math.round(rowY + 1f * u),
                             Math.round(20f * u), Math.round(20f * u),
                             RenderUtil.withAlpha(0xFFFFFF, rowAlpha));
@@ -159,12 +158,12 @@ public final class EffectsHud extends HudElement {
                         semanticColor, FontWeight.MEDIUM);
             }
         }
-        ctx.draw();
+        ctx.flush();
         RenderUtil.disableScissor();
     }
 
-    private static int sortDuration(StatusEffectInstance effect) {
-        return effect.isInfinite() ? Integer.MAX_VALUE : effect.getDuration();
+    private static int sortDuration(MobEffectInstance effect) {
+        return effect.isInfiniteDuration() ? Integer.MAX_VALUE : effect.getDuration();
     }
 
     @Override
@@ -172,19 +171,19 @@ public final class EffectsHud extends HudElement {
         return 0.84f;
     }
 
-    private static void drawItem(DrawContext ctx, ItemStack stack, float x, float y,
+    private static void drawItem(GuiGraphics ctx, ItemStack stack, float x, float y,
                                  float size, float alpha) {
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(x, y, 0f);
-        ctx.getMatrices().scale(size / 16f, size / 16f, 1f);
+        ctx.pose().pushPose();
+        ctx.pose().translate(x, y, 0f);
+        ctx.pose().scale(size / 16f, size / 16f, 1f);
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.drawItem(stack, 0, 0);
-        ctx.draw();
+        ctx.renderItem(stack, 0, 0);
+        ctx.flush();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        ctx.getMatrices().pop();
+        ctx.pose().popPose();
     }
 
-    private static void drawGradientText(DrawContext ctx, String text, float x, float y,
+    private static void drawGradientText(GuiGraphics ctx, String text, float x, float y,
                                          float size, int from, int to, float alpha) {
         float cursor = x;
         int denominator = Math.max(1, text.length() - 1);
@@ -197,15 +196,15 @@ public final class EffectsHud extends HudElement {
         }
     }
 
-    private record EffectLine(StatusEffectInstance effect, ItemStack stack, String name,
+    private record EffectLine(MobEffectInstance effect, ItemStack stack, String name,
                               String time, boolean harmful, boolean urgent, boolean donate) {
-        static EffectLine effect(StatusEffectInstance effect) {
-            String name = effect.getEffectType().value().getName().getString()
+        static EffectLine effect(MobEffectInstance effect) {
+            String name = effect.getEffect().value().getDisplayName().getString()
                     + " " + roman(effect.getAmplifier() + 1);
-            String time = formatTime(effect.getDuration(), effect.isInfinite());
-            boolean harmful = effect.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL;
+            String time = formatTime(effect.getDuration(), effect.isInfiniteDuration());
+            boolean harmful = effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL;
             return new EffectLine(effect, ItemStack.EMPTY, name, time, harmful,
-                    !effect.isInfinite() && effect.getDuration() <= 15 * 20, false);
+                    !effect.isInfiniteDuration() && effect.getDuration() <= 15 * 20, false);
         }
 
         static EffectLine donate(DonatePotionRegistry.Match match) {

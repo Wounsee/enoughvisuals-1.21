@@ -12,14 +12,13 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 /** Main/HUD notification stack (Figma node 151:204). */
 public final class NotificationHud extends HudElement {
@@ -48,7 +47,7 @@ public final class NotificationHud extends HudElement {
 
     @Override
     protected void update(float delta) {
-        boolean chat = MinecraftClient.getInstance().currentScreen instanceof ChatScreen;
+        boolean chat = Minecraft.getInstance().screen instanceof ChatScreen;
         List<Notification> incoming = HudNotificationCenter.active();
         if (incoming.isEmpty() && chat) incoming = PREVIEW;
 
@@ -86,7 +85,7 @@ public final class NotificationHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         float s = HudDesign.scale(scale, 0.90f);
         float previousPosition = -ROW_STEP;
@@ -105,15 +104,15 @@ public final class NotificationHud extends HudElement {
             float centerX = rowX + rowWidth * 0.5f;
             float centerY = rowY + ROW_HEIGHT * 0.5f * s;
 
-            ctx.getMatrices().push();
-            ctx.getMatrices().translate(centerX, centerY, 0f);
+            ctx.pose().pushPose();
+            ctx.pose().translate(centerX, centerY, 0f);
             float scaleIn = row.present()
                     ? 1.28f - 0.28f * visibility
                     : 0.96f + 0.04f * visibility;
-            ctx.getMatrices().scale(scaleIn, scaleIn, 1f);
-            ctx.getMatrices().translate(-centerX, -centerY, 0f);
+            ctx.pose().scale(scaleIn, scaleIn, 1f);
+            ctx.pose().translate(-centerX, -centerY, 0f);
             drawNotification(ctx, notification, rowX, rowY, rowWidth, s, rowAlpha);
-            ctx.getMatrices().pop();
+            ctx.pose().popPose();
         }
     }
 
@@ -144,7 +143,7 @@ public final class NotificationHud extends HudElement {
         return Math.min(required, Math.min(MAX_WIDTH, screenLimit));
     }
 
-    private static void drawNotification(DrawContext ctx, Notification notification,
+    private static void drawNotification(GuiGraphics ctx, Notification notification,
                                          float x, float y, float width, float s, float alpha) {
         float radius = 9f * s;
         HudDesign.drawRounderPanel(ctx, x, y, width, ROW_HEIGHT * s, radius, alpha);
@@ -195,7 +194,7 @@ public final class NotificationHud extends HudElement {
                 RenderUtil.withAlpha(textColor, alpha));
     }
 
-    private static void drawToggle(DrawContext ctx, float x, float y,
+    private static void drawToggle(GuiGraphics ctx, float x, float y,
                                    boolean enabled, float s, float alpha) {
         float width = TOGGLE_WIDTH * s;
         float height = TOGGLE_HEIGHT * s;
@@ -216,7 +215,7 @@ public final class NotificationHud extends HudElement {
                 RenderUtil.withAlpha(0xFFFFFFFF, alpha * (enabled ? 0.98f : 0.74f)));
     }
 
-    private static void drawCapsule(DrawContext ctx, float x, float y,
+    private static void drawCapsule(GuiGraphics ctx, float x, float y,
                                     float width, float height, int color) {
         float previous = RenderUtil.pushSquircleExponent(2f);
         try {
@@ -226,7 +225,7 @@ public final class NotificationHud extends HudElement {
         }
     }
 
-    private static void drawCapsuleOutline(DrawContext ctx, float x, float y,
+    private static void drawCapsuleOutline(GuiGraphics ctx, float x, float y,
                                            float width, float height, float lineWidth, int color) {
         float previous = RenderUtil.pushSquircleExponent(2f);
         try {
@@ -237,7 +236,7 @@ public final class NotificationHud extends HudElement {
         }
     }
 
-    private static void drawModuleStateText(DrawContext ctx, String text, float x, float y,
+    private static void drawModuleStateText(GuiGraphics ctx, String text, float x, float y,
                                             float maxWidth, float size, float alpha,
                                             boolean enabled) {
         String module = text.replaceFirst("^(Включено|Выключено)\\s+", "").trim();
@@ -252,7 +251,7 @@ public final class NotificationHud extends HudElement {
                 RenderUtil.withAlpha(HudDesign.TEXT_DIM, alpha), FontWeight.MEDIUM);
     }
 
-    private static void drawSplitText(DrawContext ctx, String text, float x, float y,
+    private static void drawSplitText(GuiGraphics ctx, String text, float x, float y,
                                       float maxWidth, float size, float alpha, Type type) {
         String prefix;
         if (type == Type.MODULE_ENABLED && text.startsWith("Включено ")) {
@@ -279,7 +278,7 @@ public final class NotificationHud extends HudElement {
                 RenderUtil.withAlpha(HudDesign.TEXT_DIM, alpha), FontWeight.MEDIUM);
     }
 
-    private static void drawTextOrMarquee(DrawContext ctx, String text, float x, float y,
+    private static void drawTextOrMarquee(GuiGraphics ctx, String text, float x, float y,
                                           float maxWidth, float size, int color) {
         if (CustomFontRenderer.getTextWidth(text, size, FontWeight.MEDIUM) > maxWidth) {
             RenderUtil.drawMarqueeText(ctx, text, x, y, maxWidth, size + 2f, size,

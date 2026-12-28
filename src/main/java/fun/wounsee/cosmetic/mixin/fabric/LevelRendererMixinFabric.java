@@ -1,5 +1,6 @@
 package fun.wounsee.cosmetic.mixin.fabric;
 
+import RenderBuffers;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.resource.ResourceHandle;

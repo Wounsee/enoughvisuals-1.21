@@ -4,14 +4,13 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
 
 @Register(name = "Healing Helper", id = "healing_helper", description = "Подсвечивает зелья исцеления и золотые яблоки при низком HP/сытости", category = Category.UTILS)
 public class HealingHelper extends Module {
@@ -49,16 +48,16 @@ public class HealingHelper extends Module {
             return;
         }
 
-        PlayerEntity p = mc.player;
+        Player p = mc.player;
         boolean usingEgappleNow = p.isUsingItem()
-                && p.getActiveItem() != null
-                && p.getActiveItem().isOf(Items.ENCHANTED_GOLDEN_APPLE);
+                && p.getUseItem() != null
+                && p.getUseItem().is(Items.ENCHANTED_GOLDEN_APPLE);
 
         if (prevEgappleUseTime >= CONSUMABLE_FINISH_TICKS - FINISH_TOLERANCE && !usingEgappleNow) {
             lastEgappleEatenMs = System.currentTimeMillis();
         }
 
-        prevEgappleUseTime = usingEgappleNow ? p.getItemUseTime() : -1;
+        prevEgappleUseTime = usingEgappleNow ? p.getTicksUsingItem() : -1;
     }
 
     public int colorForStack(ItemStack stack) {
@@ -66,9 +65,9 @@ public class HealingHelper extends Module {
             return 0;
         }
 
-        PlayerEntity p = mc.player;
+        Player p = mc.player;
         float health = p.getHealth();
-        float saturation = p.getHungerManager().getSaturationLevel();
+        float saturation = p.getFoodData().getSaturationLevel();
         int hpThr = hpThreshold.get().intValue();
         int satThr = saturationThreshold.get().intValue();
         boolean lowHp = health <= hpThr;
@@ -80,13 +79,13 @@ public class HealingHelper extends Module {
             if (lowHp) {
                 rgb = lowSat ? RGB_GREEN : RGB_YELLOW;
             }
-        } else if (stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+        } else if (stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
             long since = System.currentTimeMillis() - lastEgappleEatenMs;
             long cooldownMs = gappleCooldownSec.get().longValue() * 1000L;
             if (lastEgappleEatenMs == 0L || since >= cooldownMs) {
                 rgb = RGB_RED;
             }
-        } else if (stack.isOf(Items.GOLDEN_APPLE)) {
+        } else if (stack.is(Items.GOLDEN_APPLE)) {
             if (lowSat) {
                 rgb = RGB_ORANGE;
             }
@@ -109,15 +108,15 @@ public class HealingHelper extends Module {
     }
 
     private static boolean isHealingPotion(ItemStack stack) {
-        if (!stack.isOf(Items.POTION) && !stack.isOf(Items.SPLASH_POTION) && !stack.isOf(Items.LINGERING_POTION)) {
+        if (!stack.is(Items.POTION) && !stack.is(Items.SPLASH_POTION) && !stack.is(Items.LINGERING_POTION)) {
             return false;
         }
-        PotionContentsComponent contents = stack.get(DataComponentTypes.POTION_CONTENTS);
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
         if (contents == null) {
             return false;
         }
-        for (StatusEffectInstance effect : contents.getEffects()) {
-            if (effect.getEffectType().equals(StatusEffects.INSTANT_HEALTH)) {
+        for (MobEffectInstance effect : contents.getAllEffects()) {
+            if (effect.getEffect().equals(MobEffects.HEAL)) {
                 return true;
             }
         }

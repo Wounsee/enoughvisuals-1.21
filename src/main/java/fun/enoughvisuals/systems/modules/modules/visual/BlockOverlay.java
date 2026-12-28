@@ -1,6 +1,12 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -9,26 +15,20 @@ import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.client.renderer.CompiledShaderProgram;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.client.renderer.ShaderDefines;
+import net.minecraft.client.renderer.ShaderProgram;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -40,12 +40,12 @@ public class BlockOverlay extends Module {
     private static final float SHADER_SCALE = 3.15f;
     private static final float ANIMATION_RATE = 15.5f;
 
-    private static final Identifier COSMOS = Identifier.of("enough", "textures/sky/custom_world/block_overlay_cosmos.png");
-    private static final Identifier FOG_NEBULA = Identifier.of("enough", "textures/sky/custom_world/block_overlay_fog_nebula.png");
-    private static final ShaderProgramKey EFFECT_SHADER = new ShaderProgramKey(
-            Identifier.of("enough", "core/block_overlay"),
-            VertexFormats.POSITION_TEXTURE_COLOR,
-            Defines.EMPTY
+    private static final ResourceLocation COSMOS = ResourceLocation.fromNamespaceAndPath("enough", "textures/sky/custom_world/block_overlay_cosmos.png");
+    private static final ResourceLocation FOG_NEBULA = ResourceLocation.fromNamespaceAndPath("enough", "textures/sky/custom_world/block_overlay_fog_nebula.png");
+    private static final ShaderProgram EFFECT_SHADER = new ShaderProgram(
+            ResourceLocation.fromNamespaceAndPath("enough", "core/block_overlay"),
+            DefaultVertexFormat.POSITION_TEX_COLOR,
+            ShaderDefines.EMPTY
     );
 
     private static BlockOverlay INSTANCE;
@@ -111,17 +111,17 @@ public class BlockOverlay extends Module {
 
     public static void renderInWorld(WorldRenderContext context) {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
-        if (mc.player == null || mc.world == null || context.matrixStack() == null || context.camera() == null) return;
+        if (mc.player == null || mc.level == null || context.matrixStack() == null || context.camera() == null) return;
         INSTANCE.render(context);
     }
 
     private void render(WorldRenderContext context) {
-        updateTarget(mc.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null);
+        updateTarget(mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null);
         tickAnimation();
         if (targetPos == null && visibility <= 0.01f) return;
 
-        Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
-        Vec3d camera = context.camera().getPos();
+        Matrix4f matrix = context.matrixStack().last().pose();
+        Vec3 camera = context.camera().getPosition();
 
         beginState();
         BlockPos renderPos = targetPos != null ? targetPos : lastVisiblePos;
@@ -140,7 +140,7 @@ public class BlockOverlay extends Module {
         }
         if (newTarget.equals(targetPos)) return;
 
-        targetPos = newTarget.toImmutable();
+        targetPos = newTarget.immutable();
         lastVisiblePos = targetPos;
         visualScale = Math.min(visualScale, 0.98f);
         if (visibility <= 0.01f) {
@@ -185,15 +185,15 @@ public class BlockOverlay extends Module {
     }
 
     private void updateShapeBounds(float follow) {
-        if (targetPos == null || mc.world == null) return;
+        if (targetPos == null || mc.level == null) return;
 
-        BlockState state = mc.world.getBlockState(targetPos);
+        BlockState state = mc.level.getBlockState(targetPos);
         if (state.isAir()) return;
 
-        VoxelShape shape = state.getOutlineShape(mc.world, targetPos, ShapeContext.of(mc.player));
+        VoxelShape shape = state.getShape(mc.level, targetPos, CollisionContext.of(mc.player));
         if (shape.isEmpty()) return;
 
-        Box bounds = shape.getBoundingBox();
+        AABB bounds = shape.bounds();
         if (!shapeReady || visibility <= 0.01f) {
             setShapeBounds(bounds);
             shapeReady = true;
@@ -208,7 +208,7 @@ public class BlockOverlay extends Module {
         shapeMaxZ += (bounds.maxZ - shapeMaxZ) * follow;
     }
 
-    private void setShapeBounds(Box bounds) {
+    private void setShapeBounds(AABB bounds) {
         shapeMinX = bounds.minX;
         shapeMinY = bounds.minY;
         shapeMinZ = bounds.minZ;
@@ -217,11 +217,11 @@ public class BlockOverlay extends Module {
         shapeMaxZ = bounds.maxZ;
     }
 
-    private void renderBlock(Matrix4f matrix, Vec3d camera, BlockPos pos, double smoothX, double smoothY, double smoothZ, float progress) {
-        BlockState state = mc.world.getBlockState(pos);
+    private void renderBlock(Matrix4f matrix, Vec3 camera, BlockPos pos, double smoothX, double smoothY, double smoothZ, float progress) {
+        BlockState state = mc.level.getBlockState(pos);
         if (state.isAir()) return;
 
-        VoxelShape shape = state.getOutlineShape(mc.world, pos, ShapeContext.of(mc.player));
+        VoxelShape shape = state.getShape(mc.level, pos, CollisionContext.of(mc.player));
         if (shape.isEmpty()) return;
 
         double dx = smoothX - camera.x;
@@ -250,7 +250,7 @@ public class BlockOverlay extends Module {
         if (maxX - minX < 0.001 || maxY - minY < 0.001 || maxZ - minZ < 0.001) {
             return fallback;
         }
-        return VoxelShapes.cuboid(minX, minY, minZ, maxX, maxY, maxZ);
+        return Shapes.box(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     private void beginState() {
@@ -288,19 +288,19 @@ public class BlockOverlay extends Module {
         float[] color = rgba(shaderColor.get(), shaderAlpha.get().floatValue() * progress);
 
         if (isProceduralTexture()) {
-            ShaderProgram shader = RenderSystem.setShader(EFFECT_SHADER);
+            CompiledShaderProgram shader = RenderSystem.setShader(EFFECT_SHADER);
             if (shader == null) return;
             setUniform(shader, "Time", scroll);
             setUniform(shader, "Mode", effectModeIndex());
             setUniform(shader, "TintColor", color[0], color[1], color[2], 1.0f);
         } else {
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+            RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
             RenderSystem.setShaderTexture(0, textureId());
         }
 
-        BufferBuilder bb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         RenderSystem.depthMask(true);
-        shape.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) -> {
+        shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
             float x1 = (float) (dx + scaleCoord(minX, scale)) - OFFSET;
             float y1 = (float) (dy + scaleCoord(minY, scale)) - OFFSET;
             float z1 = (float) (dz + scaleCoord(minZ, scale)) - OFFSET;
@@ -316,17 +316,17 @@ public class BlockOverlay extends Module {
 
             texturedBox(bb, matrix, x1, y1, z1, x2, y2, z2, ux1, uy1, uz1, ux2, uy2, uz2, scroll, color);
         });
-        BufferRenderer.drawWithGlobalProgram(bb.end());
+        BufferUploader.drawWithShader(bb.buildOrThrow());
         RenderSystem.depthMask(false);
         drawShaderOutline(matrix, dx, dy, dz, shape, progress, scale);
     }
 
     private void renderNormal(Matrix4f matrix, double dx, double dy, double dz, VoxelShape shape, float progress, float scale) {
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder fill = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        BufferBuilder fill = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         float[] fillColor = rgba(normalFill.get(), progress);
-        shape.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) -> {
+        shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
             float x1 = (float) (dx + scaleCoord(minX, scale)) - OFFSET;
             float y1 = (float) (dy + scaleCoord(minY, scale)) - OFFSET;
             float z1 = (float) (dz + scaleCoord(minZ, scale)) - OFFSET;
@@ -335,12 +335,12 @@ public class BlockOverlay extends Module {
             float z2 = (float) (dz + scaleCoord(maxZ, scale)) + OFFSET;
             colorBox(fill, matrix, x1, y1, z1, x2, y2, z2, fillColor);
         });
-        BufferRenderer.drawWithGlobalProgram(fill.end());
+        BufferUploader.drawWithShader(fill.buildOrThrow());
 
         drawNormalOutline(matrix, dx, dy, dz, shape, progress, scale);
     }
 
-    private Identifier textureId() {
+    private ResourceLocation textureId() {
         if (texture.is("Fog Nebula")) return FOG_NEBULA;
         return COSMOS;
     }
@@ -364,31 +364,31 @@ public class BlockOverlay extends Module {
     }
 
     private void drawShaderOutline(Matrix4f matrix, double dx, double dy, double dz, VoxelShape shape, float progress, float scale) {
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
         RenderSystem.lineWidth(1.35f);
         int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
-        BufferBuilder lines = Tessellator.getInstance().begin(VertexFormat.DrawMode.LINES, VertexFormats.POSITION_COLOR);
+        BufferBuilder lines = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
         float alpha = 0.82f * progress;
-        shape.forEachEdge((x1, y1, z1, x2, y2, z2) -> line(lines, matrix, dx, dy, dz, x1, y1, z1, x2, y2, z2, scale, 0.86f, 0.78f, 1.0f, alpha));
-        BufferRenderer.drawWithGlobalProgram(lines.end());
+        shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> line(lines, matrix, dx, dy, dz, x1, y1, z1, x2, y2, z2, scale, 0.86f, 0.78f, 1.0f, alpha));
+        BufferUploader.drawWithShader(lines.buildOrThrow());
         RenderSystem.depthFunc(depthFunc);
     }
 
     private void drawNormalOutline(Matrix4f matrix, double dx, double dy, double dz, VoxelShape shape, float progress, float scale) {
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
         RenderSystem.lineWidth(normalWidth.get().floatValue());
-        BufferBuilder lines = Tessellator.getInstance().begin(VertexFormat.DrawMode.LINES, VertexFormats.POSITION_COLOR);
+        BufferBuilder lines = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
         float[] color = rgba(normalOutline.get(), progress);
-        shape.forEachEdge((x1, y1, z1, x2, y2, z2) -> line(lines, matrix, dx, dy, dz, x1, y1, z1, x2, y2, z2, scale, color[0], color[1], color[2], color[3]));
-        BufferRenderer.drawWithGlobalProgram(lines.end());
+        shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> line(lines, matrix, dx, dy, dz, x1, y1, z1, x2, y2, z2, scale, color[0], color[1], color[2], color[3]));
+        BufferUploader.drawWithShader(lines.buildOrThrow());
     }
 
     private void line(BufferBuilder bb, Matrix4f matrix, double dx, double dy, double dz,
                       double x1, double y1, double z1, double x2, double y2, double z2,
                       float scale, float r, float g, float b, float a) {
-        bb.vertex(matrix, (float) (dx + scaleCoord(x1, scale)), (float) (dy + scaleCoord(y1, scale)), (float) (dz + scaleCoord(z1, scale))).color(r, g, b, a);
-        bb.vertex(matrix, (float) (dx + scaleCoord(x2, scale)), (float) (dy + scaleCoord(y2, scale)), (float) (dz + scaleCoord(z2, scale))).color(r, g, b, a);
+        bb.addVertex(matrix, (float) (dx + scaleCoord(x1, scale)), (float) (dy + scaleCoord(y1, scale)), (float) (dz + scaleCoord(z1, scale))).setColor(r, g, b, a);
+        bb.addVertex(matrix, (float) (dx + scaleCoord(x2, scale)), (float) (dy + scaleCoord(y2, scale)), (float) (dz + scaleCoord(z2, scale))).setColor(r, g, b, a);
     }
 
     private static double scaleCoord(double value, float scale) {
@@ -423,7 +423,7 @@ public class BlockOverlay extends Module {
     }
 
     private void texturedVertex(BufferBuilder bb, Matrix4f m, float x, float y, float z, float u, float v, float[] c) {
-        bb.vertex(m, x, y, z).texture(u, v).color(c[0], c[1], c[2], c[3]);
+        bb.addVertex(m, x, y, z).setUv(u, v).setColor(c[0], c[1], c[2], c[3]);
     }
 
     private void colorBox(BufferBuilder bb, Matrix4f m, float x1, float y1, float z1, float x2, float y2, float z2, float[] c) {
@@ -441,10 +441,10 @@ public class BlockOverlay extends Module {
                            float cx, float cy, float cz,
                            float dx, float dy, float dz,
                            float[] c) {
-        bb.vertex(m, ax, ay, az).color(c[0], c[1], c[2], c[3]);
-        bb.vertex(m, bx, by, bz).color(c[0], c[1], c[2], c[3]);
-        bb.vertex(m, cx, cy, cz).color(c[0], c[1], c[2], c[3]);
-        bb.vertex(m, dx, dy, dz).color(c[0], c[1], c[2], c[3]);
+        bb.addVertex(m, ax, ay, az).setColor(c[0], c[1], c[2], c[3]);
+        bb.addVertex(m, bx, by, bz).setColor(c[0], c[1], c[2], c[3]);
+        bb.addVertex(m, cx, cy, cz).setColor(c[0], c[1], c[2], c[3]);
+        bb.addVertex(m, dx, dy, dz).setColor(c[0], c[1], c[2], c[3]);
     }
 
     private float[] rgba(int argb, float alphaMultiplier) {
@@ -456,20 +456,20 @@ public class BlockOverlay extends Module {
         };
     }
 
-    private static void setUniform(ShaderProgram shader, String name, float... values) {
-        GlUniform uniform = shader.getUniform(name);
+    private static void setUniform(CompiledShaderProgram shader, String name, float... values) {
+        Uniform uniform = shader.getUniform(name);
         if (uniform == null) return;
 
         switch (values.length) {
             case 1 -> uniform.set(values[0]);
             case 2 -> uniform.set(values[0], values[1]);
             case 3 -> uniform.set(values[0], values[1], values[2]);
-            case 4 -> uniform.set(values[0], values[1], values[2], values[3]);
+            case 4 -> uniform.setMat2x2(values[0], values[1], values[2], values[3]);
         }
     }
 
-    private static void setUniform(ShaderProgram shader, String name, int value) {
-        GlUniform uniform = shader.getUniform(name);
+    private static void setUniform(CompiledShaderProgram shader, String name, int value) {
+        Uniform uniform = shader.getUniform(name);
         if (uniform != null) {
             uniform.set(value);
         }

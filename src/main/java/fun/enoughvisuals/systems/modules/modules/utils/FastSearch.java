@@ -5,7 +5,7 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 @Register(name = "Fast Search", id = "fast_search", description = "Searches the held item on auction", category = Category.UTILS)
 public class FastSearch extends Module {
@@ -23,20 +23,20 @@ public class FastSearch extends Module {
     }
 
     private void searchHeldItem() {
-        if (mc.player == null || mc.player.networkHandler == null) return;
+        if (mc.player == null || mc.player.connection == null) return;
 
-        ItemStack stack = mc.player.getMainHandStack();
+        ItemStack stack = mc.player.getMainHandItem();
         if (stack == null || stack.isEmpty()) {
             ClientActionUtil.clientMessage("No item in hand");
             return;
         }
 
-        String name = stack.getName().getString().trim();
+        String name = stack.getHoverName().getString().trim();
         if (name.isBlank()) {
             ClientActionUtil.clientMessage("No item name");
             return;
         }
 
-        mc.player.networkHandler.sendChatCommand("ah search " + name);
+        mc.player.connection.sendCommand("ah search " + name);
     }
 }

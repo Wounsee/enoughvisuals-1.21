@@ -1,10 +1,9 @@
 package fun.enoughvisuals.systems.webpanel;
 
-import net.minecraft.util.Identifier;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Reflection bridge to MCEF (Minecraft Chromium Embedded Framework).
@@ -338,19 +337,19 @@ public final class WebBrowserBridge {
     }
 
     /** The Minecraft Identifier of the browser's current frame texture, or null. */
-    public static Identifier textureIdentifier(Object browser) {
+    public static ResourceLocation textureIdentifier(Object browser) {
         if (browser == null) {
             return null;
         }
         try {
             Object id = invoke(browser, "getTextureIdentifier");
-            if (id instanceof Identifier ident) {
+            if (id instanceof ResourceLocation ident) {
                 return ident;
             }
             Object renderer = invoke(browser, "getRenderer");
             if (renderer != null) {
                 Object rId = invoke(renderer, "getTextureIdentifier");
-                if (rId instanceof Identifier ident) {
+                if (rId instanceof ResourceLocation ident) {
                     return ident;
                 }
             }

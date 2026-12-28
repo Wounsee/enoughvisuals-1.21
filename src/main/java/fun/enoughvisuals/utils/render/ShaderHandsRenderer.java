@@ -1,52 +1,51 @@
 package fun.enoughvisuals.utils.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.mixins.accessors.FramebufferAccessor;
 import fun.enoughvisuals.mixins.accessors.ShaderProgramAccessor;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.visual.ShaderHands;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
 import java.util.Map;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.CompiledShaderProgram;
+import net.minecraft.client.renderer.ShaderDefines;
+import net.minecraft.client.renderer.ShaderProgram;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ShaderHandsRenderer {
 
     private static final boolean FRAMEBUFFER_PASS_ENABLED = true;
 
-    private static final ShaderProgramKey HAND_SHADER = new ShaderProgramKey(
-            Identifier.of("enough", "core/hand_blur"),
-            VertexFormats.POSITION_COLOR,
-            Defines.EMPTY
+    private static final ShaderProgram HAND_SHADER = new ShaderProgram(
+            ResourceLocation.fromNamespaceAndPath("enough", "core/hand_blur"),
+            DefaultVertexFormat.POSITION_COLOR,
+            ShaderDefines.EMPTY
     );
-    private static final ShaderProgramKey GLASS_BLUR_SHADER = new ShaderProgramKey(
-            Identifier.of("enough", "core/hand_glass_blur"),
-            VertexFormats.POSITION_COLOR,
-            Defines.EMPTY
+    private static final ShaderProgram GLASS_BLUR_SHADER = new ShaderProgram(
+            ResourceLocation.fromNamespaceAndPath("enough", "core/hand_glass_blur"),
+            DefaultVertexFormat.POSITION_COLOR,
+            ShaderDefines.EMPTY
     );
 
-    private static SimpleFramebuffer beforeHands;
-    private static SimpleFramebuffer afterHands;
-    private static SimpleFramebuffer glassBlurHorizontal;
-    private static SimpleFramebuffer glassBlurVertical;
+    private static TextureTarget beforeHands;
+    private static TextureTarget afterHands;
+    private static TextureTarget glassBlurHorizontal;
+    private static TextureTarget glassBlurVertical;
     private static int width;
     private static int height;
     private static boolean beforeCaptured;
@@ -73,7 +72,7 @@ public final class ShaderHandsRenderer {
             return;
         }
 
-        Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         if (prepare(main)) {
             copyFramebuffer(main, beforeHands);
             beforeCaptured = true;
@@ -89,16 +88,16 @@ public final class ShaderHandsRenderer {
             return;
         }
 
-        Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         if (prepare(main)) {
             copyFramebuffer(main, afterHands);
             afterCaptured = true;
         }
     }
 
-    public static void render(DrawContext context) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        renderInternal(context.getMatrices().peek().getPositionMatrix(), mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
+    public static void render(GuiGraphics context) {
+        Minecraft mc = Minecraft.getInstance();
+        renderInternal(context.pose().last().pose(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
     }
 
     public static void renderDirect() {
@@ -107,9 +106,9 @@ public final class ShaderHandsRenderer {
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        Matrix4f matrix = new Matrix4f().ortho(0.0f, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight(), 0.0f, 1000.0f, 3000.0f);
-        renderInternal(matrix, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
+        Minecraft mc = Minecraft.getInstance();
+        Matrix4f matrix = new Matrix4f().ortho(0.0f, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), 0.0f, 1000.0f, 3000.0f);
+        renderInternal(matrix, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
     }
 
     private static void renderInternal(Matrix4f matrix, int screenWidth, int screenHeight) {
@@ -118,7 +117,7 @@ public final class ShaderHandsRenderer {
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (!isFirstPersonReady()) {
             return;
         }
@@ -133,16 +132,16 @@ public final class ShaderHandsRenderer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        mc.getFramebuffer().beginWrite(true);
+        mc.getMainRenderTarget().bindWrite(true);
         beginHudFrame();
     }
 
     private static void renderShaderHands(Matrix4f matrix, int screenWidth, int screenHeight, ShaderHands module) {
         int blurredBackground = module.isGlassMode()
                 ? renderGlassBackgroundBlur(matrix, screenWidth, screenHeight, module.glassBlur.get().floatValue())
-                : beforeHands.getColorAttachment();
+                : beforeHands.getColorTextureId();
 
-        ShaderProgram shader = RenderSystem.setShader(HAND_SHADER);
+        CompiledShaderProgram shader = RenderSystem.setShader(HAND_SHADER);
         if (shader == null) {
             return;
         }
@@ -164,9 +163,9 @@ public final class ShaderHandsRenderer {
         RenderSystem.disableCull();
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        RenderSystem.setShaderTexture(0, afterHands.getColorAttachment());
+        RenderSystem.setShaderTexture(0, afterHands.getColorTextureId());
         RenderSystem.setShaderTexture(1, blurredBackground);
-        RenderSystem.setShaderTexture(2, beforeHands.getColorAttachment());
+        RenderSystem.setShaderTexture(2, beforeHands.getColorTextureId());
 
         setUniform(shader, "BlurRadius", ShaderHands.RADIUS);
         setUniform(shader, "Threshold", ShaderHands.THRESHOLD);
@@ -181,17 +180,17 @@ public final class ShaderHandsRenderer {
         setUniform(shader, "WebOpacity", module.webOpacity.get().floatValue());
         setUniform(shader, "WebGlow", module.webGlow.get().floatValue());
 
-        BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        builder.vertex(matrix, 0.0f, screenHeight, 0.0f).color(0xFFFFFFFF);
-        builder.vertex(matrix, 0.0f, 0.0f, 0.0f).color(0xFFFFFFFF);
-        builder.vertex(matrix, screenWidth, 0.0f, 0.0f).color(0xFFFFFFFF);
-        builder.vertex(matrix, screenWidth, screenHeight, 0.0f).color(0xFFFFFFFF);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        builder.addVertex(matrix, 0.0f, screenHeight, 0.0f).setColor(0xFFFFFFFF);
+        builder.addVertex(matrix, 0.0f, 0.0f, 0.0f).setColor(0xFFFFFFFF);
+        builder.addVertex(matrix, screenWidth, 0.0f, 0.0f).setColor(0xFFFFFFFF);
+        builder.addVertex(matrix, screenWidth, screenHeight, 0.0f).setColor(0xFFFFFFFF);
+        BufferUploader.drawWithShader(builder.buildOrThrow());
     }
 
     private static int renderGlassBackgroundBlur(Matrix4f matrix, int screenWidth, int screenHeight, float radius) {
         if (CustomTheme.blurDisabled() || radius < 0.01f || glassBlurHorizontal == null || glassBlurVertical == null) {
-            return beforeHands.getColorAttachment();
+            return beforeHands.getColorTextureId();
         }
 
         long now = System.currentTimeMillis();
@@ -201,65 +200,65 @@ public final class ShaderHandsRenderer {
             return cachedGlassBlurTexture;
         }
 
-        ShaderProgram shader = RenderSystem.setShader(GLASS_BLUR_SHADER);
+        CompiledShaderProgram shader = RenderSystem.setShader(GLASS_BLUR_SHADER);
         if (shader == null) {
-            return beforeHands.getColorAttachment();
+            return beforeHands.getColorTextureId();
         }
 
         RenderSystem.disableBlend();
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
 
-        glassBlurHorizontal.beginWrite(true);
-        setUniform(shader, "TexelSize", 1.0f / beforeHands.textureWidth, 1.0f / beforeHands.textureHeight);
+        glassBlurHorizontal.bindWrite(true);
+        setUniform(shader, "TexelSize", 1.0f / beforeHands.width, 1.0f / beforeHands.height);
         setUniform(shader, "Direction", 1.0f, 0.0f);
         setUniform(shader, "Radius", radius);
-        RenderSystem.setShaderTexture(0, beforeHands.getColorAttachment());
+        RenderSystem.setShaderTexture(0, beforeHands.getColorTextureId());
         drawFullscreenQuad(matrix, screenWidth, screenHeight);
 
-        glassBlurVertical.beginWrite(true);
+        glassBlurVertical.bindWrite(true);
         shader = RenderSystem.setShader(GLASS_BLUR_SHADER);
         if (shader == null) {
-            MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
-            return beforeHands.getColorAttachment();
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+            return beforeHands.getColorTextureId();
         }
-        setUniform(shader, "TexelSize", 1.0f / glassBlurHorizontal.textureWidth, 1.0f / glassBlurHorizontal.textureHeight);
+        setUniform(shader, "TexelSize", 1.0f / glassBlurHorizontal.width, 1.0f / glassBlurHorizontal.height);
         setUniform(shader, "Direction", 0.0f, 1.0f);
         setUniform(shader, "Radius", radius * 0.5f);
-        RenderSystem.setShaderTexture(0, glassBlurHorizontal.getColorAttachment());
+        RenderSystem.setShaderTexture(0, glassBlurHorizontal.getColorTextureId());
         drawFullscreenQuad(matrix, screenWidth, screenHeight);
 
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
-        cachedGlassBlurTexture = glassBlurVertical.getColorAttachment();
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+        cachedGlassBlurTexture = glassBlurVertical.getColorTextureId();
         lastGlassBlurRadius = radius;
         lastGlassBlurMs = now;
         return cachedGlassBlurTexture;
     }
 
     private static void drawFullscreenQuad(Matrix4f matrix, int screenWidth, int screenHeight) {
-        BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        builder.vertex(matrix, 0.0f, screenHeight, 0.0f).color(0xFFFFFFFF);
-        builder.vertex(matrix, 0.0f, 0.0f, 0.0f).color(0xFFFFFFFF);
-        builder.vertex(matrix, screenWidth, 0.0f, 0.0f).color(0xFFFFFFFF);
-        builder.vertex(matrix, screenWidth, screenHeight, 0.0f).color(0xFFFFFFFF);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        builder.addVertex(matrix, 0.0f, screenHeight, 0.0f).setColor(0xFFFFFFFF);
+        builder.addVertex(matrix, 0.0f, 0.0f, 0.0f).setColor(0xFFFFFFFF);
+        builder.addVertex(matrix, screenWidth, 0.0f, 0.0f).setColor(0xFFFFFFFF);
+        builder.addVertex(matrix, screenWidth, screenHeight, 0.0f).setColor(0xFFFFFFFF);
+        BufferUploader.drawWithShader(builder.buildOrThrow());
     }
 
     public static void reset() {
         if (beforeHands != null) {
-            beforeHands.delete();
+            beforeHands.destroyBuffers();
             beforeHands = null;
         }
         if (afterHands != null) {
-            afterHands.delete();
+            afterHands.destroyBuffers();
             afterHands = null;
         }
         if (glassBlurHorizontal != null) {
-            glassBlurHorizontal.delete();
+            glassBlurHorizontal.destroyBuffers();
             glassBlurHorizontal = null;
         }
         if (glassBlurVertical != null) {
-            glassBlurVertical.delete();
+            glassBlurVertical.destroyBuffers();
             glassBlurVertical = null;
         }
         width = 0;
@@ -276,77 +275,77 @@ public final class ShaderHandsRenderer {
     }
 
     private static boolean isFirstPersonReady() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         return mc.player != null
-                && mc.world != null
-                && mc.getFramebuffer() != null
-                && mc.options.getPerspective() == Perspective.FIRST_PERSON;
+                && mc.level != null
+                && mc.getMainRenderTarget() != null
+                && mc.options.getCameraType() == CameraType.FIRST_PERSON;
     }
 
-    private static boolean prepare(Framebuffer main) {
-        if (main == null || main.textureWidth <= 0 || main.textureHeight <= 0) {
+    private static boolean prepare(RenderTarget main) {
+        if (main == null || main.width <= 0 || main.height <= 0) {
             return false;
         }
 
         if (beforeHands != null && afterHands != null && glassBlurHorizontal != null && glassBlurVertical != null
-                && width == main.textureWidth && height == main.textureHeight) {
+                && width == main.width && height == main.height) {
             return true;
         }
 
         reset();
-        width = main.textureWidth;
-        height = main.textureHeight;
-        beforeHands = new SimpleFramebuffer(width, height, false);
-        afterHands = new SimpleFramebuffer(width, height, false);
-        glassBlurHorizontal = new SimpleFramebuffer(width, height, false);
-        glassBlurVertical = new SimpleFramebuffer(width, height, false);
-        beforeHands.setTexFilter(GL11.GL_LINEAR);
-        afterHands.setTexFilter(GL11.GL_LINEAR);
-        glassBlurHorizontal.setTexFilter(GL11.GL_LINEAR);
-        glassBlurVertical.setTexFilter(GL11.GL_LINEAR);
+        width = main.width;
+        height = main.height;
+        beforeHands = new TextureTarget(width, height, false);
+        afterHands = new TextureTarget(width, height, false);
+        glassBlurHorizontal = new TextureTarget(width, height, false);
+        glassBlurVertical = new TextureTarget(width, height, false);
+        beforeHands.setFilterMode(GL11.GL_LINEAR);
+        afterHands.setFilterMode(GL11.GL_LINEAR);
+        glassBlurHorizontal.setFilterMode(GL11.GL_LINEAR);
+        glassBlurVertical.setFilterMode(GL11.GL_LINEAR);
         return true;
     }
 
-    private static void copyFramebuffer(Framebuffer from, Framebuffer to) {
+    private static void copyFramebuffer(RenderTarget from, RenderTarget to) {
         int previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, ((FramebufferAccessor) from).getFbo());
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, ((FramebufferAccessor) to).getFbo());
         GL30.glBlitFramebuffer(
-                0, 0, from.textureWidth, from.textureHeight,
-                0, 0, to.textureWidth, to.textureHeight,
+                0, 0, from.width, from.height,
+                0, 0, to.width, to.height,
                 GL11.GL_COLOR_BUFFER_BIT,
                 GL11.GL_NEAREST
         );
 
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
-        from.beginWrite(true);
+        from.bindWrite(true);
     }
 
-    private static void setUniform(ShaderProgram shader, String name, float... values) {
-        GlUniform uniform = getUniform(shader, name);
+    private static void setUniform(CompiledShaderProgram shader, String name, float... values) {
+        Uniform uniform = getUniform(shader, name);
         if (uniform == null) return;
 
         switch (values.length) {
             case 1 -> uniform.set(values[0]);
             case 2 -> uniform.set(values[0], values[1]);
             case 3 -> uniform.set(values[0], values[1], values[2]);
-            case 4 -> uniform.set(values[0], values[1], values[2], values[3]);
+            case 4 -> uniform.setMat2x2(values[0], values[1], values[2], values[3]);
         }
     }
 
-    private static void setUniform(ShaderProgram shader, String name, int value) {
-        GlUniform uniform = getUniform(shader, name);
+    private static void setUniform(CompiledShaderProgram shader, String name, int value) {
+        Uniform uniform = getUniform(shader, name);
         if (uniform != null) {
             uniform.set(value);
         }
     }
 
-    private static GlUniform getUniform(ShaderProgram shader, String name) {
+    private static Uniform getUniform(CompiledShaderProgram shader, String name) {
         try {
-            Map<String, GlUniform> map = ((ShaderProgramAccessor) shader).getUniformsByName();
+            Map<String, Uniform> map = ((ShaderProgramAccessor) shader).getUniformsByName();
             if (map != null && map.containsKey(name)) {
                 return map.get(name);
             }

@@ -1,14 +1,20 @@
 package fun.enoughvisuals.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.render.*;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL13;
@@ -17,7 +23,7 @@ import java.util.List;
 
 public class RenderUtil {
 
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     private static final float EDGE_SMOOTHING = 0.65f;
     private static final float DEFAULT_SQUIRCLE_EXPONENT = 3.35f;
     private static float activeSquircleExponent = DEFAULT_SQUIRCLE_EXPONENT;
@@ -28,24 +34,24 @@ public class RenderUtil {
         ShaderManager.setUniform1f(shader, "uExponent", activeSquircleExponent);
     }
 
-    public static void drawRoundedRect(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedRect(GuiGraphics ctx, float x, float y, float width, float height,
                                        float radius, int color) {
         drawRoundedRect(ctx, x, y, width, height, radius, radius, radius, radius, color);
     }
 
-    public static void drawRoundedMask(DrawContext ctx, float x, float y, float width, float height, float radius) {
+    public static void drawRoundedMask(GuiGraphics ctx, float x, float y, float width, float height, float radius) {
         if (width <= 0 || height <= 0) return;
 
         float maxR = Math.min(width, height) * 0.5f;
         float r = clampRadius(radius, maxR);
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
 
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 
         float cr = 1f, cg = 1f, cb = 1f, ca = 1f;
-        buffer.vertex(matrix, x + width * 0.5f, y + height * 0.5f, 0).color(cr, cg, cb, ca);
+        buffer.addVertex(matrix, x + width * 0.5f, y + height * 0.5f, 0).setColor(cr, cg, cb, ca);
 
         int seg = 22;
         addCornerVertices(buffer, matrix, x + r, y + r, r, 180, 270, seg, cr, cg, cb, ca);
@@ -54,11 +60,11 @@ public class RenderUtil {
         addCornerVertices(buffer, matrix, x + r, y + height - r, r, 90, 180, seg, cr, cg, cb, ca);
 
         float firstAngle = (float) Math.toRadians(180);
-        buffer.vertex(matrix,
+        buffer.addVertex(matrix,
                 x + r + (float) Math.cos(firstAngle) * r,
-                y + r + (float) Math.sin(firstAngle) * r, 0).color(cr, cg, cb, ca);
+                y + r + (float) Math.sin(firstAngle) * r, 0).setColor(cr, cg, cb, ca);
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
     }
 
     public static void drawSmoothFilledCircle(Matrix4f matrix, int colorARGB, double x, double y, double radius) {
@@ -67,8 +73,8 @@ public class RenderUtil {
         float green = (colorARGB >> 8 & 0xFF) / 255.0f;
         float blue = (colorARGB & 0xFF) / 255.0f;
 
-        BufferBuilder bufferBuilder = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder bufferBuilder = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int i = 0; i < 360; i += 5) {
             double rad1 = Math.toRadians(i);
@@ -80,14 +86,14 @@ public class RenderUtil {
             float px2 = (float) (x + Math.sin(rad2) * radius);
             float py2 = (float) (y - Math.cos(rad2) * radius);
 
-            bufferBuilder.vertex(matrix, (float) x, (float) y, 0).color(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, (float) x, (float) y, 0).setColor(red, green, blue, alpha);
 
-            bufferBuilder.vertex(matrix, px1, py1, 0).color(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, px1, py1, 0).setColor(red, green, blue, alpha);
 
-            bufferBuilder.vertex(matrix, px2, py2, 0).color(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, px2, py2, 0).setColor(red, green, blue, alpha);
         }
 
-        BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
+        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
     }
 
     public static void drawSmoothArcOutline(Matrix4f matrix, int colorARGB, double x, double y, double radius, float lineWidth, float startAngleDegrees, float endAngleDegrees) {
@@ -98,8 +104,8 @@ public class RenderUtil {
         float green = (colorARGB >> 8 & 0xFF) / 255.0f;
         float blue = (colorARGB & 0xFF) / 255.0f;
 
-        BufferBuilder bufferBuilder = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        BufferBuilder bufferBuilder = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
         float innerRadius = (float) radius;
         float outerRadius = (float) (radius + lineWidth);
@@ -128,16 +134,16 @@ public class RenderUtil {
             float p4x = (float) (x + sin1 * innerRadius);
             float p4y = (float) (y - cos1 * innerRadius);
 
-            bufferBuilder.vertex(matrix, p1x, p1y, 0).color(red, green, blue, alpha);
-            bufferBuilder.vertex(matrix, p2x, p2y, 0).color(red, green, blue, alpha);
-            bufferBuilder.vertex(matrix, p3x, p3y, 0).color(red, green, blue, alpha);
-            bufferBuilder.vertex(matrix, p4x, p4y, 0).color(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, p1x, p1y, 0).setColor(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, p2x, p2y, 0).setColor(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, p3x, p3y, 0).setColor(red, green, blue, alpha);
+            bufferBuilder.addVertex(matrix, p4x, p4y, 0).setColor(red, green, blue, alpha);
         }
 
-        BufferRenderer.drawWithGlobalProgram(bufferBuilder.end());
+        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
     }
 
-    public static void drawRoundedRect(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedRect(GuiGraphics ctx, float x, float y, float width, float height,
                                        float topLeft, float topRight, float bottomRight, float bottomLeft,
                                        int color) {
         if (width <= 0 || height <= 0) return;
@@ -160,7 +166,7 @@ public class RenderUtil {
             return;
         }
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         if (transformed) {
@@ -178,12 +184,12 @@ public class RenderUtil {
         }
     }
 
-    public static void drawRoundedOutline(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedOutline(GuiGraphics ctx, float x, float y, float width, float height,
                                           float radius, float lineWidth, int color) {
         drawRoundedOutline(ctx, x, y, width, height, radius, radius, radius, radius, lineWidth, color);
     }
 
-    public static void drawRoundedOutline(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedOutline(GuiGraphics ctx, float x, float y, float width, float height,
                                           float tl, float tr, float br, float bl,
                                           float lineWidth, int color) {
         if (width <= 0 || height <= 0) return;
@@ -200,7 +206,7 @@ public class RenderUtil {
         br = clampRadius(br, maxR);
         bl = clampRadius(bl, maxR);
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         // При rotation — CPU fallback (outline при наклоне всё равно выглядит нормально)
@@ -214,21 +220,21 @@ public class RenderUtil {
     }
 
     /** Anti-aliased clockwise squircle outline, starting at the top center. */
-    public static void drawSquircleProgressOutline(DrawContext ctx, float x, float y,
+    public static void drawSquircleProgressOutline(GuiGraphics ctx, float x, float y,
                                                    float width, float height, float radius,
                                                    float lineWidth, float progress, int color) {
         drawSquircleProgressOutlineInternal(ctx, x, y, width, height, radius,
                 lineWidth, progress, color, EDGE_SMOOTHING);
     }
 
-    public static void drawCrispSquircleProgressOutline(DrawContext ctx, float x, float y,
+    public static void drawCrispSquircleProgressOutline(GuiGraphics ctx, float x, float y,
                                                         float width, float height, float radius,
                                                         float lineWidth, float progress, int color) {
         drawSquircleProgressOutlineInternal(ctx, x, y, width, height, radius,
                 lineWidth, progress, color, 0.24f);
     }
 
-    private static void drawSquircleProgressOutlineInternal(DrawContext ctx, float x, float y,
+    private static void drawSquircleProgressOutlineInternal(GuiGraphics ctx, float x, float y,
                                                              float width, float height, float radius,
                                                              float lineWidth, float progress, int color,
                                                              float smoothing) {
@@ -241,7 +247,7 @@ public class RenderUtil {
         float b = (color & 0xFF) / 255f;
         radius = clampRadius(radius, Math.min(width, height) * 0.5f);
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         if (!hasComplex2DTransform(matrix)
                 && ShaderManager.hasProgram(ShaderManager.ROUNDED_RECT_PROGRESS)) {
             beginShaderDraw();
@@ -270,13 +276,13 @@ public class RenderUtil {
                 withAlpha(color, a * progress));
     }
 
-    public static void drawRoundedGradient(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedGradient(GuiGraphics ctx, float x, float y, float width, float height,
                                            float radius, int topLeft, int topRight, int bottomRight, int bottomLeft) {
         drawRoundedGradient(ctx, x, y, width, height, radius, radius, radius, radius,
                 topLeft, topRight, bottomRight, bottomLeft);
     }
 
-    public static void drawRoundedGradient(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedGradient(GuiGraphics ctx, float x, float y, float width, float height,
                                            float rtl, float rtr, float rbr, float rbl,
                                            int colorTL, int colorTR, int colorBR, int colorBL) {
         if (width <= 0 || height <= 0) return;
@@ -287,7 +293,7 @@ public class RenderUtil {
         rbr = clampRadius(rbr, maxR);
         rbl = clampRadius(rbl, maxR);
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         if (ShaderManager.isAvailable() && !transformed) {
@@ -300,17 +306,17 @@ public class RenderUtil {
         }
     }
 
-    public static void drawRoundedGradientV(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedGradientV(GuiGraphics ctx, float x, float y, float width, float height,
                                             float radius, int colorTop, int colorBottom) {
         drawRoundedGradient(ctx, x, y, width, height, radius, colorTop, colorTop, colorBottom, colorBottom);
     }
 
-    public static void drawRoundedGradientH(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedGradientH(GuiGraphics ctx, float x, float y, float width, float height,
                                             float radius, int colorLeft, int colorRight) {
         drawRoundedGradient(ctx, x, y, width, height, radius, colorLeft, colorRight, colorRight, colorLeft);
     }
 
-    public static void drawRect(DrawContext ctx, float x, float y, float width, float height, int color) {
+    public static void drawRect(GuiGraphics ctx, float x, float y, float width, float height, int color) {
         if (width <= 0 || height <= 0) return;
 
         float a = ((color >> 24) & 0xFF) / 255f;
@@ -320,15 +326,15 @@ public class RenderUtil {
 
         if (a <= 0.003f) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
         fillQuad(matrix, x, y, x + width, y + height, r, g, b, a);
         RenderSystem.disableBlend();
     }
 
-    public static void drawRectOutline(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRectOutline(GuiGraphics ctx, float x, float y, float width, float height,
                                        float lineWidth, int color) {
         drawRect(ctx, x, y, width, lineWidth, color);
         drawRect(ctx, x, y + height - lineWidth, width, lineWidth, color);
@@ -336,51 +342,51 @@ public class RenderUtil {
         drawRect(ctx, x + width - lineWidth, y + lineWidth, lineWidth, height - lineWidth * 2, color);
     }
 
-    public static void drawGradientRect(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawGradientRect(GuiGraphics ctx, float x, float y, float width, float height,
                                         int colorTop, int colorBottom) {
         drawQuadGradient(ctx, x, y, width, height, colorTop, colorTop, colorBottom, colorBottom);
     }
 
-    public static void drawHorizontalGradient(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawHorizontalGradient(GuiGraphics ctx, float x, float y, float width, float height,
                                               int colorLeft, int colorRight) {
         drawQuadGradient(ctx, x, y, width, height, colorLeft, colorRight, colorRight, colorLeft);
     }
 
-    public static void drawQuadGradient(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawQuadGradient(GuiGraphics ctx, float x, float y, float width, float height,
                                         int topLeft, int topRight, int bottomRight, int bottomLeft) {
         if (width <= 0 || height <= 0) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         vertexColor(buffer, matrix, x, y, topLeft);
         vertexColor(buffer, matrix, x, y + height, bottomLeft);
         vertexColor(buffer, matrix, x + width, y + height, bottomRight);
         vertexColor(buffer, matrix, x + width, y, topRight);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
 
         RenderSystem.disableBlend();
     }
 
-    public static void drawCircle(DrawContext ctx, float cx, float cy, float radius, int color) {
+    public static void drawCircle(GuiGraphics ctx, float cx, float cy, float radius, int color) {
         drawEllipse(ctx, cx, cy, radius, radius, color);
     }
 
-    public static void drawCrispCircle(DrawContext ctx, float cx, float cy, float radius, int color) {
+    public static void drawCrispCircle(GuiGraphics ctx, float cx, float cy, float radius, int color) {
         drawCircleInternal(ctx, cx, cy, radius, 0f, color, 0.24f);
     }
 
-    public static void drawCrispCircleOutline(DrawContext ctx, float cx, float cy, float radius,
+    public static void drawCrispCircleOutline(GuiGraphics ctx, float cx, float cy, float radius,
                                               float lineWidth, int color) {
         drawCircleInternal(ctx, cx, cy, radius, lineWidth, color, 0.24f);
     }
 
-    private static void drawCircleInternal(DrawContext ctx, float cx, float cy, float radius,
+    private static void drawCircleInternal(GuiGraphics ctx, float cx, float cy, float radius,
                                            float lineWidth, int color, float smoothing) {
         float a = ((color >> 24) & 0xFF) / 255f;
         float r = ((color >> 16) & 0xFF) / 255f;
@@ -388,7 +394,7 @@ public class RenderUtil {
         float b = (color & 0xFF) / 255f;
         if (a <= 0.003f) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         if (ShaderManager.isAvailable() && !hasComplex2DTransform(matrix)) {
             beginShaderDraw();
             drawCircleShader(ctx, cx, cy, radius, radius, lineWidth, smoothing, r, g, b, a);
@@ -400,7 +406,7 @@ public class RenderUtil {
         }
     }
 
-    public static void drawEllipse(DrawContext ctx, float cx, float cy, float rx, float ry, int color) {
+    public static void drawEllipse(GuiGraphics ctx, float cx, float cy, float rx, float ry, int color) {
         float a = ((color >> 24) & 0xFF) / 255f;
         float r = ((color >> 16) & 0xFF) / 255f;
         float g = ((color >> 8) & 0xFF) / 255f;
@@ -408,7 +414,7 @@ public class RenderUtil {
 
         if (a <= 0.003f) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         if (ShaderManager.isAvailable() && !transformed) {
@@ -420,7 +426,7 @@ public class RenderUtil {
         }
     }
 
-    public static void drawCircleOutline(DrawContext ctx, float cx, float cy, float radius,
+    public static void drawCircleOutline(GuiGraphics ctx, float cx, float cy, float radius,
                                          float lineWidth, int color) {
         float a = ((color >> 24) & 0xFF) / 255f;
         float r = ((color >> 16) & 0xFF) / 255f;
@@ -429,7 +435,7 @@ public class RenderUtil {
 
         if (a <= 0.003f) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         if (ShaderManager.isAvailable() && !transformed) {
@@ -441,7 +447,7 @@ public class RenderUtil {
         }
     }
 
-    public static void drawSemiCircle(DrawContext ctx, float cx, float cy, float radius,
+    public static void drawSemiCircle(GuiGraphics ctx, float cx, float cy, float radius,
                                       float startAngle, float endAngle, int color) {
         float a = ((color >> 24) & 0xFF) / 255f;
         float r = ((color >> 16) & 0xFF) / 255f;
@@ -453,7 +459,7 @@ public class RenderUtil {
     }
 
     /** Draws one filled annular sector. Angles are degrees in screen space. */
-    public static void drawRingSector(DrawContext ctx, float cx, float cy,
+    public static void drawRingSector(GuiGraphics ctx, float cx, float cy,
                                       float innerRadius, float outerRadius,
                                       float startAngle, float endAngle, int color) {
         float a = ((color >> 24) & 0xFF) / 255f;
@@ -462,26 +468,26 @@ public class RenderUtil {
         float b = (color & 0xFF) / 255f;
         if (a <= 0.003f || outerRadius <= 0f || outerRadius <= innerRadius || endAngle <= startAngle) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         int segments = Math.max(8, (int) Math.ceil((endAngle - startAngle) * outerRadius / 90f));
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
         for (int i = 0; i <= segments; i++) {
             float angle = (float) Math.toRadians(startAngle + (endAngle - startAngle) * i / segments);
             float cos = (float) Math.cos(angle);
             float sin = (float) Math.sin(angle);
-            buffer.vertex(matrix, cx + cos * innerRadius, cy + sin * innerRadius, 0).color(r, g, b, a);
-            buffer.vertex(matrix, cx + cos * outerRadius, cy + sin * outerRadius, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx + cos * innerRadius, cy + sin * innerRadius, 0).setColor(r, g, b, a);
+            buffer.addVertex(matrix, cx + cos * outerRadius, cy + sin * outerRadius, 0).setColor(r, g, b, a);
         }
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();
     }
 
-    public static void drawLine(DrawContext ctx, float x1, float y1, float x2, float y2,
+    public static void drawLine(GuiGraphics ctx, float x1, float y1, float x2, float y2,
                                 float width, int color) {
         float a = ((color >> 24) & 0xFF) / 255f;
         float r = ((color >> 16) & 0xFF) / 255f;
@@ -497,24 +503,24 @@ public class RenderUtil {
         float nx = -dy / len * width / 2f;
         float ny = dx / len * width / 2f;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        buffer.vertex(matrix, x1 + nx, y1 + ny, 0).color(r, g, b, a);
-        buffer.vertex(matrix, x1 - nx, y1 - ny, 0).color(r, g, b, a);
-        buffer.vertex(matrix, x2 - nx, y2 - ny, 0).color(r, g, b, a);
-        buffer.vertex(matrix, x2 + nx, y2 + ny, 0).color(r, g, b, a);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        buffer.addVertex(matrix, x1 + nx, y1 + ny, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, x1 - nx, y1 - ny, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, x2 - nx, y2 - ny, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, x2 + nx, y2 + ny, 0).setColor(r, g, b, a);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
 
         RenderSystem.disableBlend();
     }
 
-    public static void drawGradientLine(DrawContext ctx, float x1, float y1, float x2, float y2,
+    public static void drawGradientLine(GuiGraphics ctx, float x1, float y1, float x2, float y2,
                                         float width, int colorStart, int colorEnd) {
         float dx = x2 - x1, dy = y2 - y1;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
@@ -523,31 +529,31 @@ public class RenderUtil {
         float nx = -dy / len * width / 2f;
         float ny = dx / len * width / 2f;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         vertexColor(buffer, matrix, x1 + nx, y1 + ny, colorStart);
         vertexColor(buffer, matrix, x1 - nx, y1 - ny, colorStart);
         vertexColor(buffer, matrix, x2 - nx, y2 - ny, colorEnd);
         vertexColor(buffer, matrix, x2 + nx, y2 + ny, colorEnd);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
 
         RenderSystem.disableBlend();
     }
 
-    public static void drawRoundedLine(DrawContext ctx, float x1, float y1, float x2, float y2,
+    public static void drawRoundedLine(GuiGraphics ctx, float x1, float y1, float x2, float y2,
                                        float width, int color) {
         drawLine(ctx, x1, y1, x2, y2, width, color);
         drawCircle(ctx, x1, y1, width / 2f, color);
         drawCircle(ctx, x2, y2, width / 2f, color);
     }
 
-    public static void drawShadow(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawShadow(GuiGraphics ctx, float x, float y, float width, float height,
                                   float radius, float shadowSize, int shadowColor) {
         float a = ((shadowColor >> 24) & 0xFF) / 255f;
         float r = ((shadowColor >> 16) & 0xFF) / 255f;
@@ -556,7 +562,7 @@ public class RenderUtil {
 
         if (a <= 0.003f) return;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         if (ShaderManager.isAvailable() && !transformed) {
@@ -568,13 +574,13 @@ public class RenderUtil {
         }
     }
 
-    public static void drawShadowOffset(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawShadowOffset(GuiGraphics ctx, float x, float y, float width, float height,
                                         float radius, float shadowSize, float offsetX, float offsetY,
                                         int shadowColor) {
         drawShadow(ctx, x + offsetX, y + offsetY, width, height, radius, shadowSize, shadowColor);
     }
 
-    public static void drawColorPickerSquare(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawColorPickerSquare(GuiGraphics ctx, float x, float y, float width, float height,
                                              float radius, int hueColor, float opacity) {
         if (width <= 0f || height <= 0f || opacity <= 0.003f) return;
         if (!ShaderManager.isAvailable()) {
@@ -602,7 +608,7 @@ public class RenderUtil {
         endShaderDraw();
     }
 
-    public static void drawRoundedCheckerboard(DrawContext ctx, float x, float y, float width, float height,
+    public static void drawRoundedCheckerboard(GuiGraphics ctx, float x, float y, float width, float height,
                                                float radius, float cellSize, float opacity) {
         if (width <= 0f || height <= 0f || opacity <= 0.003f) return;
         if (!ShaderManager.isAvailable()) {
@@ -625,12 +631,12 @@ public class RenderUtil {
         endShaderDraw();
     }
 
-    public static void drawTexture(DrawContext ctx, Identifier texture, float x, float y,
+    public static void drawTexture(GuiGraphics ctx, ResourceLocation texture, float x, float y,
                                    float width, float height) {
         drawTexture(ctx, texture, x, y, width, height, 1.0f);
     }
 
-    public static void drawTexture(DrawContext ctx, Identifier texture, float x, float y,
+    public static void drawTexture(GuiGraphics ctx, ResourceLocation texture, float x, float y,
                                    float width, float height, float alpha) {
         if (alpha <= 0.003f) return;
 
@@ -638,8 +644,8 @@ public class RenderUtil {
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
 
-        ctx.drawTexture(
-                RenderLayer::getGuiTextured,
+        ctx.blit(
+                RenderType::guiTextured,
                 texture,
                 (int) x, (int) y,
                 0, 0,
@@ -651,7 +657,7 @@ public class RenderUtil {
         RenderSystem.disableBlend();
     }
 
-    public static void drawTextureTinted(DrawContext ctx, Identifier texture, float x, float y,
+    public static void drawTextureTinted(GuiGraphics ctx, ResourceLocation texture, float x, float y,
                                          float width, float height, int color) {
         float a = ((color >> 24) & 0xFF) / 255f;
         float r = ((color >> 16) & 0xFF) / 255f;
@@ -664,8 +670,8 @@ public class RenderUtil {
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(r, g, b, a);
 
-        ctx.drawTexture(
-                RenderLayer::getGuiTextured,
+        ctx.blit(
+                RenderType::guiTextured,
                 texture,
                 (int) x, (int) y,
                 0, 0,
@@ -677,7 +683,7 @@ public class RenderUtil {
         RenderSystem.disableBlend();
     }
 
-    public static void drawTextureUV(DrawContext ctx, Identifier texture, float x, float y,
+    public static void drawTextureUV(GuiGraphics ctx, ResourceLocation texture, float x, float y,
                                      float width, float height,
                                      float u, float v, float uWidth, float vHeight,
                                      int texWidth, int texHeight, float alpha) {
@@ -685,7 +691,7 @@ public class RenderUtil {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
@@ -693,14 +699,14 @@ public class RenderUtil {
         float u1 = (u + uWidth) / texWidth;
         float v0 = v / texHeight;
         float v1 = (v + vHeight) / texHeight;
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
-        BufferBuilder buffer = Tessellator.getInstance().begin(
-                VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        buffer.vertex(matrix, x, y, 0f).texture(u0, v0).color(1f, 1f, 1f, alpha);
-        buffer.vertex(matrix, x, y + height, 0f).texture(u0, v1).color(1f, 1f, 1f, alpha);
-        buffer.vertex(matrix, x + width, y + height, 0f).texture(u1, v1).color(1f, 1f, 1f, alpha);
-        buffer.vertex(matrix, x + width, y, 0f).texture(u1, v0).color(1f, 1f, 1f, alpha);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        Matrix4f matrix = ctx.pose().last().pose();
+        BufferBuilder buffer = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        buffer.addVertex(matrix, x, y, 0f).setUv(u0, v0).setColor(1f, 1f, 1f, alpha);
+        buffer.addVertex(matrix, x, y + height, 0f).setUv(u0, v1).setColor(1f, 1f, 1f, alpha);
+        buffer.addVertex(matrix, x + width, y + height, 0f).setUv(u1, v1).setColor(1f, 1f, 1f, alpha);
+        buffer.addVertex(matrix, x + width, y, 0f).setUv(u1, v0).setColor(1f, 1f, 1f, alpha);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
 
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
@@ -714,7 +720,7 @@ public class RenderUtil {
         StencilUtil.disableScissor();
     }
 
-    public static void drawMarqueeText(DrawContext ctx, String text, float x, float y,
+    public static void drawMarqueeText(GuiGraphics ctx, String text, float x, float y,
                                        float maxWidth, float clipHeight, float size,
                                        int color, FontWeight weight, float pixelsPerSecond) {
         if (text == null || text.isBlank() || maxWidth <= 1f) return;
@@ -738,7 +744,7 @@ public class RenderUtil {
                 x, maxWidth, fadeW, fadeW);
     }
 
-    public static void drawTextWithEdgeFade(DrawContext ctx, String text, float drawX, float y,
+    public static void drawTextWithEdgeFade(GuiGraphics ctx, String text, float drawX, float y,
                                             float clipX, float clipWidth, float fadeWidth,
                                             float size, int color, FontWeight weight) {
         if (text == null || text.isEmpty()) return;
@@ -761,7 +767,7 @@ public class RenderUtil {
         }
     }
 
-    public static void drawAnimatedInputText(DrawContext ctx, String text, float x, float y, float size,
+    public static void drawAnimatedInputText(GuiGraphics ctx, String text, float x, float y, float size,
                                              int color, FontWeight weight, int typedIndex, long typedStartMs) {
         if (text == null || text.isEmpty()) return;
 
@@ -788,12 +794,12 @@ public class RenderUtil {
         float scale = 0.1f + 0.9f * eased;
         int symbolColor = withAlpha(color, getAlpha(color) * (0.7f + 0.3f * Math.min(1f, eased)));
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(symbolX + symbolW * 0.5f, y + size * 0.5f, 0f);
-        ctx.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-50f * (1f - Math.min(1f, eased))));
-        ctx.getMatrices().scale(scale, scale, 1f);
+        ctx.pose().pushPose();
+        ctx.pose().translate(symbolX + symbolW * 0.5f, y + size * 0.5f, 0f);
+        ctx.pose().mulPose(Axis.ZP.rotationDegrees(-50f * (1f - Math.min(1f, eased))));
+        ctx.pose().scale(scale, scale, 1f);
         CustomFontRenderer.drawText(ctx, symbol, -symbolW * 0.5f, -size * 0.5f, size, symbolColor, weight);
-        ctx.getMatrices().pop();
+        ctx.pose().popPose();
 
         if (!suffix.isEmpty()) {
             CustomFontRenderer.drawText(ctx, suffix, symbolX + symbolW, y, size, color, weight);
@@ -955,7 +961,7 @@ public class RenderUtil {
     }
 
     private static float scale() {
-        return (float) mc.getWindow().getScaleFactor();
+        return (float) mc.getWindow().getGuiScale();
     }
 
     private static float clampRadius(float r, float max) {
@@ -971,8 +977,8 @@ public class RenderUtil {
                 Math.abs(m.m20()) > eps || Math.abs(m.m21()) > eps;
     }
 
-    private static ShaderRect toShaderRect(DrawContext ctx, float x, float y, float w, float h) {
-        Matrix4f m = ctx.getMatrices().peek().getPositionMatrix();
+    private static ShaderRect toShaderRect(GuiGraphics ctx, float x, float y, float w, float h) {
+        Matrix4f m = ctx.pose().last().pose();
         float guiScale = scale();
 
         Vector4f p1 = m.transform(new Vector4f(x, y, 0f, 1f));
@@ -1000,8 +1006,8 @@ public class RenderUtil {
         );
     }
 
-    private static ShaderEllipse toShaderEllipse(DrawContext ctx, float cx, float cy, float rx, float ry) {
-        Matrix4f m = ctx.getMatrices().peek().getPositionMatrix();
+    private static ShaderEllipse toShaderEllipse(GuiGraphics ctx, float cx, float cy, float rx, float ry) {
+        Matrix4f m = ctx.pose().last().pose();
         float guiScale = scale();
 
         Vector4f center = m.transform(new Vector4f(cx, cy, 0f, 1f));
@@ -1018,7 +1024,7 @@ public class RenderUtil {
         );
     }
 
-    private static void drawRoundedRectShader(DrawContext ctx, float x, float y, float w, float h,
+    private static void drawRoundedRectShader(GuiGraphics ctx, float x, float y, float w, float h,
                                               float tl, float tr, float br, float bl,
                                               float r, float g, float b, float a) {
         ShaderRect rect = toShaderRect(ctx, x, y, w, h);
@@ -1035,7 +1041,7 @@ public class RenderUtil {
         ShaderManager.stopProgram();
     }
 
-    private static void drawRoundedOutlineShader(DrawContext ctx, float x, float y, float w, float h,
+    private static void drawRoundedOutlineShader(GuiGraphics ctx, float x, float y, float w, float h,
                                                  float tl, float tr, float br, float bl,
                                                  float lineWidth,
                                                  float r, float g, float b, float a) {
@@ -1054,7 +1060,7 @@ public class RenderUtil {
         ShaderManager.stopProgram();
     }
 
-    private static void drawRoundedGradientShader(DrawContext ctx, float x, float y, float w, float h,
+    private static void drawRoundedGradientShader(GuiGraphics ctx, float x, float y, float w, float h,
                                                   float tl, float tr, float br, float bl,
                                                   int colorTL, int colorTR, int colorBR, int colorBL) {
         ShaderRect rect = toShaderRect(ctx, x, y, w, h);
@@ -1074,7 +1080,7 @@ public class RenderUtil {
         ShaderManager.stopProgram();
     }
 
-    private static void drawCircleShader(DrawContext ctx, float cx, float cy, float rx, float ry,
+    private static void drawCircleShader(GuiGraphics ctx, float cx, float cy, float rx, float ry,
                                          float lineWidth, float smoothing,
                                          float r, float g, float b, float a) {
         ShaderEllipse ellipse = toShaderEllipse(ctx, cx, cy, rx, ry);
@@ -1095,16 +1101,16 @@ public class RenderUtil {
         ShaderManager.stopProgram();
     }
 
-    public static void drawArc(DrawContext ctx, float cx, float cy, float radius, float lineWidth, int color, float progress) {
+    public static void drawArc(GuiGraphics ctx, float cx, float cy, float radius, float lineWidth, int color, float progress) {
         drawArcInternal(ctx, cx, cy, radius, lineWidth, color, progress, EDGE_SMOOTHING);
     }
 
-    public static void drawCrispArc(DrawContext ctx, float cx, float cy, float radius,
+    public static void drawCrispArc(GuiGraphics ctx, float cx, float cy, float radius,
                                     float lineWidth, int color, float progress) {
         drawArcInternal(ctx, cx, cy, radius, lineWidth, color, progress, 0.24f);
     }
 
-    public static void drawCrispArcSegment(DrawContext ctx, float cx, float cy, float radius,
+    public static void drawCrispArcSegment(GuiGraphics ctx, float cx, float cy, float radius,
                                            float lineWidth, float startDegrees,
                                            float sweepDegrees, int color) {
         float a = ((color >>> 24) & 0xFF) / 255f;
@@ -1113,7 +1119,7 @@ public class RenderUtil {
         float g = ((color >>> 8) & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
         float clampedSweep = Math.min(359.9f, sweepDegrees);
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
 
         if (ShaderManager.isAvailable() && !hasComplex2DTransform(matrix)) {
             beginShaderDraw();
@@ -1141,7 +1147,7 @@ public class RenderUtil {
         }
     }
 
-    private static void drawArcInternal(DrawContext ctx, float cx, float cy, float radius,
+    private static void drawArcInternal(GuiGraphics ctx, float cx, float cy, float radius,
                                         float lineWidth, int color, float progress, float smoothing) {
         float a = ((color >> 24) & 0xFF) / 255f;
         if (a <= 0.003f) return;
@@ -1149,7 +1155,7 @@ public class RenderUtil {
         float g = ((color >> 8) & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         boolean transformed = hasComplex2DTransform(matrix);
 
         if (ShaderManager.isAvailable() && !transformed) {
@@ -1175,7 +1181,7 @@ public class RenderUtil {
         }
     }
 
-    private static void drawShadowShader(DrawContext ctx, float x, float y, float w, float h,
+    private static void drawShadowShader(GuiGraphics ctx, float x, float y, float w, float h,
                                          float radius, float shadowSize,
                                          float r, float g, float b, float a) {
         ShaderRect rect = toShaderRect(ctx, x, y, w, h);
@@ -1240,12 +1246,12 @@ public class RenderUtil {
                                            float r, float g, float b, float a) {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 
-        buffer.vertex(matrix, x + w / 2f, y + h / 2f, 0).color(r, g, b, a);
+        buffer.addVertex(matrix, x + w / 2f, y + h / 2f, 0).setColor(r, g, b, a);
 
         int seg = 24;
         addCornerVertices(buffer, matrix, x + tl, y + tl, tl, 180, 270, seg, r, g, b, a);
@@ -1254,11 +1260,11 @@ public class RenderUtil {
         addCornerVertices(buffer, matrix, x + bl, y + h - bl, bl, 90, 180, seg, r, g, b, a);
 
         float firstAngle = (float) Math.toRadians(180);
-        buffer.vertex(matrix,
+        buffer.addVertex(matrix,
                 x + tl + (float) Math.cos(firstAngle) * tl,
-                y + tl + (float) Math.sin(firstAngle) * tl, 0).color(r, g, b, a);
+                y + tl + (float) Math.sin(firstAngle) * tl, 0).setColor(r, g, b, a);
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();
     }
 
@@ -1267,10 +1273,10 @@ public class RenderUtil {
                                                       float r, float g, float b, float a) {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         float cx = x + w * 0.5f;
         float cy = y + h * 0.5f;
         int seg = 14;
@@ -1295,21 +1301,21 @@ public class RenderUtil {
             addFanTriangle(buffer, matrix, cx, cy,
                     points.get(points.size() - 1), points.get(0), r, g, b, a);
 
-            BufferRenderer.drawWithGlobalProgram(buffer.end()); // ← только если есть данные
+            BufferUploader.drawWithShader(buffer.buildOrThrow()); // ← только если есть данные
         }
 
         RenderSystem.disableBlend();
     }
-    public static void drawRoundedTexture(Matrix4f matrix, Identifier texture,
+    public static void drawRoundedTexture(Matrix4f matrix, ResourceLocation texture,
                                           float x, float y, float w, float h,
                                           float radius, float alpha) {
         // Устанавливаем текстуру и шейдер
         RenderSystem.setShaderTexture(0, texture);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.enableBlend();
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
 
         float cx = x + w * 0.5f;
         float cy = y + h * 0.5f;
@@ -1334,7 +1340,7 @@ public class RenderUtil {
             addVertexWithUV(buffer, matrix, p2[0], p2[1], x, y, w, h, alpha);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
     }
 
     private static void addVertexWithUV(BufferBuilder buffer, Matrix4f matrix,
@@ -1345,10 +1351,10 @@ public class RenderUtil {
         float v = (py - minY) / h;
 
         // ВАЖНО: В 1.21.4 порядок такой: vertex -> texture -> color
-        buffer.vertex(matrix, px, py, 0).texture(u, v).color(1f, 1f, 1f, alpha);
+        buffer.addVertex(matrix, px, py, 0).setUv(u, v).setColor(1f, 1f, 1f, alpha);
     }
 
-    public static void drawRoundedTextureUV(Matrix4f matrix, Identifier texture,
+    public static void drawRoundedTextureUV(Matrix4f matrix, ResourceLocation texture,
                                             float x, float y, float w, float h,
                                             float radius, float alpha,
                                             float u, float v, float uW, float vH,
@@ -1356,14 +1362,14 @@ public class RenderUtil {
         if (alpha <= 0.003f) return;
 
         RenderSystem.setShaderTexture(0, texture);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         // Выключаем куллинг, чтобы при наклоне текстура не исчезала, если "отвернется" от камеры
         RenderSystem.disableCull();
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
 
         float cx = x + w * 0.5f;
         float cy = y + h * 0.5f;
@@ -1384,14 +1390,14 @@ public class RenderUtil {
                 addVertexTex(buffer, matrix, p1[0], p1[1], x, y, w, h, u, v, uW, vH, texWidth, texHeight, alpha);
                 addVertexTex(buffer, matrix, p2[0], p2[1], x, y, w, h, u, v, uW, vH, texWidth, texHeight, alpha);
             }
-            BufferRenderer.drawWithGlobalProgram(buffer.end());
+            BufferUploader.drawWithShader(buffer.buildOrThrow());
         }
 
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
     }
 
-    public static void drawRoundedTextureShader(DrawContext ctx, Identifier texture,
+    public static void drawRoundedTextureShader(GuiGraphics ctx, ResourceLocation texture,
                                                 float x, float y, float w, float h,
                                                 float radius, float alpha,
                                                 float u, float v, float uW, float vH,
@@ -1399,7 +1405,7 @@ public class RenderUtil {
         if (alpha <= 0.003f) return;
 
         if (!ShaderManager.isAvailable()) {
-            drawRoundedTextureUVCPU(ctx.getMatrices().peek().getPositionMatrix(), texture,
+            drawRoundedTextureUVCPU(ctx.pose().last().pose(), texture,
                     x, y, w, h, radius, radius, radius, radius,
                     u, v, uW, vH, Math.round(texWidth), Math.round(texHeight), alpha);
             return;
@@ -1426,14 +1432,14 @@ public class RenderUtil {
     }
 
     /** Rounded textured quad with exact UV bounds, intended for atlas regions. */
-    public static void drawRoundedTextureShaderExact(DrawContext ctx, Identifier texture,
+    public static void drawRoundedTextureShaderExact(GuiGraphics ctx, ResourceLocation texture,
                                                      float x, float y, float w, float h,
                                                      float radius, float alpha,
                                                      float u, float v, float uW, float vH,
                                                      float texWidth, float texHeight) {
         if (alpha <= 0.003f) return;
         if (!ShaderManager.isAvailable()) {
-            drawRoundedTextureUVCPU(ctx.getMatrices().peek().getPositionMatrix(), texture,
+            drawRoundedTextureUVCPU(ctx.pose().last().pose(), texture,
                     x, y, w, h, radius, radius, radius, radius,
                     u, v, uW, vH, Math.round(texWidth), Math.round(texHeight), alpha);
             return;
@@ -1457,14 +1463,14 @@ public class RenderUtil {
         RenderSystem.disableBlend();
     }
 
-    public static void drawMenuPreviewShader(DrawContext ctx, Identifier texture,
+    public static void drawMenuPreviewShader(GuiGraphics ctx, ResourceLocation texture,
                                              float x, float y, float w, float h,
                                              float radius, float alpha, float shadeStrength,
                                              float u, float v, float uW, float vH,
                                              float texWidth, float texHeight) {
         if (alpha <= 0.003f) return;
         if (!ShaderManager.hasProgram(ShaderManager.MENU_PREVIEW)) {
-            drawRoundedTextureUVCPU(ctx.getMatrices().peek().getPositionMatrix(), texture,
+            drawRoundedTextureUVCPU(ctx.pose().last().pose(), texture,
                     x, y, w, h, radius, radius, radius, radius,
                     u, v, uW, vH, Math.round(texWidth), Math.round(texHeight), alpha);
             return;
@@ -1496,10 +1502,10 @@ public class RenderUtil {
         float percentY = (py - minY) / h;
         float finalU = (u + percentX * uW) / tW;
         float finalV = (v + percentY * vH) / tH;
-        buffer.vertex(matrix, px, py, 0).texture(finalU, finalV).color(1f, 1f, 1f, alpha);
+        buffer.addVertex(matrix, px, py, 0).setUv(finalU, finalV).setColor(1f, 1f, 1f, alpha);
     }
 
-    public static void drawRoundedTextureUVCPU(Matrix4f matrix, Identifier texture,
+    public static void drawRoundedTextureUVCPU(Matrix4f matrix, ResourceLocation texture,
                                                float x, float y, float w, float h,
                                                float tl, float tr, float br, float bl,
                                                float u, float v, float uWidth, float vHeight,
@@ -1513,13 +1519,13 @@ public class RenderUtil {
         bl = clampRadius(bl, maxR);
 
         RenderSystem.setShaderTexture(0, texture);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
 
         float cx = x + w * 0.5f;
         float cy = y + h * 0.5f;
@@ -1543,7 +1549,7 @@ public class RenderUtil {
             }
             addFanTriangleUV(buffer, matrix, x, y, w, h, cx, cy, points.get(points.size() - 1), points.get(0),
                     u, v, uWidth, vHeight, texWidth, texHeight, alpha);
-            BufferRenderer.drawWithGlobalProgram(buffer.end());
+            BufferUploader.drawWithShader(buffer.buildOrThrow());
         }
 
         RenderSystem.disableBlend();
@@ -1567,15 +1573,15 @@ public class RenderUtil {
         // Натягиваем UV
         float finalU = (u + nx * uW) / tW;
         float finalV = (v + ny * vH) / tH;
-        buffer.vertex(matrix, px, py, 0).texture(finalU, finalV).color(1f, 1f, 1f, alpha);
+        buffer.addVertex(matrix, px, py, 0).setUv(finalU, finalV).setColor(1f, 1f, 1f, alpha);
     }
 
     private static void addFanTriangle(BufferBuilder buffer, Matrix4f matrix,
                                        float cx, float cy, float[] p1, float[] p2,
                                        float r, float g, float b, float a) {
-        buffer.vertex(matrix, cx, cy, 0).color(r, g, b, a);
-        buffer.vertex(matrix, p1[0], p1[1], 0).color(r, g, b, a);
-        buffer.vertex(matrix, p2[0], p2[1], 0).color(r, g, b, a);
+        buffer.addVertex(matrix, cx, cy, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, p1[0], p1[1], 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, p2[0], p2[1], 0).setColor(r, g, b, a);
     }
 
     private static void addPerimeterPoint(List<float[]> points, float x, float y) {
@@ -1614,7 +1620,7 @@ public class RenderUtil {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
         fillQuad(matrix, x + radius, y, x + w - radius, y + lineWidth, r, g, b, a);
         fillQuad(matrix, x + radius, y + h - lineWidth, x + w - radius, y + h, r, g, b, a);
@@ -1629,38 +1635,38 @@ public class RenderUtil {
         RenderSystem.disableBlend();
     }
 
-    private static void drawEllipseCPU(DrawContext ctx, float cx, float cy, float rx, float ry,
+    private static void drawEllipseCPU(GuiGraphics ctx, float cx, float cy, float rx, float ry,
                                        float r, float g, float b, float a) {
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         int segments = Math.max(48, (int) (Math.max(rx, ry) * 4f));
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
-        buffer.vertex(matrix, cx, cy, 0).color(r, g, b, a);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+        buffer.addVertex(matrix, cx, cy, 0).setColor(r, g, b, a);
 
         for (int i = 0; i <= segments; i++) {
             float angle = (float) (i * Math.PI * 2.0 / segments);
-            buffer.vertex(matrix, cx + (float) Math.cos(angle) * rx,
-                    cy + (float) Math.sin(angle) * ry, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx + (float) Math.cos(angle) * rx,
+                    cy + (float) Math.sin(angle) * ry, 0).setColor(r, g, b, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();
     }
 
-    private static void drawCircleOutlineCPU(DrawContext ctx, float cx, float cy, float radius,
+    private static void drawCircleOutlineCPU(GuiGraphics ctx, float cx, float cy, float radius,
                                              float lineWidth, float r, float g, float b, float a) {
         drawCircleOutlineCPU(ctx, cx, cy, radius, lineWidth, r, g, b, a, 1f);
     }
 
-    private static void drawCircleOutlineCPU(DrawContext ctx, float cx, float cy, float radius,
+    private static void drawCircleOutlineCPU(GuiGraphics ctx, float cx, float cy, float radius,
                                              float lineWidth, float r, float g, float b, float a,
                                              float progress) {
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         progress = Math.max(0f, Math.min(1f, progress));
         if (progress <= 0.001f) return;
         int fullSegments = Math.max(48, (int) (radius * 4));
@@ -1668,10 +1674,10 @@ public class RenderUtil {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
 
         float inner = radius - lineWidth / 2f;
         float outer = radius + lineWidth / 2f;
@@ -1681,43 +1687,43 @@ public class RenderUtil {
                     + i * Math.PI * 2.0 * progress / segments);
             float cos = (float) Math.cos(angle);
             float sin = (float) Math.sin(angle);
-            buffer.vertex(matrix, cx + cos * inner, cy + sin * inner, 0).color(r, g, b, a);
-            buffer.vertex(matrix, cx + cos * outer, cy + sin * outer, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx + cos * inner, cy + sin * inner, 0).setColor(r, g, b, a);
+            buffer.addVertex(matrix, cx + cos * outer, cy + sin * outer, 0).setColor(r, g, b, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();
     }
 
-    private static void drawSemiCircleCPU(DrawContext ctx, float cx, float cy, float radius,
+    private static void drawSemiCircleCPU(GuiGraphics ctx, float cx, float cy, float radius,
                                           float startAngle, float endAngle,
                                           float r, float g, float b, float a) {
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         int segments = Math.max(20, (int) (radius * 3f));
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
-        buffer.vertex(matrix, cx, cy, 0).color(r, g, b, a);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+        buffer.addVertex(matrix, cx, cy, 0).setColor(r, g, b, a);
 
         for (int i = 0; i <= segments; i++) {
             float angle = startAngle + (endAngle - startAngle) * i / segments;
             float rad = (float) Math.toRadians(angle);
-            buffer.vertex(matrix, cx + (float) Math.cos(rad) * radius,
-                    cy + (float) Math.sin(rad) * radius, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx + (float) Math.cos(rad) * radius,
+                    cy + (float) Math.sin(rad) * radius, 0).setColor(r, g, b, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();
     }
 
-    private static void drawShadowCPU(DrawContext ctx, float x, float y, float w, float h,
+    private static void drawShadowCPU(GuiGraphics ctx, float x, float y, float w, float h,
                                       float radius, float shadowSize,
                                       float r, float g, float b, float a) {
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         int layers = Math.max(1, (int) shadowSize);
 
         for (int i = layers; i >= 1; i--) {
@@ -1740,14 +1746,14 @@ public class RenderUtil {
                                           int startDeg, int endDeg, int segments,
                                           float r, float g, float b, float a) {
         if (radius <= 0.001f) {
-            buffer.vertex(matrix, cx, cy, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx, cy, 0).setColor(r, g, b, a);
             return;
         }
 
         for (int i = 0; i <= segments; i++) {
             float angle = (float) Math.toRadians(startDeg + (endDeg - startDeg) * i / (float) segments);
-            buffer.vertex(matrix, cx + squircleComponent((float) Math.cos(angle)) * radius,
-                    cy + squircleComponent((float) Math.sin(angle)) * radius, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx + squircleComponent((float) Math.cos(angle)) * radius,
+                    cy + squircleComponent((float) Math.sin(angle)) * radius, 0).setColor(r, g, b, a);
         }
     }
 
@@ -1756,10 +1762,10 @@ public class RenderUtil {
                                       float r, float g, float b, float a) {
         if (radius <= 0.001f) return;
 
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
 
         float inner = Math.max(0, radius - lineWidth);
 
@@ -1767,17 +1773,17 @@ public class RenderUtil {
             float angle = (float) Math.toRadians(startDeg + (endDeg - startDeg) * i / (float) segments);
             float cos = squircleComponent((float) Math.cos(angle));
             float sin = squircleComponent((float) Math.sin(angle));
-            buffer.vertex(matrix, cx + cos * inner, cy + sin * inner, 0).color(r, g, b, a);
-            buffer.vertex(matrix, cx + cos * radius, cy + sin * radius, 0).color(r, g, b, a);
+            buffer.addVertex(matrix, cx + cos * inner, cy + sin * inner, 0).setColor(r, g, b, a);
+            buffer.addVertex(matrix, cx + cos * radius, cy + sin * radius, 0).setColor(r, g, b, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
     }
 
-    private static void bindTextureUnitZero(Identifier texture) {
+    private static void bindTextureUnitZero(ResourceLocation texture) {
         RenderSystem.setShaderTexture(0, texture);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        mc.getTextureManager().getTexture(texture).bindTexture();
+        mc.getTextureManager().getTexture(texture).bind();
     }
 
     private static float squircleComponent(float value) {
@@ -1801,15 +1807,15 @@ public class RenderUtil {
 
     private static void fillQuad(Matrix4f matrix, float x1, float y1, float x2, float y2,
                                  float r, float g, float b, float a) {
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        buffer.vertex(matrix, x1, y1, 0).color(r, g, b, a);
-        buffer.vertex(matrix, x1, y2, 0).color(r, g, b, a);
-        buffer.vertex(matrix, x2, y2, 0).color(r, g, b, a);
-        buffer.vertex(matrix, x2, y1, 0).color(r, g, b, a);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        buffer.addVertex(matrix, x1, y1, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, x1, y2, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, x2, y2, 0).setColor(r, g, b, a);
+        buffer.addVertex(matrix, x2, y1, 0).setColor(r, g, b, a);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
     }
 
     private static void vertexColor(BufferBuilder buffer, Matrix4f matrix, float x, float y, int color) {
@@ -1817,6 +1823,6 @@ public class RenderUtil {
         float r = ((color >> 16) & 0xFF) / 255f;
         float g = ((color >> 8) & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
-        buffer.vertex(matrix, x, y, 0).color(r, g, b, a);
+        buffer.addVertex(matrix, x, y, 0).setColor(r, g, b, a);
     }
 }

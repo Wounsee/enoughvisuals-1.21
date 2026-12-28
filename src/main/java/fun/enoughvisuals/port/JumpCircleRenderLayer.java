@@ -1,27 +1,27 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderPhase;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderDefines;
+import net.minecraft.client.renderer.ShaderProgram;
+import net.minecraft.resources.ResourceLocation;
 
 public final class JumpCircleRenderLayer {
-   private static final ShaderProgramKey SHADER_KEY = new ShaderProgramKey(
-      Identifier.of("enoughfx", "core/jump_circle"), VertexFormats.POSITION_TEXTURE_COLOR_NORMAL, Defines.EMPTY
+   private static final ShaderProgram SHADER_KEY = new ShaderProgram(
+      ResourceLocation.fromNamespaceAndPath("enoughfx", "core/jump_circle"), DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, ShaderDefines.EMPTY
    );
-   private static final RenderPhase.ShaderProgram PROGRAM = new RenderPhase.ShaderProgram(SHADER_KEY);
-   private static final RenderLayer RENDER_LAYER = RenderLayer.of(
-      "ported/jump_circle_lens", VertexFormats.POSITION_TEXTURE_COLOR_NORMAL, VertexFormat.DrawMode.QUADS,
-      262144, false, true, RenderLayer.MultiPhaseParameters.builder()
-         .program(PROGRAM).transparency(RenderPhase.ADDITIVE_TRANSPARENCY)
-         .cull(RenderPhase.DISABLE_CULLING).depthTest(RenderPhase.LEQUAL_DEPTH_TEST)
-         .writeMaskState(RenderPhase.COLOR_MASK).build(false)
+   private static final RenderStateShard.ShaderStateShard PROGRAM = new RenderStateShard.ShaderStateShard(SHADER_KEY);
+   private static final RenderType RENDER_LAYER = RenderType.create(
+      "ported/jump_circle_lens", DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS,
+      262144, false, true, RenderType.CompositeState.builder()
+         .setShaderState(PROGRAM).setTransparencyState(RenderStateShard.ADDITIVE_TRANSPARENCY)
+         .setCullState(RenderStateShard.NO_CULL).setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+         .setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false)
    );
    private JumpCircleRenderLayer() { }
    public static void invoke() { if (RENDER_LAYER == null) throw new IllegalStateException("JumpCircle shader registry failed"); }
-   public static RenderLayer getRENDER_LAYER() { return RENDER_LAYER; }
-   public static RenderLayer getRENDER_LAYER2() { return RENDER_LAYER; }
+   public static RenderType getRENDER_LAYER() { return RENDER_LAYER; }
+   public static RenderType getRENDER_LAYER2() { return RENDER_LAYER; }
 }

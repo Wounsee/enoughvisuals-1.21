@@ -2,14 +2,14 @@ package fun.enoughvisuals.systems.hud;
 
 import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 public abstract class HudElement {
 
@@ -24,7 +24,7 @@ public abstract class HudElement {
 
     private String typeId;
     private String displayName;
-    private Identifier icon;
+    private ResourceLocation icon;
 
     private float x;
     private float y;
@@ -56,7 +56,7 @@ public abstract class HudElement {
         this.spawnTime = System.currentTimeMillis();
     }
 
-    public final void render(DrawContext ctx, float delta) {
+    public final void render(GuiGraphics ctx, float delta) {
         float frameDelta = RenderUtil.getFrameDelta();
         update(delta);
 
@@ -119,13 +119,13 @@ public abstract class HudElement {
         float finalScale = scale * runtimeScale;
         float hudScale = hudScale();
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushPose();
+        ctx.pose().scale(hudScale, hudScale, 1f);
         float previousScissorScale = setActiveScissorScale(hudScale);
-        ctx.getMatrices().translate(centerX, centerY, 0);
-        ctx.getMatrices().multiply(new Quaternionf().rotateZ((float) Math.toRadians(tiltAnimDeg)));
-        ctx.getMatrices().scale(finalScale, finalScale, 1f);
-        ctx.getMatrices().translate(-centerX, -centerY, 0);
+        ctx.pose().translate(centerX, centerY, 0);
+        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tiltAnimDeg)));
+        ctx.pose().scale(finalScale, finalScale, 1f);
+        ctx.pose().translate(-centerX, -centerY, 0);
 
         boolean clipElement = removeTime >= 0L;
         try {
@@ -138,11 +138,11 @@ public abstract class HudElement {
                 RenderUtil.disableScissor();
             }
             setActiveScissorScale(previousScissorScale);
-            ctx.getMatrices().pop();
+            ctx.pose().popPose();
         }
     }
 
-    private void renderSplitAppearance(DrawContext ctx, float delta, float frameDelta) {
+    private void renderSplitAppearance(GuiGraphics ctx, float delta, float frameDelta) {
         long now = System.currentTimeMillis();
         float appearProgress = clamp01((now - spawnTime) / (float) APPEAR_MS);
         float closeProgress = removeTime < 0L
@@ -193,28 +193,28 @@ public abstract class HudElement {
         float centerY = renderY + height * 0.5f;
         float hudScale = hudScale();
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushPose();
+        ctx.pose().scale(hudScale, hudScale, 1f);
         float previousScissorScale = setActiveScissorScale(hudScale);
-        ctx.getMatrices().translate(centerX, centerY, 0);
-        ctx.getMatrices().multiply(new Quaternionf().rotateZ((float) Math.toRadians(tiltAnimDeg)));
-        ctx.getMatrices().translate(-centerX, -centerY, 0);
+        ctx.pose().translate(centerX, centerY, 0);
+        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tiltAnimDeg)));
+        ctx.pose().translate(-centerX, -centerY, 0);
 
         try {
             renderContent(ctx, x, renderY, width, height, delta, alpha);
         } finally {
             setActiveScissorScale(previousScissorScale);
-            ctx.getMatrices().pop();
+            ctx.pose().popPose();
         }
     }
 
     protected void update(float delta) {
     }
 
-    protected abstract void renderContent(DrawContext ctx, float x, float y,
+    protected abstract void renderContent(GuiGraphics ctx, float x, float y,
                                           float w, float h, float delta, float alpha);
 
-    protected final void drawMenuStyleBackground(DrawContext ctx, float x, float y, float w, float h,
+    protected final void drawMenuStyleBackground(GuiGraphics ctx, float x, float y, float w, float h,
                                                  float radius, float alpha) {
         HudDesign.drawPanel(ctx, x, y, w, h, radius, alpha);
     }
@@ -312,13 +312,13 @@ public abstract class HudElement {
     }
 
     public static float hudScreenWidth() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        return client.getWindow().getScaledWidth() / hudScale();
+        Minecraft client = Minecraft.getInstance();
+        return client.getWindow().getGuiScaledWidth() / hudScale();
     }
 
     public static float hudScreenHeight() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        return client.getWindow().getScaledHeight() / hudScale();
+        Minecraft client = Minecraft.getInstance();
+        return client.getWindow().getGuiScaledHeight() / hudScale();
     }
 
     public static float activeScissorScale() {
@@ -439,11 +439,11 @@ public abstract class HudElement {
         this.displayName = displayName;
     }
 
-    public Identifier getIcon() {
+    public ResourceLocation getIcon() {
         return icon;
     }
 
-    public void setIcon(Identifier icon) {
+    public void setIcon(ResourceLocation icon) {
         this.icon = icon;
     }
 

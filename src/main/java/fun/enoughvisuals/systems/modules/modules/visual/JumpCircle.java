@@ -16,8 +16,8 @@ public final class JumpCircle extends Module {
 
     public static void onLocalPlayerJump() {
         JumpCircle module = INSTANCE;
-        if (module == null || !module.isEnabled() || mc.player == null || mc.world == null
-                || mc.player.getVelocity().y <= 0.02) return;
+        if (module == null || !module.isEnabled() || mc.player == null || mc.level == null
+                || mc.player.getDeltaMovement().y <= 0.02) return;
         module.renderer.onJump();
     }
 
@@ -36,7 +36,7 @@ public final class JumpCircle extends Module {
     public static void renderInWorld(WorldRenderContext context) {
         JumpCircle module = INSTANCE;
         if (module == null || !module.isEnabled() || context == null || context.matrixStack() == null) return;
-        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getTickDelta(true);
+        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getGameTimeDeltaPartialTick(true);
         module.renderer.onRender3D(new fun.enoughvisuals.port.Render3DEvent(context.matrixStack(), tick));
     }
 }

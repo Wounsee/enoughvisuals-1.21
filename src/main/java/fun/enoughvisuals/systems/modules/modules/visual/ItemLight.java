@@ -12,24 +12,24 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.ScreenScaleUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import net.minecraft.client.Camera;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 @Register(name="Item Light", id="item_light", description="Подсвечивает выпавшие предметы", category = Category.VISUAL)
 public class ItemLight extends Module {
@@ -51,41 +51,41 @@ public class ItemLight extends Module {
         INSTANCE = this;
     }
 
-    public static void renderOverlay(DrawContext ctx, float tickDelta) {
+    public static void renderOverlay(GuiGraphics ctx, float tickDelta) {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
 
-        Camera camera = mc.gameRenderer.getCamera();
-        Vec3d camPos = camera.getPos();
+        Camera camera = mc.gameRenderer.getMainCamera();
+        Vec3 camPos = camera.getPosition();
 
         List<ItemEntity> validItems = new ArrayList<>();
 
-        Box searchBox = mc.player.getBoundingBox().expand(30.0);
-        for (Entity entity : mc.world.getOtherEntities(mc.player, searchBox, candidate -> candidate instanceof ItemEntity)) {
+        AABB searchBox = mc.player.getBoundingBox().inflate(30.0);
+        for (Entity entity : mc.level.getEntities(mc.player, searchBox, candidate -> candidate instanceof ItemEntity)) {
             ItemEntity itemEntity = (ItemEntity) entity;
-            ItemStack stack = itemEntity.getStack();
+            ItemStack stack = itemEntity.getItem();
             if (stack.isEmpty()) continue;
 
-            if (camPos.squaredDistanceTo(itemEntity.getPos()) > 30 * 30) continue;
+            if (camPos.distanceToSqr(itemEntity.position()) > 30 * 30) continue;
 
             if (!INSTANCE.showAll.get()) {
-                String itemId = Registries.ITEM.getId(stack.getItem()).toString();
+                String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
                 if (!INSTANCE.selectedItems.isSelected(itemId)) continue;
             }
 
-            double x = MathHelper.lerp(tickDelta, itemEntity.prevX, itemEntity.getX());
-            double y = MathHelper.lerp(tickDelta, itemEntity.prevY, itemEntity.getY()) + 0.35;
-            double z = MathHelper.lerp(tickDelta, itemEntity.prevZ, itemEntity.getZ());
-            Vec3d targetPos = new Vec3d(x, y, z);
+            double x = Mth.lerp(tickDelta, itemEntity.xo, itemEntity.getX());
+            double y = Mth.lerp(tickDelta, itemEntity.yo, itemEntity.getY()) + 0.35;
+            double z = Mth.lerp(tickDelta, itemEntity.zo, itemEntity.getZ());
+            Vec3 targetPos = new Vec3(x, y, z);
 
-            RaycastContext raycastCtx = new RaycastContext(
+            ClipContext raycastCtx = new ClipContext(
                     camPos, targetPos,
-                    RaycastContext.ShapeType.VISUAL,
-                    RaycastContext.FluidHandling.NONE,
+                    ClipContext.Block.VISUAL,
+                    ClipContext.Fluid.NONE,
                     mc.player
             );
 
-            BlockHitResult hit = mc.world.raycast(raycastCtx);
+            BlockHitResult hit = mc.level.clip(raycastCtx);
             if (hit.getType() != HitResult.Type.MISS) continue;
 
             validItems.add(itemEntity);
@@ -93,27 +93,27 @@ public class ItemLight extends Module {
 
         List<ItemCluster> clusters = new ArrayList<>();
         for (ItemEntity item : validItems) {
-            Vec3d pos = new Vec3d(
-                    MathHelper.lerp(tickDelta, item.prevX, item.getX()),
-                    MathHelper.lerp(tickDelta, item.prevY, item.getY()) + 0.35,
-                    MathHelper.lerp(tickDelta, item.prevZ, item.getZ())
+            Vec3 pos = new Vec3(
+                    Mth.lerp(tickDelta, item.xo, item.getX()),
+                    Mth.lerp(tickDelta, item.yo, item.getY()) + 0.35,
+                    Mth.lerp(tickDelta, item.zo, item.getZ())
             );
 
             boolean added = false;
             for (ItemCluster cluster : clusters) {
                 if (cluster.center.distanceTo(pos) <= 1.5) {
-                    cluster.addOrMerge(item.getStack());
+                    cluster.addOrMerge(item.getItem());
                     added = true;
                     break;
                 }
             }
-            if (!added) clusters.add(new ItemCluster(pos, item.getStack()));
+            if (!added) clusters.add(new ItemCluster(pos, item.getItem()));
         }
 
         float scale = INSTANCE.size.get().floatValue();
 
         for (ItemCluster cluster : clusters) {
-            Vec3d pos2d = projectToScreen(cluster.center.x, cluster.center.y, cluster.center.z, camera, tickDelta);
+            Vec3 pos2d = projectToScreen(cluster.center.x, cluster.center.y, cluster.center.z, camera, tickDelta);
 
             if (pos2d != null) {
                 float baseRowHeight = 13f;
@@ -133,8 +133,8 @@ public class ItemLight extends Module {
         }
     }
 
-    private void drawItemLabel(DrawContext ctx, ItemStack stack, float x, float y, float scale) {
-        String name = stack.getName().getString();
+    private void drawItemLabel(GuiGraphics ctx, ItemStack stack, float x, float y, float scale) {
+        String name = stack.getHoverName().getString();
         String count = "x" + stack.getCount();
 
         float nameSize = 5.8f;
@@ -161,18 +161,18 @@ public class ItemLight extends Module {
         float startX = -(totalWidth / 2f);
         float startY = -(height / 2f);
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(x, y, 0);
-        ctx.getMatrices().scale(scale, scale, 1f);
+        ctx.pose().pushPose();
+        ctx.pose().translate(x, y, 0);
+        ctx.pose().scale(scale, scale, 1f);
 
         float textOffsetY = -0.5f;
 
         float iconY = startY + (height - iconSize) / 2f - 0.5f;
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(startX, iconY, 0);
-        ctx.getMatrices().scale(iconSize / 16f, iconSize / 16f, 1f);
-        ctx.drawItem(stack, 0, 0);
-        ctx.getMatrices().pop();
+        ctx.pose().pushPose();
+        ctx.pose().translate(startX, iconY, 0);
+        ctx.pose().scale(iconSize / 16f, iconSize / 16f, 1f);
+        ctx.renderItem(stack, 0, 0);
+        ctx.pose().popPose();
 
         float textY = startY + (height - nameSize) / 2f + textOffsetY;
         float textX = startX + iconSize + gap;
@@ -182,14 +182,14 @@ public class ItemLight extends Module {
         float countX = textX + nameWidth + gap;
         CustomFontRenderer.drawText(ctx, count, countX, countY, countSize, 0xFFAAAAAA, FontWeight.SEMIBOLD);
 
-        ctx.getMatrices().pop();
+        ctx.pose().popPose();
     }
 
-    private static Vec3d projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3d camPos = camera.getPos();
+    private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
+        Vec3 camPos = camera.getPosition();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
-        Quaternionf rotation = new Quaternionf(camera.getRotation()).conjugate();
+        Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();
         pos.rotate(rotation);
 
         if (pos.z >= 0) return null;
@@ -208,21 +208,21 @@ public class ItemLight extends Module {
 
         if (screenX < -500 || screenX > screenWidth + 500 || screenY < -500 || screenY > screenHeight + 500) return null;
 
-        return new Vec3d(screenX, screenY, 0);
+        return new Vec3(screenX, screenY, 0);
     }
 
     private static class ItemCluster {
-        public Vec3d center;
+        public Vec3 center;
         public List<ItemStack> items = new ArrayList<>();
 
-        public ItemCluster(Vec3d center, ItemStack initialStack) {
+        public ItemCluster(Vec3 center, ItemStack initialStack) {
             this.center = center;
             this.items.add(initialStack.copy());
         }
 
         public void addOrMerge(ItemStack stack) {
             for (ItemStack existing : items) {
-                if (ItemStack.areItemsEqual(existing, stack)) {
+                if (ItemStack.isSameItem(existing, stack)) {
                     existing.setCount(existing.getCount() + stack.getCount());
                     return;
                 }

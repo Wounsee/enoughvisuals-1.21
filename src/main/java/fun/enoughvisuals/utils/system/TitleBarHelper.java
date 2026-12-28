@@ -4,12 +4,12 @@ import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.IntByReference;
-import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFWNativeWin32;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.client.Minecraft;
 
 /** Applies the native Windows dark title bar without replacing Minecraft's window. */
 public final class TitleBarHelper {
@@ -21,13 +21,13 @@ public final class TitleBarHelper {
     private TitleBarHelper() {
     }
 
-    public static void applyOnce(MinecraftClient client) {
+    public static void applyOnce(Minecraft client) {
         if (APPLIED.get() || client == null || client.getWindow() == null
                 || !System.getProperty("os.name", "").toLowerCase().contains("win")) {
             return;
         }
         try {
-            long glfwWindow = client.getWindow().getHandle();
+            long glfwWindow = client.getWindow().getWindow();
             long hwndValue = GLFWNativeWin32.glfwGetWin32Window(glfwWindow);
             if (hwndValue == 0L) return;
 

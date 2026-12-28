@@ -4,24 +4,16 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.mixins.accessors.ShaderProgramAccessor;
 import fun.enoughvisuals.systems.modules.modules.utils.NameProtect;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL13;
@@ -35,6 +27,14 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.CompiledShaderProgram;
+import net.minecraft.client.renderer.ShaderDefines;
+import net.minecraft.client.renderer.ShaderProgram;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 public class CustomFontRenderer {
 
@@ -99,7 +99,7 @@ public class CustomFontRenderer {
     }
 
     private static final class MsdfAtlas {
-        final Identifier textureId;
+        final ResourceLocation textureId;
         final float distanceRange;
         final boolean mtsdf;
         final float ascender;
@@ -107,7 +107,7 @@ public class CustomFontRenderer {
         private final GlyphTable glyphs;
         private final KerningTable kerning;
 
-        private MsdfAtlas(Identifier textureId,
+        private MsdfAtlas(ResourceLocation textureId,
                           float distanceRange,
                           boolean mtsdf,
                           float ascender,
@@ -207,16 +207,16 @@ public class CustomFontRenderer {
     private static final Map<FontWeight, MsdfAtlas> ATLASES = new EnumMap<>(FontWeight.class);
     private static boolean initialized = false;
     private static boolean failedInit = false;
-    private static ShaderProgramKey msdfShaderKey;
+    private static ShaderProgram msdfShaderKey;
 
     public static void init() {
         if (initialized || failedInit) return;
 
         try {
-            msdfShaderKey = new ShaderProgramKey(
-                    Identifier.of("enough", "core/enough_msdf"),
-                    VertexFormats.POSITION_TEXTURE,
-                    Defines.EMPTY
+            msdfShaderKey = new ShaderProgram(
+                    ResourceLocation.fromNamespaceAndPath("enough", "core/enough_msdf"),
+                    DefaultVertexFormat.POSITION_TEX,
+                    ShaderDefines.EMPTY
             );
 
             for (FontWeight weight : FontWeight.values()) {
@@ -330,7 +330,7 @@ public class CustomFontRenderer {
                 }
             }
 
-            Identifier textureId = Identifier.of("enough", "fonts/msdf/" + weight.atlasName + ".png");
+            ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath("enough", "fonts/msdf/" + weight.atlasName + ".png");
             return new MsdfAtlas(textureId, distanceRange, mtsdf, ascender, lineHeight, glyphs, kerningPairs);
         } catch (Exception e) {
             LOGGER.error("Failed to parse MSDF atlas {}", weight.atlasName, e);
@@ -366,7 +366,7 @@ public class CustomFontRenderer {
         return ATLASES.get(FontWeight.REGULAR);
     }
 
-    public static void drawText(DrawContext ctx, String text, float x, float y,
+    public static void drawText(GuiGraphics ctx, String text, float x, float y,
                                 float size, int color, FontWeight weight) {
         drawTextInternal(ctx, text, x, y, size, color, weight, false, 0f, 0f, 0f, 0f);
     }
@@ -376,7 +376,7 @@ public class CustomFontRenderer {
      * plane. No vanilla bitmap fallback is used here because mixing bitmap and
      * distance-field glyphs is visibly inconsistent on a spatial panel.
      */
-    public static void drawWorldText(Matrix4f matrix, Vec3d origin, Vec3d right, Vec3d up, Vec3d normal,
+    public static void drawWorldText(Matrix4f matrix, Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                      String text, double anchorU, double centerV, double size, double depth,
                                      int color, FontWeight weight, boolean centered) {
         drawWorldTextInternal(matrix, origin, right, up, normal, 0.0, 0.0,
@@ -384,7 +384,7 @@ public class CustomFontRenderer {
     }
 
     /** Draws every MTSDF glyph vertex on the same cylindrical surface as a spatial panel. */
-    public static void drawCurvedWorldText(Matrix4f matrix, Vec3d origin, Vec3d right, Vec3d up, Vec3d normal,
+    public static void drawCurvedWorldText(Matrix4f matrix, Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                            double halfWidth, double curveAngle,
                                            String text, double anchorU, double centerV, double size, double depth,
                                            int color, FontWeight weight, boolean centered) {
@@ -393,7 +393,7 @@ public class CustomFontRenderer {
     }
 
     /** Centers a single MTSDF glyph by its visible plane bounds instead of font advance metrics. */
-    public static void drawCurvedWorldGlyph(Matrix4f matrix, Vec3d origin, Vec3d right, Vec3d up, Vec3d normal,
+    public static void drawCurvedWorldGlyph(Matrix4f matrix, Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                             double halfWidth, double curveAngle,
                                             String glyph, double centerU, double centerV, double size, double depth,
                                             int color, FontWeight weight) {
@@ -401,8 +401,8 @@ public class CustomFontRenderer {
                 glyph, centerU, centerV, size, depth, color, weight, true, true);
     }
 
-    private static void drawWorldTextInternal(Matrix4f matrix, Vec3d origin,
-                                              Vec3d right, Vec3d up, Vec3d normal,
+    private static void drawWorldTextInternal(Matrix4f matrix, Vec3 origin,
+                                              Vec3 right, Vec3 up, Vec3 normal,
                                               double halfWidth, double curveAngle,
                                               String text, double anchorU, double centerV,
                                               double size, double depth, int color,
@@ -411,8 +411,8 @@ public class CustomFontRenderer {
                 text, anchorU, centerV, size, depth, color, weight, centered, false);
     }
 
-    private static void drawWorldTextInternal(Matrix4f matrix, Vec3d origin,
-                                              Vec3d right, Vec3d up, Vec3d normal,
+    private static void drawWorldTextInternal(Matrix4f matrix, Vec3 origin,
+                                              Vec3 right, Vec3 up, Vec3 normal,
                                               double halfWidth, double curveAngle,
                                               String text, double anchorU, double centerV,
                                               double size, double depth, int color,
@@ -426,7 +426,7 @@ public class CustomFontRenderer {
         MsdfAtlas atlas = getAtlas(weight);
         if (atlas == null) return;
 
-        ShaderProgram shader;
+        CompiledShaderProgram shader;
         try {
             shader = RenderSystem.setShader(msdfShaderKey);
         } catch (Exception ignored) {
@@ -448,7 +448,7 @@ public class CustomFontRenderer {
         // prevents their sampler state from replacing the MTSDF atlas.
         RenderSystem.setShaderTexture(0, atlas.textureId);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        MinecraftClient.getInstance().getTextureManager().getTexture(atlas.textureId).bindTexture();
+        Minecraft.getInstance().getTextureManager().getTexture(atlas.textureId).bind();
 
         setUniform(shader, "uColor", red, green, blue, alpha);
         setUniform(shader, "uPxRange", atlas.distanceRange);
@@ -473,8 +473,8 @@ public class CustomFontRenderer {
         }
         int previousCodePoint = -1;
         boolean wroteAny = false;
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
         for (int i = 0; i < text.length(); ) {
             int codePoint = text.codePointAt(i);
@@ -507,13 +507,13 @@ public class CustomFontRenderer {
             previousCodePoint = codePoint;
         }
 
-        var builtBuffer = buffer.endNullable();
-        if (wroteAny && builtBuffer != null) BufferRenderer.drawWithGlobalProgram(builtBuffer);
+        var builtBuffer = buffer.build();
+        if (wroteAny && builtBuffer != null) BufferUploader.drawWithShader(builtBuffer);
         RenderSystem.disableBlend();
     }
 
     private static void worldVertex(BufferBuilder buffer, Matrix4f matrix,
-                                    Vec3d origin, Vec3d right, Vec3d up, Vec3d normal,
+                                    Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                     double halfWidth, double curveAngle,
                                     double u, double v, double depth, float textureU, float textureV) {
         double mappedU = u;
@@ -527,17 +527,17 @@ public class CustomFontRenderer {
         double x = origin.x + right.x * mappedU + up.x * v + normal.x * mappedDepth;
         double y = origin.y + right.y * mappedU + up.y * v + normal.y * mappedDepth;
         double z = origin.z + right.z * mappedU + up.z * v + normal.z * mappedDepth;
-        buffer.vertex(matrix, (float) x, (float) y, (float) z).texture(textureU, textureV);
+        buffer.addVertex(matrix, (float) x, (float) y, (float) z).setUv(textureU, textureV);
     }
 
-    public static void drawTextWithFade(DrawContext ctx, String text, float x, float y,
+    public static void drawTextWithFade(GuiGraphics ctx, String text, float x, float y,
                                         float size, int color, FontWeight weight,
                                         float clipX, float clipWidth, float leftFade, float rightFade) {
         drawTextInternal(ctx, text, x, y, size, color, weight, true,
                 clipX, clipWidth, leftFade, rightFade);
     }
 
-    private static void drawTextInternal(DrawContext ctx, String text, float x, float y,
+    private static void drawTextInternal(GuiGraphics ctx, String text, float x, float y,
                                          float size, int color, FontWeight weight,
                                          boolean clipped, float clipX, float clipWidth,
                                          float leftFade, float rightFade) {
@@ -555,7 +555,7 @@ public class CustomFontRenderer {
             return;
         }
 
-        ShaderProgram shader;
+        CompiledShaderProgram shader;
         try {
             shader = RenderSystem.setShader(msdfShaderKey);
         } catch (Exception e) {
@@ -581,7 +581,7 @@ public class CustomFontRenderer {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.setShaderTexture(0, atlas.textureId);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        MinecraftClient.getInstance().getTextureManager().getTexture(atlas.textureId).bindTexture();
+        Minecraft.getInstance().getTextureManager().getTexture(atlas.textureId).bind();
 
         setUniform(shader, "uColor", r, g, b, a);
         setUniform(shader, "uPxRange", atlas.distanceRange);
@@ -589,11 +589,11 @@ public class CustomFontRenderer {
         setUniform(shader, "uIconAtlas",
                 isIconAtlas(weight) ? 1f : 0f);
 
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = ctx.pose().last().pose();
         if (clipped && clipWidth > 0f) {
             Vector4f p0 = matrix.transform(new Vector4f(clipX, y, 0f, 1f));
             Vector4f p1 = matrix.transform(new Vector4f(clipX + clipWidth, y, 0f, 1f));
-            float framebufferScale = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
+            float framebufferScale = (float) Minecraft.getInstance().getWindow().getGuiScale();
             float leftPx = Math.min(p0.x, p1.x) * framebufferScale;
             float rightPx = Math.max(p0.x, p1.x) * framebufferScale;
             float transformedScale = Math.abs(rightPx - leftPx) / Math.max(clipWidth, 0.001f);
@@ -603,8 +603,8 @@ public class CustomFontRenderer {
         } else {
             setUniform(shader, "uClipFade", -1f, -1f, 0f, 0f);
         }
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
         float lineHeightPx = atlas.lineHeight * size;
         float baselineY = y + atlas.ascender * size;
@@ -641,10 +641,10 @@ public class CustomFontRenderer {
                 float y0 = baselineY - glyph.top * size;
                 float y1 = baselineY - glyph.bottom * size;
 
-                buffer.vertex(matrix, x0, y1, 0).texture(glyph.u0, glyph.v1);
-                buffer.vertex(matrix, x1, y1, 0).texture(glyph.u1, glyph.v1);
-                buffer.vertex(matrix, x1, y0, 0).texture(glyph.u1, glyph.v0);
-                buffer.vertex(matrix, x0, y0, 0).texture(glyph.u0, glyph.v0);
+                buffer.addVertex(matrix, x0, y1, 0).setUv(glyph.u0, glyph.v1);
+                buffer.addVertex(matrix, x1, y1, 0).setUv(glyph.u1, glyph.v1);
+                buffer.addVertex(matrix, x1, y0, 0).setUv(glyph.u1, glyph.v0);
+                buffer.addVertex(matrix, x0, y0, 0).setUv(glyph.u0, glyph.v0);
                 wroteAny = true;
             }
 
@@ -652,9 +652,9 @@ public class CustomFontRenderer {
             previousCodePoint = codePoint;
         }
 
-        var builtBuffer = buffer.endNullable();
+        var builtBuffer = buffer.build();
         if (wroteAny && builtBuffer != null) {
-            BufferRenderer.drawWithGlobalProgram(builtBuffer);
+            BufferUploader.drawWithShader(builtBuffer);
         }
 
         RenderSystem.disableBlend();
@@ -668,44 +668,44 @@ public class CustomFontRenderer {
                 || weight == FontWeight.CLICK_GUI;
     }
 
-    public static void drawText(DrawContext ctx, String text, float x, float y, float size) {
+    public static void drawText(GuiGraphics ctx, String text, float x, float y, float size) {
         drawText(ctx, text, x, y, size, 0xFFFFFFFF, FontWeight.REGULAR);
     }
 
-    public static void drawText(DrawContext ctx, String text, float x, float y, float size, int color) {
+    public static void drawText(GuiGraphics ctx, String text, float x, float y, float size, int color) {
         drawText(ctx, text, x, y, size, color, FontWeight.REGULAR);
     }
 
-    public static void drawCenteredText(DrawContext ctx, String text, float centerX, float y,
+    public static void drawCenteredText(GuiGraphics ctx, String text, float centerX, float y,
                                         float size, int color, FontWeight weight) {
         float w = getTextWidth(text, size, weight);
         drawText(ctx, text, centerX - w / 2f, y, size, color, weight);
     }
 
-    public static void drawCenteredText(DrawContext ctx, String text, float centerX, float y,
+    public static void drawCenteredText(GuiGraphics ctx, String text, float centerX, float y,
                                         float size, int color) {
         drawCenteredText(ctx, text, centerX, y, size, color, FontWeight.REGULAR);
     }
 
-    public static void drawRightText(DrawContext ctx, String text, float rightX, float y,
+    public static void drawRightText(GuiGraphics ctx, String text, float rightX, float y,
                                      float size, int color, FontWeight weight) {
         float w = getTextWidth(text, size, weight);
         drawText(ctx, text, rightX - w, y, size, color, weight);
     }
 
-    public static void drawRightText(DrawContext ctx, String text, float rightX, float y,
+    public static void drawRightText(GuiGraphics ctx, String text, float rightX, float y,
                                      float size, int color) {
         drawRightText(ctx, text, rightX, y, size, color, FontWeight.REGULAR);
     }
 
-    public static void drawTextWithShadow(DrawContext ctx, String text, float x, float y,
+    public static void drawTextWithShadow(GuiGraphics ctx, String text, float x, float y,
                                           float size, int color, FontWeight weight) {
         float off = Math.max(0.5f, size / 18f);
         drawText(ctx, text, x + off, y + off, size, 0x80000000, weight);
         drawText(ctx, text, x, y, size, color, weight);
     }
 
-    public static void drawTextWithShadow(DrawContext ctx, String text, float x, float y,
+    public static void drawTextWithShadow(GuiGraphics ctx, String text, float x, float y,
                                           float size, int color) {
         drawTextWithShadow(ctx, text, x, y, size, color, FontWeight.REGULAR);
     }
@@ -807,7 +807,7 @@ public class CustomFontRenderer {
 
     private static void ensureTextureFiltering(MsdfAtlas atlas) {
         try {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             AbstractTexture texture = mc.getTextureManager().getTexture(atlas.textureId);
             if (texture != null) {
                 texture.setFilter(true, false);
@@ -830,11 +830,11 @@ public class CustomFontRenderer {
         return codePoint == '\t' ? advance * 4f : advance;
     }
 
-    private static void setUniform(ShaderProgram program, String name, float... values) {
+    private static void setUniform(CompiledShaderProgram program, String name, float... values) {
         if (program == null) return;
-        GlUniform uniform = null;
+        Uniform uniform = null;
         try {
-            Map<String, GlUniform> map = ((ShaderProgramAccessor) program).getUniformsByName();
+            Map<String, Uniform> map = ((ShaderProgramAccessor) program).getUniformsByName();
             if (map != null) uniform = map.get(name);
         } catch (Exception ignored) {
         }
@@ -850,24 +850,24 @@ public class CustomFontRenderer {
             case 1 -> uniform.set(values[0]);
             case 2 -> uniform.set(values[0], values[1]);
             case 3 -> uniform.set(values[0], values[1], values[2]);
-            case 4 -> uniform.set(values[0], values[1], values[2], values[3]);
+            case 4 -> uniform.setMat2x2(values[0], values[1], values[2], values[3]);
             default -> {
             }
         }
     }
 
     private static float vanillaWidth(String text, float size) {
-        return MinecraftClient.getInstance().textRenderer.getWidth(text) * (size / 9f);
+        return Minecraft.getInstance().font.width(text) * (size / 9f);
     }
 
-    private static void drawVanillaFallback(DrawContext ctx, String text, float x, float y,
+    private static void drawVanillaFallback(GuiGraphics ctx, String text, float x, float y,
                                             float size, int color) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         float scale = size / 9f;
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(x, y, 0);
-        ctx.getMatrices().scale(scale, scale, 1f);
-        ctx.drawText(mc.textRenderer, text, 0, 0, color, false);
-        ctx.getMatrices().pop();
+        ctx.pose().pushPose();
+        ctx.pose().translate(x, y, 0);
+        ctx.pose().scale(scale, scale, 1f);
+        ctx.drawString(mc.font, text, 0, 0, color, false);
+        ctx.pose().popPose();
     }
 }

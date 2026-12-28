@@ -13,12 +13,11 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class ContextMenu {
 
@@ -90,7 +89,7 @@ public class ContextMenu {
         return visible || anim > 0.01f;
     }
 
-    public static void render(DrawContext ctx, int mx, int my, float delta) {
+    public static void render(GuiGraphics ctx, int mx, int my, float delta) {
         int hudMx = Math.round(HudElement.screenToHud(mx));
         int hudMy = Math.round(HudElement.screenToHud(my));
         float speed = RenderUtil.getFrameDelta();
@@ -114,12 +113,12 @@ public class ContextMenu {
         float scale = 0.92f + 0.08f * RenderUtil.easeOutBack(anim);
         float hudScale = HudElement.hudScale();
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushPose();
+        ctx.pose().scale(hudScale, hudScale, 1f);
         float previousScissorScale = HudElement.setActiveScissorScale(hudScale);
-        ctx.getMatrices().translate(panelX + panelW * 0.5f, panelY + panelH * 0.5f, 420f);
-        ctx.getMatrices().scale(scale, scale, 1f);
-        ctx.getMatrices().translate(-(panelX + panelW * 0.5f), -(panelY + panelH * 0.5f), 0f);
+        ctx.pose().translate(panelX + panelW * 0.5f, panelY + panelH * 0.5f, 420f);
+        ctx.pose().scale(scale, scale, 1f);
+        ctx.pose().translate(-(panelX + panelW * 0.5f), -(panelY + panelH * 0.5f), 0f);
 
         GlassUtil.BLUR_OFFSET = CustomTheme.hudBlurLevel();
         GlassUtil.drawGlassPanel(ctx, panelX, panelY, panelW, panelH, RADIUS, CustomTheme.hudPanelTint(),
@@ -144,7 +143,7 @@ public class ContextMenu {
         if (view == View.SETTINGS) renderFooter(ctx, hudMx, hudMy, alpha);
 
         HudElement.setActiveScissorScale(previousScissorScale);
-        ctx.getMatrices().pop();
+        ctx.pose().popPose();
     }
 
     public static boolean mouseClicked(float mx, float my, int button) {
@@ -192,7 +191,7 @@ public class ContextMenu {
     }
 
     private static void layout() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         float screenW = HudElement.hudScreenWidth();
         float screenH = HudElement.hudScreenHeight();
 
@@ -228,7 +227,7 @@ public class ContextMenu {
         scrollTarget = clamp(scrollTarget, -maxScroll, 0f);
     }
 
-    private static void renderHeader(DrawContext ctx, float alpha) {
+    private static void renderHeader(GuiGraphics ctx, float alpha) {
         String title = view == View.ADD ? "HUD элементы" : "Настройки";
         CustomFontRenderer.drawText(ctx, title, panelX + 7f, panelY + 6.2f, 7.1f,
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
@@ -236,7 +235,7 @@ public class ContextMenu {
                 RenderUtil.withAlpha(0xFFFFFF, alpha * 0.07f));
     }
 
-    private static void renderAddContent(DrawContext ctx, int mx, int my, float alpha) {
+    private static void renderAddContent(GuiGraphics ctx, int mx, int my, float alpha) {
         List<DragAndDrop.HudEntry> entries = getAddEntries();
         float rowY = contentY + PADDING + scrollOffset;
 
@@ -266,7 +265,7 @@ public class ContextMenu {
         return 0f;
     }
 
-    private static void renderSettingsContent(DrawContext ctx, int mx, int my, float alpha, float speed) {
+    private static void renderSettingsContent(GuiGraphics ctx, int mx, int my, float alpha, float speed) {
         if (targetElement == null) return;
 
         List<Setting<?>> settings = targetElement.getVisibleSettings();
@@ -324,7 +323,7 @@ public class ContextMenu {
         }
     }
 
-    private static void renderSpecificSetting(DrawContext ctx, Setting<?> setting, float y, int mx, int my, float alpha, float speed) {
+    private static void renderSpecificSetting(GuiGraphics ctx, Setting<?> setting, float y, int mx, int my, float alpha, float speed) {
         if (setting instanceof BooleanSetting booleanSetting) {
             float anim = TOGGLE_ANIMS.getOrDefault(setting, booleanSetting.get() ? 1f : 0f);
             anim = RenderUtil.animate(anim, booleanSetting.get() ? 1f : 0f, 0.17f, speed);
@@ -350,7 +349,7 @@ public class ContextMenu {
         }
     }
 
-    private static void renderFooter(DrawContext ctx, int mx, int my, float alpha) {
+    private static void renderFooter(GuiGraphics ctx, int mx, int my, float alpha) {
         if (targetElement == null || !targetElement.isRemovable()) return;
         float buttonX = panelX + 5f, buttonY = footerY + 3f, buttonW = panelW - 10f, buttonH = 14.5f;
         boolean hovered = mx >= buttonX && mx <= buttonX + buttonW && my >= buttonY && my <= buttonY + buttonH;
@@ -361,7 +360,7 @@ public class ContextMenu {
         CustomFontRenderer.drawText(ctx, "Удалить", buttonX + 16f, buttonY + 4f, 6.2f, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.REGULAR);
     }
 
-    private static void renderBoolean(DrawContext ctx, BooleanSetting setting, float y, int mx, int my, float alpha, float anim) {
+    private static void renderBoolean(GuiGraphics ctx, BooleanSetting setting, float y, int mx, int my, float alpha, float anim) {
         boolean hovered = mx >= panelX + 4f && mx <= panelX + panelW - 4f && my >= y && my <= y + BOOL_ROW_H;
         if (hovered && draggingSetting != setting) {
             RenderUtil.drawRoundedRect(ctx, panelX + 3f, y, panelW - 6f, BOOL_ROW_H - 0.5f, 4.5f, RenderUtil.withAlpha(0xFFFFFF, alpha * 0.03f));
@@ -375,7 +374,7 @@ public class ContextMenu {
         renderToggle(ctx, panelX + panelW - 25f, y + 3.5f, anim, setting.get(), alpha);
     }
 
-    private static void renderMode(DrawContext ctx, ModeSetting setting, float y, float alpha, float hoverAnim, float expandAnim, int mx, int my) {
+    private static void renderMode(GuiGraphics ctx, ModeSetting setting, float y, float alpha, float hoverAnim, float expandAnim, int mx, int my) {
         if (hoverAnim > 0.01f) RenderUtil.drawRoundedRect(ctx, panelX + 3f, y, panelW - 6f,
                 MODE_HEADER_H - 0.5f, 6.5f,
                 RenderUtil.withAlpha(0xFFFFFF, alpha * (0.012f + 0.018f * hoverAnim)));
@@ -401,7 +400,7 @@ public class ContextMenu {
         StencilUtil.disableScissor();
     }
 
-    private static void renderSlider(DrawContext ctx, SliderSetting setting, float y, float alpha, float visual, float velocity) {
+    private static void renderSlider(GuiGraphics ctx, SliderSetting setting, float y, float alpha, float visual, float velocity) {
         CustomFontRenderer.drawText(ctx, setting.getName(), panelX + 7f, y + 2f, 6.2f, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha * 0.94f), FontWeight.REGULAR);
         CustomFontRenderer.drawRightText(ctx, setting.getDisplayValue(), panelX + panelW - 7f, y + 2f, 5.6f, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.95f), FontWeight.REGULAR);
         float trackX = panelX + 8f, trackY = y + 14.5f, trackW = panelW - 16f, progress = clamp(visual, 0f, 1f);
@@ -413,7 +412,7 @@ public class ContextMenu {
         RenderUtil.drawCircle(ctx, knobX, knobY, 3.5f, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha));
     }
 
-    private static void renderToggle(DrawContext ctx, float x, float y, float value,
+    private static void renderToggle(GuiGraphics ctx, float x, float y, float value,
                                      boolean enabled, float alpha) {
         float base = clamp(value, 0f, 1f);
         float progress = RenderUtil.easeInOutCubic(base);
@@ -435,7 +434,7 @@ public class ContextMenu {
                 RenderUtil.withAlpha(MenuScreen.TOGGLE_KNOB, alpha * (0.78f + progress * 0.20f)));
     }
 
-    private static void drawCapsule(DrawContext ctx, float x, float y, float width, float height, int color) {
+    private static void drawCapsule(GuiGraphics ctx, float x, float y, float width, float height, int color) {
         float previous = RenderUtil.pushSquircleExponent(2f);
         try {
             RenderUtil.drawRoundedRect(ctx, x, y, width, height, height * 0.5f, color);
@@ -444,7 +443,7 @@ public class ContextMenu {
         }
     }
 
-    private static void drawCapsuleOutline(DrawContext ctx, float x, float y, float width, float height,
+    private static void drawCapsuleOutline(GuiGraphics ctx, float x, float y, float width, float height,
                                            float lineWidth, int color) {
         float previous = RenderUtil.pushSquircleExponent(2f);
         try {

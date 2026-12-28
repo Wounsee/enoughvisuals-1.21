@@ -5,10 +5,6 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.network.RemoteConfig;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +12,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
 @Register(name = "Globals", id = "globals", description = "Shows EnoughVisuals users in nametags and chat", category = Category.CLIENT, enabledByDefault = true)
 public class Globals extends Module {
@@ -52,9 +51,9 @@ public class Globals extends Module {
         if (username == null || username.isBlank()) return false;
         if (RemoteConfig.getInstance().isEnoughUser(username)) return true;
         try {
-            net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-            return mc != null && mc.getSession() != null
-                    && username.equalsIgnoreCase(mc.getSession().getUsername());
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            return mc != null && mc.getUser() != null
+                    && username.equalsIgnoreCase(mc.getUser().getName());
         } catch (Throwable ignored) {
             return false;
         }
@@ -95,14 +94,14 @@ public class Globals extends Module {
     /** Learns server nick aliases from the tab list before a chat line is transformed. */
     public static void refreshVisibleAliasesFromPlayerList() {
         try {
-            net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-            if (mc == null || mc.getNetworkHandler() == null) return;
-            for (net.minecraft.client.network.PlayerListEntry entry : mc.getNetworkHandler().getPlayerList()) {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc == null || mc.getConnection() == null) return;
+            for (net.minecraft.client.multiplayer.PlayerInfo entry : mc.getConnection().getOnlinePlayers()) {
                 if (entry == null || entry.getProfile() == null) continue;
                 String name = entry.getProfile().getName();
                 String uuid = entry.getProfile().getId().toString();
                 if (!isEnoughUser(name) && !isEnoughUuid(uuid)) continue;
-                Text display = entry.getDisplayName();
+                Component display = entry.getTabListDisplayName();
                 rememberVisibleAlias(display == null ? name : display.getString(), name, uuid);
             }
         } catch (Throwable ignored) {
@@ -141,12 +140,12 @@ public class Globals extends Module {
         return best;
     }
 
-    public static Text withLogoSpace(Text text) {
+    public static Component withLogoSpace(Component text) {
         if (text == null) return text;
         Match match = findEnoughUser(text.getString());
         if (!match.found()) return text;
 
-        MutableText result = Text.empty();
+        MutableComponent result = Component.empty();
         int[] cursor = {0};
         boolean[] inserted = {false};
         text.visit((style, segment) -> {
@@ -154,12 +153,12 @@ public class Globals extends Module {
             int segmentEnd = segmentStart + segment.length();
             if (!inserted[0] && match.start() >= segmentStart && match.start() <= segmentEnd) {
                 int local = match.start() - segmentStart;
-                if (local > 0) result.append(Text.literal(segment.substring(0, local)).setStyle(style));
-                result.append(Text.literal(LOGO_SPACES).setStyle(style));
-                if (local < segment.length()) result.append(Text.literal(segment.substring(local)).setStyle(style));
+                if (local > 0) result.append(Component.literal(segment.substring(0, local)).setStyle(style));
+                result.append(Component.literal(LOGO_SPACES).setStyle(style));
+                if (local < segment.length()) result.append(Component.literal(segment.substring(local)).setStyle(style));
                 inserted[0] = true;
             } else {
-                result.append(Text.literal(segment).setStyle(style));
+                result.append(Component.literal(segment).setStyle(style));
             }
             cursor[0] = segmentEnd;
             return Optional.empty();

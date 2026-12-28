@@ -5,10 +5,10 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 import org.lwjgl.glfw.GLFW;
 
 @Register(name = "Item Scroller", id = "item_scroller", description = "Быстро переносит предметы при зажатом Shift + ЛКМ", category = Category.UTILS)
@@ -22,13 +22,13 @@ public class ItemScroller extends Module {
 
     @Override
     public void onTick() {
-        if (!isInGame() || mc.currentScreen == null) return;
+        if (!isInGame() || mc.screen == null) return;
 
         // Работаем только если мы в каком-то инвентаре (сундук, инвентарь игрока и т.д.)
-        if (mc.currentScreen instanceof HandledScreen<?> handledScreen) {
+        if (mc.screen instanceof AbstractContainerScreen<?> handledScreen) {
 
             // Проверяем, зажата ли ЛКМ и Shift
-            boolean isLmbDown = GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            boolean isLmbDown = GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
             boolean isShiftDown = Screen.hasShiftDown();
 
             if (isShiftDown && isLmbDown) {
@@ -36,23 +36,23 @@ public class ItemScroller extends Module {
                 Slot hoveredSlot = ((HandledScreenAccessor) handledScreen).getFocusedSlot();
 
                 // Проверяем, есть ли там предмет
-                if (hoveredSlot != null && hoveredSlot.hasStack()) {
+                if (hoveredSlot != null && hoveredSlot.hasItem()) {
                     long now = System.currentTimeMillis();
 
                     // Кликаем, если прошло время задержки ИЛИ мы перевели мышку на новый слот
-                    if (now - lastClickTime >= delay.get() || hoveredSlot.id != lastSlotId) {
+                    if (now - lastClickTime >= delay.get() || hoveredSlot.index != lastSlotId) {
 
                         // Отправляем пакет клика с зажатым шифтом (QUICK_MOVE)
-                        mc.interactionManager.clickSlot(
-                                handledScreen.getScreenHandler().syncId,
-                                hoveredSlot.id,
+                        mc.gameMode.handleInventoryMouseClick(
+                                handledScreen.getMenu().containerId,
+                                hoveredSlot.index,
                                 GLFW.GLFW_MOUSE_BUTTON_LEFT,
-                                SlotActionType.QUICK_MOVE,
+                                ClickType.QUICK_MOVE,
                                 mc.player
                         );
 
                         lastClickTime = now;
-                        lastSlotId = hoveredSlot.id;
+                        lastSlotId = hoveredSlot.index;
                     }
                 }
             } else {

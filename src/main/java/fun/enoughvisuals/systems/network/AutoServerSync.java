@@ -3,9 +3,6 @@ package fun.enoughvisuals.systems.network;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.option.ServerList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +14,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
 
 /**
  * Applies servers issued by the admin panel to the visible multiplayer list.
@@ -35,18 +35,18 @@ public final class AutoServerSync {
     }
 
     static void apply(List<RemoteConfig.AutoServer> servers) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null) return;
         List<RemoteConfig.AutoServer> target = List.copyOf(servers);
         client.execute(() -> applyOnClientThread(client, target));
     }
 
-    private static void applyOnClientThread(MinecraftClient client, List<RemoteConfig.AutoServer> servers) {
+    private static void applyOnClientThread(Minecraft client, List<RemoteConfig.AutoServer> servers) {
         isSyncing = true;
         try {
             Set<String> managed = managed(client);
             ServerList list = new ServerList(client);
-            list.loadFile();
+            list.load();
 
             Set<String> targetAddresses = new LinkedHashSet<>();
             for (RemoteConfig.AutoServer server : servers) {
@@ -54,8 +54,8 @@ public final class AutoServerSync {
             }
 
             for (int index = list.size() - 1; index >= 0; index--) {
-                ServerInfo info = list.get(index);
-                String address = key(info.address);
+                ServerData info = list.get(index);
+                String address = key(info.ip);
                 if (managed.contains(address) && !targetAddresses.contains(address)) {
                     list.remove(info);
                 }
@@ -65,9 +65,9 @@ public final class AutoServerSync {
             for (int targetIndex = 0; targetIndex < servers.size(); targetIndex++) {
                 RemoteConfig.AutoServer server = servers.get(targetIndex);
                 String address = key(server.address());
-                ServerInfo current = list.get(server.address());
+                ServerData current = list.get(server.address());
                 if (current == null) {
-                    current = new ServerInfo(server.name(), server.address(), ServerInfo.ServerType.OTHER);
+                    current = new ServerData(server.name(), server.address(), ServerData.Type.OTHER);
                     list.add(current, false);
                     managed.add(address);
                 } else if (managed.contains(address)) {
@@ -76,11 +76,11 @@ public final class AutoServerSync {
 
                 int currentIndex = indexOf(list, current);
                 if (currentIndex >= 0 && currentIndex != targetIndex && targetIndex < list.size()) {
-                    list.swapEntries(currentIndex, targetIndex);
+                    list.swap(currentIndex, targetIndex);
                 }
             }
 
-            list.saveFile();
+            list.save();
             saveManaged(client, managed);
         } catch (Exception error) {
             LOGGER.warn("Failed to sync auto servers", error);
@@ -89,7 +89,7 @@ public final class AutoServerSync {
         }
     }
 
-    private static int indexOf(ServerList list, ServerInfo info) {
+    private static int indexOf(ServerList list, ServerData info) {
         for (int index = 0; index < list.size(); index++) {
             if (list.get(index) == info) return index;
         }
@@ -100,11 +100,11 @@ public final class AutoServerSync {
         return address == null ? "" : address.trim().toLowerCase(Locale.ROOT);
     }
 
-    private static Path stateFile(MinecraftClient client) {
-        return client.runDirectory.toPath().resolve("enoughvisuals").resolve("auto_servers.json");
+    private static Path stateFile(Minecraft client) {
+        return client.gameDirectory.toPath().resolve("enoughvisuals").resolve("auto_servers.json");
     }
 
-    private static Set<String> managed(MinecraftClient client) {
+    private static Set<String> managed(Minecraft client) {
         if (managedAddresses != null) return managedAddresses;
         managedAddresses = new LinkedHashSet<>();
         Path file = stateFile(client);
@@ -123,7 +123,7 @@ public final class AutoServerSync {
         return managedAddresses;
     }
 
-    private static void saveManaged(MinecraftClient client, Set<String> managed) {
+    private static void saveManaged(Minecraft client, Set<String> managed) {
         Path file = stateFile(client);
         try {
             Files.createDirectories(file.getParent());

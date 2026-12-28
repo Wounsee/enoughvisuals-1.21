@@ -1,12 +1,12 @@
 package fun.enoughvisuals.port;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.FloatBuffer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.Window;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
@@ -24,7 +24,7 @@ public final class MotionBlurRenderer implements AutoCloseable {
    private final MotionBlurRenderer.MotionBlurRendererState4 motionBlurRendererState4 = new MotionBlurRenderer.MotionBlurRendererState4();
    private final Matrix4f matrix4f = new Matrix4f();
    private final Matrix4f matrix4f2 = new Matrix4f();
-   private Vec3d vec3d = Vec3d.ZERO;
+   private Vec3 vec3d = Vec3.ZERO;
    private float floatValue;
    private float floatValue2;
    private MotionBlurRenderer.MotionBlurRendererState3 motionBlurRendererState3;
@@ -43,23 +43,23 @@ public final class MotionBlurRenderer implements AutoCloseable {
       return INSTANCE;
    }
 
-   public void invoke(MinecraftClient minecraftClient, Camera camera, Matrix4f matrix4f, Matrix4f matrix4f2, MotionBlurRenderer.MotionBlurRendererState2 motionBlurRendererState2) {
+   public void invoke(Minecraft minecraftClient, Camera camera, Matrix4f matrix4f, Matrix4f matrix4f2, MotionBlurRenderer.MotionBlurRendererState2 motionBlurRendererState2) {
       if (!this.flag2 && minecraftClient != null && camera != null && matrix4f != null && matrix4f2 != null && motionBlurRendererState2 != null) {
-         if (minecraftClient.world != null && minecraftClient.player != null && check4(minecraftClient)) {
+         if (minecraftClient.level != null && minecraftClient.player != null && check4(minecraftClient)) {
             Window window = minecraftClient.getWindow();
-            int intValue = window.getFramebufferWidth();
-            int intValue2 = window.getFramebufferHeight();
+            int intValue = window.getWidth();
+            int intValue2 = window.getHeight();
             if (intValue > 1 && intValue2 > 1 && !(motionBlurRendererState2.floatValue <= 1.0E-5F)) {
-               Framebuffer framebuffer = minecraftClient.getFramebuffer();
+               RenderTarget framebuffer = minecraftClient.getMainRenderTarget();
                if (framebuffer == null) {
                   this.invoke3();
                } else {
-                  int intValue3 = compute(framebuffer.getColorAttachment());
-                  int intValue4 = compute(framebuffer.getDepthAttachment());
+                  int intValue3 = compute(framebuffer.getColorTextureId());
+                  int intValue4 = compute(framebuffer.getDepthTextureId());
                   if (intValue3 > 0 && intValue4 > 0) {
                      float floatValue = this.measure(camera);
-                     float floatValue2 = this.flag3 ? measure3(measure2(camera.getYaw() - this.floatValue) * 0.0062F, -0.24F, 0.24F) : 0.0F;
-                     float floatValue3 = this.flag3 ? measure3((camera.getPitch() - this.floatValue2) * -0.0074F, -0.24F, 0.24F) : 0.0F;
+                     float floatValue2 = this.flag3 ? measure3(measure2(camera.getYRot() - this.floatValue) * 0.0062F, -0.24F, 0.24F) : 0.0F;
+                     float floatValue3 = this.flag3 ? measure3((camera.getXRot() - this.floatValue2) * -0.0074F, -0.24F, 0.24F) : 0.0F;
                      if (this.flag3 && !(floatValue < motionBlurRendererState2.floatValue8 * 4.0E-5F)) {
                         FramebufferUtils.GlStateSnapshot glStateSnapshot = FramebufferUtils.captureGlState();
                         boolean flag = false;
@@ -80,7 +80,7 @@ public final class MotionBlurRenderer implements AutoCloseable {
 
                                        Matrix4f matrix4f3 = new Matrix4f(matrix4f2).invert();
                                        Matrix4f matrix4f4 = new Matrix4f(matrix4f).invert();
-                                       Vec3d vec3d2 = camera.getPos();
+                                       Vec3 vec3d2 = camera.getPosition();
                                        matrix4f4.m30((float)vec3d2.x);
                                        matrix4f4.m31((float)vec3d2.y);
                                        matrix4f4.m32((float)vec3d2.z);
@@ -199,7 +199,7 @@ public final class MotionBlurRenderer implements AutoCloseable {
 
    public void invoke3() {
       this.flag3 = false;
-      this.vec3d = Vec3d.ZERO;
+      this.vec3d = Vec3.ZERO;
       this.floatValue = 0.0F;
       this.floatValue2 = 0.0F;
       this.matrix4f.identity();
@@ -367,9 +367,9 @@ public final class MotionBlurRenderer implements AutoCloseable {
 
    private float measure(Camera camera) {
       if (this.flag3 && camera != null) {
-         Vec3d vec3d3 = camera.getPos();
-         float floatValue4 = measure2(camera.getYaw() - this.floatValue);
-         float floatValue5 = camera.getPitch() - this.floatValue2;
+         Vec3 vec3d3 = camera.getPosition();
+         float floatValue4 = measure2(camera.getYRot() - this.floatValue);
+         float floatValue5 = camera.getXRot() - this.floatValue2;
          double doubleValue = vec3d3.distanceTo(this.vec3d);
          float floatValue6 = Math.abs(floatValue4) * 0.00175F + Math.abs(floatValue5) * 0.00225F;
          float floatValue7 = (float)Math.min(0.12, doubleValue * 0.045);
@@ -383,9 +383,9 @@ public final class MotionBlurRenderer implements AutoCloseable {
       if (camera != null && matrix4f != null && matrix4f2 != null) {
          this.matrix4f.set(matrix4f);
          this.matrix4f2.set(matrix4f2);
-         this.vec3d = camera.getPos();
-         this.floatValue = camera.getYaw();
-         this.floatValue2 = camera.getPitch();
+         this.vec3d = camera.getPosition();
+         this.floatValue = camera.getYRot();
+         this.floatValue2 = camera.getXRot();
          this.flag3 = true;
       } else {
          this.invoke3();
@@ -397,10 +397,10 @@ public final class MotionBlurRenderer implements AutoCloseable {
       return object instanceof Integer textureId ? textureId : 0;
    }
 
-   private static boolean check4(MinecraftClient minecraftClient) {
+   private static boolean check4(Minecraft minecraftClient) {
       if (minecraftClient != null && minecraftClient.getWindow() != null) {
          Window window2 = minecraftClient.getWindow();
-         return !window2.hasZeroWidthOrHeight() && window2.getFramebufferWidth() > 0 && window2.getFramebufferHeight() > 0;
+         return !window2.isMinimized() && window2.getWidth() > 0 && window2.getHeight() > 0;
       } else {
          return false;
       }
@@ -550,7 +550,7 @@ public final class MotionBlurRenderer implements AutoCloseable {
       final int intValue2;
       final int intValue3;
       final int intValue4;
-      final Vec3d vec3d;
+      final Vec3 vec3d;
       final Matrix4f matrix4f;
       final Matrix4f matrix4f2;
       final MotionBlurRenderer.MotionBlurRendererState2 motionBlurRendererState2;
@@ -558,7 +558,7 @@ public final class MotionBlurRenderer implements AutoCloseable {
       final float floatValue2;
       final float floatValue3;
 
-      MotionBlurRendererState(int i, int j, int k, int l, Vec3d vec3d, Matrix4f matrix4f, Matrix4f matrix4f2, MotionBlurRenderer.MotionBlurRendererState2 motionBlurRendererState22, float f, float g, float h) {
+      MotionBlurRendererState(int i, int j, int k, int l, Vec3 vec3d, Matrix4f matrix4f, Matrix4f matrix4f2, MotionBlurRenderer.MotionBlurRendererState2 motionBlurRendererState22, float f, float g, float h) {
          this.intValue = i;
          this.intValue2 = j;
          this.intValue3 = k;

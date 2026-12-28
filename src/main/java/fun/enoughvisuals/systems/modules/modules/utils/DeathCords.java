@@ -5,7 +5,7 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 @Register(name = "Death Cords", id = "death_cords", description = "GPS метка и координаты при смерти", category = Category.UTILS)
 public class DeathCords extends Module {
@@ -24,7 +24,7 @@ public class DeathCords extends Module {
         if (now - lastDeath < 2000L) return;
         lastDeath = now;
 
-        BlockPos pos = mc.player.getBlockPos();
+        BlockPos pos = mc.player.blockPosition();
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();

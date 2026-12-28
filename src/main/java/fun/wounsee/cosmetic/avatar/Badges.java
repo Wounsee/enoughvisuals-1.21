@@ -1,5 +1,6 @@
 package fun.wounsee.cosmetic.avatar;
 
+import Component;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.*;

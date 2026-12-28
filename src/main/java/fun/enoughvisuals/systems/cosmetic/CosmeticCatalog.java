@@ -4,11 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
 import fun.enoughvisuals.systems.cosmetic.pulse.PulseCosmeticBridge;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 
@@ -57,7 +57,7 @@ public final class CosmeticCatalog {
     private static final Path LEGACY_STATE = ROOT.resolve(".equipped");
     private static final Path STATE = ROOT.resolve(".equipped-slots.json");
     private static final List<Entry> ENTRIES = new ArrayList<>();
-    private static final Map<String, Identifier> PREVIEWS = new HashMap<>();
+    private static final Map<String, ResourceLocation> PREVIEWS = new HashMap<>();
     private static final EnumMap<Kind, String> EQUIPPED = new EnumMap<>(Kind.class);
     private static final Map<UUID, String> REMOTE_SIGNATURES = new HashMap<>();
     private static final Map<UUID, EnumMap<Kind, Integer>> REMOTE_PULSE = new HashMap<>();
@@ -252,7 +252,7 @@ public final class CosmeticCatalog {
     }
 
     public static void restoreWhenReady() {
-        if (restored || MinecraftClient.getInstance().player == null) return;
+        if (restored || Minecraft.getInstance().player == null) return;
         restored = true;
         if (!equippedEntries().isEmpty()) applyLocalSelection();
         syncPulseRenderer();
@@ -297,7 +297,7 @@ public final class CosmeticCatalog {
     }
 
     private static void syncPulseRenderer() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
             EnumMap<Kind, Integer> local = new EnumMap<>(Kind.class);
             for (Kind kind : Kind.values()) {
@@ -305,8 +305,8 @@ public final class CosmeticCatalog {
                 int selected = PulseCosmeticBridge.selected(pulseCategory(kind));
                 if (selected >= 0) local.put(kind, selected);
             }
-            if (local.isEmpty()) REMOTE_PULSE.remove(client.player.getUuid());
-            else REMOTE_PULSE.put(client.player.getUuid(), local);
+            if (local.isEmpty()) REMOTE_PULSE.remove(client.player.getUUID());
+            else REMOTE_PULSE.put(client.player.getUUID(), local);
         }
         Map<UUID, Map<String, Integer>> bridgeState = new HashMap<>();
         for (Map.Entry<UUID, EnumMap<Kind, Integer>> player : REMOTE_PULSE.entrySet()) {
@@ -320,8 +320,8 @@ public final class CosmeticCatalog {
     public static Entry pulseEquipped(UUID uuid, Kind kind) {
         initialize();
         if (uuid == null || kind == Kind.MODEL) return null;
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player != null && uuid.equals(client.player.getUuid())) return equipped(kind);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null && uuid.equals(client.player.getUUID())) return equipped(kind);
         Integer id = REMOTE_PULSE.getOrDefault(uuid, new EnumMap<>(Kind.class)).get(kind);
         if (id == null) return null;
         return ENTRIES.stream().filter(entry -> entry.kind() == kind && entry.pulseId() == id)
@@ -339,7 +339,7 @@ public final class CosmeticCatalog {
         }
     }
 
-    public static Identifier preview(Entry entry) {
+    public static ResourceLocation preview(Entry entry) {
         if (entry == null) return null;
         if (entry.isPulse()) return null;
         if (PREVIEWS.containsKey(entry.id())) return PREVIEWS.get(entry.id());
@@ -348,11 +348,11 @@ public final class CosmeticCatalog {
             if (source == null) { PREVIEWS.put(entry.id(), null); return null; }
             NativeImage image = cropTransparentPadding(source);
             if (image != source) source.close();
-            Identifier id = Identifier.of("enough", "cosmetics/preview_" + sanitize(entry.id())
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("enough", "cosmetics/preview_" + sanitize(entry.id())
                     + "_" + Integer.toUnsignedString(entry.id().hashCode(), 36));
-            NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
+            DynamicTexture texture = new DynamicTexture(image);
             texture.setFilter(true, true);
-            MinecraftClient.getInstance().getTextureManager().registerTexture(id, texture);
+            Minecraft.getInstance().getTextureManager().register(id, texture);
             PREVIEWS.put(entry.id(), id);
             return id;
         } catch (Exception ignored) {
@@ -417,7 +417,7 @@ public final class CosmeticCatalog {
         int stepY = Math.max(1, image.getHeight() / 32);
         for (int y = 0; y < image.getHeight(); y += stepY) {
             for (int x = 0; x < image.getWidth(); x += stepX) {
-                int color = image.getColorArgb(x, y);
+                int color = image.getPixel(x, y);
                 if ((color >>> 24) < 20) continue;
                 opaque++;
                 int quantized = ((color >> 20) & 0xF) << 8
@@ -618,7 +618,7 @@ public final class CosmeticCatalog {
         int minX = source.getWidth(), minY = source.getHeight(), maxX = -1, maxY = -1;
         for (int y = 0; y < source.getHeight(); y++) {
             for (int x = 0; x < source.getWidth(); x++) {
-                if ((source.getColorArgb(x, y) >>> 24) < 8) continue;
+                if ((source.getPixel(x, y) >>> 24) < 8) continue;
                 minX = Math.min(minX, x);
                 minY = Math.min(minY, y);
                 maxX = Math.max(maxX, x);
@@ -636,7 +636,7 @@ public final class CosmeticCatalog {
         int offsetY = (side - contentHeight) / 2;
         for (int y = 0; y < contentHeight; y++) {
             for (int x = 0; x < contentWidth; x++) {
-                result.setColorArgb(offsetX + x, offsetY + y, source.getColorArgb(minX + x, minY + y));
+                result.setPixel(offsetX + x, offsetY + y, source.getPixel(minX + x, minY + y));
             }
         }
         return result;

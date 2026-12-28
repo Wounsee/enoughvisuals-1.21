@@ -2,35 +2,35 @@ package fun.enoughvisuals.systems.modules.modules.visual;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderPhase;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.util.SkinTextures;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -127,7 +127,7 @@ public class KillEffect extends Module {
     private final Map<Integer, StoredPlayer> candidates = new HashMap<>();
     private final List<ActiveEffect> effects = new ArrayList<>();
     private final List<KillBeam> beams = new ArrayList<>();
-    private final net.minecraft.client.util.BufferAllocator allocator = new net.minecraft.client.util.BufferAllocator(1 << 15);
+    private final com.mojang.blaze3d.vertex.ByteBufferBuilder allocator = new com.mojang.blaze3d.vertex.ByteBufferBuilder(1 << 15);
 
     public KillEffect() {
         INSTANCE = this;
@@ -151,7 +151,7 @@ public class KillEffect extends Module {
     }
 
     public static void rememberCandidate(Entity target) {
-        if (!active() || !(target instanceof PlayerEntity player) || player == mc.player) return;
+        if (!active() || !(target instanceof Player player) || player == mc.player) return;
         INSTANCE.candidates.put(player.getId(), new StoredPlayer(player, System.currentTimeMillis() + CANDIDATE_TTL_MS));
     }
 
@@ -159,7 +159,7 @@ public class KillEffect extends Module {
         if (!active()) return;
 
         StoredPlayer stored;
-        if (target instanceof PlayerEntity player && player != mc.player) {
+        if (target instanceof Player player && player != mc.player) {
             stored = new StoredPlayer(player, System.currentTimeMillis() + CANDIDATE_TTL_MS);
         } else {
             stored = INSTANCE.candidates.get(entityId);
@@ -172,7 +172,7 @@ public class KillEffect extends Module {
     }
 
     public static void renderInWorld(WorldRenderContext context) {
-        if (!active() || mc.player == null || mc.world == null) return;
+        if (!active() || mc.player == null || mc.level == null) return;
         INSTANCE.render(context);
     }
 
@@ -196,11 +196,11 @@ public class KillEffect extends Module {
     }
 
     private void spawn(StoredPlayer stored) {
-        if (mc.world == null) return;
+        if (mc.level == null) return;
         if (mode.is("Beam")) {
             beams.add(new KillBeam(stored.pos, 0.65f));
         } else {
-            OtherClientPlayerEntity copy = stored.createCopy();
+            RemotePlayer copy = stored.createCopy();
             effects.add(new ActiveEffect(copy, stored.pos, stored.bodyYaw, stored.seed, lifetime.get().floatValue(), lift.get().floatValue()));
         }
     }
@@ -211,21 +211,21 @@ public class KillEffect extends Module {
             renderBeams(context);
             return;
         }
-        MatrixStack matrices = context.matrixStack();
+        PoseStack matrices = context.matrixStack();
         Camera camera = context.camera();
-        VertexConsumerProvider consumers = context.consumers();
+        MultiBufferSource consumers = context.consumers();
         if (matrices == null || camera == null || consumers == null) return;
 
-        float tickDelta = context.tickCounter() != null ? context.tickCounter().getTickDelta(true) : 1.0f;
+        float tickDelta = context.tickCounter() != null ? context.tickCounter().getGameTimeDeltaPartialTick(true) : 1.0f;
         long now = System.nanoTime();
-        Vec3d cam = camera.getPos();
+        Vec3 cam = camera.getPosition();
         int accentColor = getEffectiveColor() & 0x00FFFFFF;
 
         Iterator<ActiveEffect> iterator = effects.iterator();
         while (iterator.hasNext()) {
             ActiveEffect effect = iterator.next();
             float age = (now - effect.startedNs) / 1_000_000_000.0f;
-            float progress = MathHelper.clamp(age / effect.lifeSeconds, 0.0f, 1.0f);
+            float progress = Mth.clamp(age / effect.lifeSeconds, 0.0f, 1.0f);
             if (progress >= 1.0f) {
                 iterator.remove();
                 continue;
@@ -234,29 +234,29 @@ public class KillEffect extends Module {
             float liftProgress = liftCurve(progress);
             double yOffset = effect.lift * liftProgress;
             float spinDelaySeconds = effect.lifeSeconds * 0.16f;
-            float spinProgress = MathHelper.clamp((age - spinDelaySeconds) / (effect.lifeSeconds - spinDelaySeconds), 0.0f, 1.0f);
+            float spinProgress = Mth.clamp((age - spinDelaySeconds) / (effect.lifeSeconds - spinDelaySeconds), 0.0f, 1.0f);
             float spin = 455.0f * easeOutSine(spinProgress)
-                    + MathHelper.sin(spinProgress * (float) Math.PI * 2.4f) * 6.0f * (1.0f - spinProgress);
-            float sway = MathHelper.sin(progress * (float) Math.PI * 2.0f) * 0.035f * (1.0f - progress);
-            float drift = MathHelper.sin(progress * (float) Math.PI * 3.5f + effect.seed * 0.01f) * 0.018f * (1.0f - progress);
+                    + Mth.sin(spinProgress * (float) Math.PI * 2.4f) * 6.0f * (1.0f - spinProgress);
+            float sway = Mth.sin(progress * (float) Math.PI * 2.0f) * 0.035f * (1.0f - progress);
+            float drift = Mth.sin(progress * (float) Math.PI * 3.5f + effect.seed * 0.01f) * 0.018f * (1.0f - progress);
 
-            effect.copy.age = effect.baseAge + (int) (age * 20.0f);
-            effect.copy.updatePositionAndAngles(0.0, 0.0, 0.0, effect.storedYaw, effect.copy.getPitch());
-            effect.copy.setHeadYaw(effect.storedHeadYaw);
-            effect.copy.setBodyYaw(effect.storedBodyYaw);
+            effect.copy.tickCount = effect.baseAge + (int) (age * 20.0f);
+            effect.copy.absMoveTo(0.0, 0.0, 0.0, effect.storedYaw, effect.copy.getXRot());
+            effect.copy.setYHeadRot(effect.storedHeadYaw);
+            effect.copy.setYBodyRot(effect.storedBodyYaw);
 
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(effect.pos.x + sway - cam.x, effect.pos.y + yOffset - cam.y, effect.pos.z + drift - cam.z);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(spin));
+            matrices.mulPose(Axis.YP.rotationDegrees(spin));
 
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(false);
 
-            int light = WorldRenderer.getLightmapCoordinates(mc.world, BlockPos.ofFloored(effect.pos.add(0.0, yOffset, 0.0)));
-            float burnProgress = MathHelper.clamp(progress * 1.08f, 0.0f, 1.0f);
-            VertexConsumerProvider tinted = new AlphaTintProvider(
+            int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(effect.pos.add(0.0, yOffset, 0.0)));
+            float burnProgress = Mth.clamp(progress * 1.08f, 0.0f, 1.0f);
+            MultiBufferSource tinted = new AlphaTintProvider(
                     consumers,
                     burnProgress,
                     effect.seed,
@@ -268,14 +268,14 @@ public class KillEffect extends Module {
                     spin
             );
             EntityRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(effect.copy);
-            EntityRenderState state = (EntityRenderState) renderer.getAndUpdateRenderState(effect.copy, tickDelta);
+            EntityRenderState state = (EntityRenderState) renderer.createRenderState(effect.copy, tickDelta);
             renderer.render(state, matrices, tinted, light);
 
-            if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
-                immediate.draw();
+            if (consumers instanceof MultiBufferSource.BufferSource immediate) {
+                immediate.endBatch();
             }
 
-            matrices.pop();
+            matrices.popPose();
 
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
@@ -284,92 +284,92 @@ public class KillEffect extends Module {
     }
 
     private float liftCurve(float progress) {
-        float floaty = MathHelper.sin(progress * (float) Math.PI) * 0.09f;
-        float micro = MathHelper.sin(progress * (float) Math.PI * 5.0f) * 0.018f * (1.0f - progress);
-        return MathHelper.clamp(progress + floaty + micro, 0.0f, 1.0f);
+        float floaty = Mth.sin(progress * (float) Math.PI) * 0.09f;
+        float micro = Mth.sin(progress * (float) Math.PI * 5.0f) * 0.018f * (1.0f - progress);
+        return Mth.clamp(progress + floaty + micro, 0.0f, 1.0f);
     }
 
     private static float easeOutSine(float value) {
-        return MathHelper.sin(MathHelper.clamp(value, 0.0f, 1.0f) * (float) Math.PI * 0.5f);
+        return Mth.sin(Mth.clamp(value, 0.0f, 1.0f) * (float) Math.PI * 0.5f);
     }
 
     private static final class StoredPlayer {
         final GameProfile profile;
-        final Vec3d pos;
+        final Vec3 pos;
         final float yaw;
         final float pitch;
         final float headYaw;
         final float bodyYaw;
         final int age;
         final int seed;
-        final SkinTextures skinTextures;
-        final net.minecraft.item.ItemStack mainHand;
-        final net.minecraft.item.ItemStack offHand;
+        final PlayerSkin skinTextures;
+        final net.minecraft.world.item.ItemStack mainHand;
+        final net.minecraft.world.item.ItemStack offHand;
         final long expiresAtMs;
 
-        StoredPlayer(PlayerEntity player, long expiresAtMs) {
+        StoredPlayer(Player player, long expiresAtMs) {
             this.profile = player.getGameProfile();
-            this.pos = player.getPos();
-            this.yaw = player.getYaw();
-            this.pitch = player.getPitch();
-            this.headYaw = player.headYaw;
-            this.bodyYaw = player.bodyYaw;
-            this.age = player.age;
-            this.seed = player.getId() * 9973 + player.age * 37;
+            this.pos = player.position();
+            this.yaw = player.getYRot();
+            this.pitch = player.getXRot();
+            this.headYaw = player.yHeadRot;
+            this.bodyYaw = player.yBodyRot;
+            this.age = player.tickCount;
+            this.seed = player.getId() * 9973 + player.tickCount * 37;
             this.skinTextures = resolveSkinTextures(player);
-            this.mainHand = player.getStackInHand(Hand.MAIN_HAND).copy();
-            this.offHand = player.getStackInHand(Hand.OFF_HAND).copy();
+            this.mainHand = player.getItemInHand(InteractionHand.MAIN_HAND).copy();
+            this.offHand = player.getItemInHand(InteractionHand.OFF_HAND).copy();
             this.expiresAtMs = expiresAtMs;
         }
 
-        OtherClientPlayerEntity createCopy() {
+        RemotePlayer createCopy() {
             GameProfile profileCopy = new GameProfile(profile.getId() == null ? UUID.randomUUID() : profile.getId(), profile.getName());
             profileCopy.getProperties().putAll(profile.getProperties());
-            OtherClientPlayerEntity copy = new BurnCopyPlayerEntity(mc.world, profileCopy, skinTextures);
-            copy.updatePositionAndAngles(0.0, 0.0, 0.0, yaw, pitch);
-            copy.prevYaw = yaw;
-            copy.prevPitch = pitch;
-            copy.headYaw = headYaw;
-            copy.prevHeadYaw = headYaw;
-            copy.bodyYaw = bodyYaw;
-            copy.prevBodyYaw = bodyYaw;
-            copy.age = age;
-            copy.setStackInHand(Hand.MAIN_HAND, mainHand.copy());
-            copy.setStackInHand(Hand.OFF_HAND, offHand.copy());
+            RemotePlayer copy = new BurnCopyPlayerEntity(mc.level, profileCopy, skinTextures);
+            copy.absMoveTo(0.0, 0.0, 0.0, yaw, pitch);
+            copy.yRotO = yaw;
+            copy.xRotO = pitch;
+            copy.yHeadRot = headYaw;
+            copy.yHeadRotO = headYaw;
+            copy.yBodyRot = bodyYaw;
+            copy.yBodyRotO = bodyYaw;
+            copy.tickCount = age;
+            copy.setItemInHand(InteractionHand.MAIN_HAND, mainHand.copy());
+            copy.setItemInHand(InteractionHand.OFF_HAND, offHand.copy());
             return copy;
         }
 
-        private static SkinTextures resolveSkinTextures(PlayerEntity player) {
-            if (mc.getNetworkHandler() != null) {
-                PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(player.getUuid());
+        private static PlayerSkin resolveSkinTextures(Player player) {
+            if (mc.getConnection() != null) {
+                PlayerInfo entry = mc.getConnection().getPlayerInfo(player.getUUID());
                 if (entry != null) {
-                    return entry.getSkinTextures();
+                    return entry.getSkin();
                 }
             }
-            if (player instanceof AbstractClientPlayerEntity clientPlayer) {
-                return clientPlayer.getSkinTextures();
+            if (player instanceof AbstractClientPlayer clientPlayer) {
+                return clientPlayer.getSkin();
             }
             return null;
         }
     }
 
-    private static final class BurnCopyPlayerEntity extends OtherClientPlayerEntity {
-        private final SkinTextures skinTextures;
+    private static final class BurnCopyPlayerEntity extends RemotePlayer {
+        private final PlayerSkin skinTextures;
 
-        private BurnCopyPlayerEntity(ClientWorld world, GameProfile profile, SkinTextures skinTextures) {
+        private BurnCopyPlayerEntity(ClientLevel world, GameProfile profile, PlayerSkin skinTextures) {
             super(world, profile);
             this.skinTextures = skinTextures;
         }
 
         @Override
-        public SkinTextures getSkinTextures() {
-            return skinTextures != null ? skinTextures : super.getSkinTextures();
+        public PlayerSkin getSkin() {
+            return skinTextures != null ? skinTextures : super.getSkin();
         }
     }
 
     private static final class ActiveEffect {
-        final OtherClientPlayerEntity copy;
-        final Vec3d pos;
+        final RemotePlayer copy;
+        final Vec3 pos;
         final float storedYaw;
         final float storedHeadYaw;
         final float storedBodyYaw;
@@ -380,13 +380,13 @@ public class KillEffect extends Module {
         final float lifeSeconds;
         final float lift;
 
-        ActiveEffect(OtherClientPlayerEntity copy, Vec3d pos, float bodyYaw, int seed, float lifeSeconds, float lift) {
+        ActiveEffect(RemotePlayer copy, Vec3 pos, float bodyYaw, int seed, float lifeSeconds, float lift) {
             this.copy = copy;
             this.pos = pos;
-            this.storedYaw = copy.getYaw();
-            this.storedHeadYaw = copy.headYaw;
+            this.storedYaw = copy.getYRot();
+            this.storedHeadYaw = copy.yHeadRot;
             this.storedBodyYaw = bodyYaw;
-            this.baseAge = copy.age;
+            this.baseAge = copy.tickCount;
             this.seed = seed;
             this.spots = BurnSpot.create(seed);
             this.startedNs = System.nanoTime();
@@ -420,8 +420,8 @@ public class KillEffect extends Module {
         }
     }
 
-    private static final class AlphaTintProvider implements VertexConsumerProvider {
-        private final VertexConsumerProvider delegate;
+    private static final class AlphaTintProvider implements MultiBufferSource {
+        private final MultiBufferSource delegate;
         private final float progress;
         private final int seed;
         private final int accent;
@@ -431,7 +431,7 @@ public class KillEffect extends Module {
         private final double originZ;
         private final float spin;
 
-        private AlphaTintProvider(VertexConsumerProvider delegate, float progress, int seed, int accent, BurnSpot[] spots,
+        private AlphaTintProvider(MultiBufferSource delegate, float progress, int seed, int accent, BurnSpot[] spots,
                                   double originX, double originY, double originZ, float spin) {
             this.delegate = delegate;
             this.progress = progress;
@@ -445,7 +445,7 @@ public class KillEffect extends Module {
         }
 
         @Override
-        public VertexConsumer getBuffer(RenderLayer layer) {
+        public VertexConsumer getBuffer(RenderType layer) {
             return new AlphaTintConsumer(delegate.getBuffer(layer), progress, seed, accent, spots, originX, originY, originZ, spin);
         }
     }
@@ -480,12 +480,12 @@ public class KillEffect extends Module {
             this.originY = originY;
             this.originZ = originZ;
             float inverseSpin = (float) Math.toRadians(-spin);
-            this.inverseSpinCos = MathHelper.cos(inverseSpin);
-            this.inverseSpinSin = MathHelper.sin(inverseSpin);
+            this.inverseSpinCos = Mth.cos(inverseSpin);
+            this.inverseSpinSin = Mth.sin(inverseSpin);
         }
 
         @Override
-        public VertexConsumer vertex(float x, float y, float z) {
+        public VertexConsumer addVertex(float x, float y, float z) {
             captureTransformed(x, y, z);
             current = new VertexData();
             current.x = x;
@@ -498,18 +498,18 @@ public class KillEffect extends Module {
         }
 
         @Override
-        public VertexConsumer vertex(Matrix4f matrix, float x, float y, float z) {
+        public VertexConsumer addVertex(Matrix4f matrix, float x, float y, float z) {
             matrix.transformPosition(x, y, z, transformed);
-            return vertex(transformed.x(), transformed.y(), transformed.z());
+            return addVertex(transformed.x(), transformed.y(), transformed.z());
         }
 
         @Override
-        public VertexConsumer vertex(MatrixStack.Entry matrix, float x, float y, float z) {
-            return vertex(matrix.getPositionMatrix(), x, y, z);
+        public VertexConsumer addVertex(PoseStack.Pose matrix, float x, float y, float z) {
+            return addVertex(matrix.pose(), x, y, z);
         }
 
         @Override
-        public VertexConsumer color(int red, int green, int blue, int alpha) {
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
             if (current != null) {
                 current.red = red;
                 current.green = green;
@@ -535,7 +535,7 @@ public class KillEffect extends Module {
             float edge = -10.0f;
             float globalProgress = (float) Math.pow(progress, 1.72f);
             for (BurnSpot spot : spots) {
-                float spotProgress = MathHelper.clamp(globalProgress * (0.76f + spot.power() * 0.18f), 0.0f, 1.0f);
+                float spotProgress = Mth.clamp(globalProgress * (0.76f + spot.power() * 0.18f), 0.0f, 1.0f);
                 float radius = spot.maxRadius() * spotProgress - 0.18f;
                 float spotEdge = circularBurn(x, y, z, spot.x(), spot.y(), spot.z(), radius, spot.yScale());
                 edge = Math.max(edge, spotEdge);
@@ -547,7 +547,7 @@ public class KillEffect extends Module {
             float dx = x - cx;
             float dy = (y - cy) * yScale;
             float dz = z - cz;
-            return radius - MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
+            return radius - Mth.sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         private float vertexNoise(float x, float y, float z) {
@@ -563,15 +563,15 @@ public class KillEffect extends Module {
         }
 
         private float flameNoise(float x, float y, float z) {
-            float vertical = MathHelper.sin((x * 3.2f + z * 4.1f + seed * 0.017f) + progress * 2.0f);
-            float lick = MathHelper.sin((y * 11.5f + x * 5.4f) + seed * 0.021f);
+            float vertical = Mth.sin((x * 3.2f + z * 4.1f + seed * 0.017f) + progress * 2.0f);
+            float lick = Mth.sin((y * 11.5f + x * 5.4f) + seed * 0.021f);
             return (vertical * 0.45f + lick * 0.55f) * (0.35f + progress * 0.65f);
         }
 
         private float cellNoise(float x, float y, float z) {
-            int ix = MathHelper.floor(x * 5.5f);
-            int iy = MathHelper.floor(y * 5.5f);
-            int iz = MathHelper.floor(z * 5.5f);
+            int ix = Mth.floor(x * 5.5f);
+            int iy = Mth.floor(y * 5.5f);
+            int iz = Mth.floor(z * 5.5f);
             int h = seed;
             h ^= ix * 73428767;
             h ^= iy * 912931;
@@ -583,12 +583,12 @@ public class KillEffect extends Module {
         }
 
         private float smoothstep(float edge0, float edge1, float value) {
-            float t = MathHelper.clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+            float t = Mth.clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
             return t * t * (3.0f - 2.0f * t);
         }
 
         @Override
-        public VertexConsumer texture(float u, float v) {
+        public VertexConsumer setUv(float u, float v) {
             if (current != null) {
                 current.u = u;
                 current.v = v;
@@ -597,7 +597,7 @@ public class KillEffect extends Module {
         }
 
         @Override
-        public VertexConsumer overlay(int u, int v) {
+        public VertexConsumer setUv1(int u, int v) {
             if (current != null) {
                 current.overlayU = u;
                 current.overlayV = v;
@@ -606,7 +606,7 @@ public class KillEffect extends Module {
         }
 
         @Override
-        public VertexConsumer light(int u, int v) {
+        public VertexConsumer setUv2(int u, int v) {
             if (current != null) {
                 current.lightU = u;
                 current.lightV = v;
@@ -615,7 +615,7 @@ public class KillEffect extends Module {
         }
 
         @Override
-        public VertexConsumer normal(float x, float y, float z) {
+        public VertexConsumer setNormal(float x, float y, float z) {
             if (current != null) {
                 current.normalX = x;
                 current.normalY = y;
@@ -658,36 +658,36 @@ public class KillEffect extends Module {
 
         private VertexData lerp(VertexData a, VertexData b, float t) {
             VertexData out = new VertexData();
-            out.x = MathHelper.lerp(t, a.x, b.x);
-            out.y = MathHelper.lerp(t, a.y, b.y);
-            out.z = MathHelper.lerp(t, a.z, b.z);
-            out.localX = MathHelper.lerp(t, a.localX, b.localX);
-            out.localY = MathHelper.lerp(t, a.localY, b.localY);
-            out.localZ = MathHelper.lerp(t, a.localZ, b.localZ);
-            out.u = MathHelper.lerp(t, a.u, b.u);
-            out.v = MathHelper.lerp(t, a.v, b.v);
-            out.red = MathHelper.lerp(t, a.red, b.red);
-            out.green = MathHelper.lerp(t, a.green, b.green);
-            out.blue = MathHelper.lerp(t, a.blue, b.blue);
-            out.alpha = MathHelper.lerp(t, a.alpha, b.alpha);
-            out.overlayU = MathHelper.lerp(t, a.overlayU, b.overlayU);
-            out.overlayV = MathHelper.lerp(t, a.overlayV, b.overlayV);
-            out.lightU = MathHelper.lerp(t, a.lightU, b.lightU);
-            out.lightV = MathHelper.lerp(t, a.lightV, b.lightV);
-            out.normalX = MathHelper.lerp(t, a.normalX, b.normalX);
-            out.normalY = MathHelper.lerp(t, a.normalY, b.normalY);
-            out.normalZ = MathHelper.lerp(t, a.normalZ, b.normalZ);
+            out.x = Mth.lerp(t, a.x, b.x);
+            out.y = Mth.lerp(t, a.y, b.y);
+            out.z = Mth.lerp(t, a.z, b.z);
+            out.localX = Mth.lerp(t, a.localX, b.localX);
+            out.localY = Mth.lerp(t, a.localY, b.localY);
+            out.localZ = Mth.lerp(t, a.localZ, b.localZ);
+            out.u = Mth.lerp(t, a.u, b.u);
+            out.v = Mth.lerp(t, a.v, b.v);
+            out.red = Mth.lerp(t, a.red, b.red);
+            out.green = Mth.lerp(t, a.green, b.green);
+            out.blue = Mth.lerp(t, a.blue, b.blue);
+            out.alpha = Mth.lerp(t, a.alpha, b.alpha);
+            out.overlayU = Mth.lerp(t, a.overlayU, b.overlayU);
+            out.overlayV = Mth.lerp(t, a.overlayV, b.overlayV);
+            out.lightU = Mth.lerp(t, a.lightU, b.lightU);
+            out.lightV = Mth.lerp(t, a.lightV, b.lightV);
+            out.normalX = Mth.lerp(t, a.normalX, b.normalX);
+            out.normalY = Mth.lerp(t, a.normalY, b.normalY);
+            out.normalZ = Mth.lerp(t, a.normalZ, b.normalZ);
             return out;
         }
 
         private void emitVertex(VertexData vertex) {
             int[] color = colorFor(vertex);
-            delegate.vertex(vertex.x, vertex.y, vertex.z)
-                    .color(color[0], color[1], color[2], color[3])
-                    .texture(vertex.u, vertex.v)
-                    .overlay((int) vertex.overlayU, (int) vertex.overlayV)
-                    .light((int) vertex.lightU, (int) vertex.lightV)
-                    .normal(vertex.normalX, vertex.normalY, vertex.normalZ);
+            delegate.addVertex(vertex.x, vertex.y, vertex.z)
+                    .setColor(color[0], color[1], color[2], color[3])
+                    .setUv(vertex.u, vertex.v)
+                    .setUv1((int) vertex.overlayU, (int) vertex.overlayV)
+                    .setUv2((int) vertex.lightU, (int) vertex.lightV)
+                    .setNormal(vertex.normalX, vertex.normalY, vertex.normalZ);
         }
 
         private int[] colorFor(VertexData vertex) {
@@ -695,7 +695,7 @@ public class KillEffect extends Module {
             float burnMask = smoothstep(0.24f, 0.62f, burnEdge);
             float outerGlow = smoothstep(-1.10f, -0.16f, burnEdge) * (1.0f - smoothstep(0.72f, 1.72f, burnEdge));
             float innerGlow = smoothstep(-0.54f, 0.24f, burnEdge) * (1.0f - smoothstep(0.86f, 1.92f, burnEdge));
-            float ember = MathHelper.clamp(outerGlow * 0.82f + innerGlow * 1.18f, 0.0f, 1.0f);
+            float ember = Mth.clamp(outerGlow * 0.82f + innerGlow * 1.18f, 0.0f, 1.0f);
             int ar = (accent >> 16) & 0xFF;
             int ag = (accent >> 8) & 0xFF;
             int ab = accent & 0xFF;
@@ -703,12 +703,12 @@ public class KillEffect extends Module {
             int hotG = Math.min(255, ag + 58);
             int hotB = Math.min(255, ab + 72);
 
-            float mix = MathHelper.clamp(ember * 1.75f, 0.0f, 1.0f);
-            int r = (int) MathHelper.lerp(mix, vertex.red, hotR);
-            int g = (int) MathHelper.lerp(mix, vertex.green, hotG);
-            int b = (int) MathHelper.lerp(mix, vertex.blue, hotB);
+            float mix = Mth.clamp(ember * 1.75f, 0.0f, 1.0f);
+            int r = (int) Mth.lerp(mix, vertex.red, hotR);
+            int g = (int) Mth.lerp(mix, vertex.green, hotG);
+            int b = (int) Mth.lerp(mix, vertex.blue, hotB);
             float edgeFill = Math.max(0.0f, ember - burnMask * 0.12f) * 1.18f;
-            int a = MathHelper.clamp((int) (vertex.alpha * Math.max(1.0f - burnMask, edgeFill)), 0, 255);
+            int a = Mth.clamp((int) (vertex.alpha * Math.max(1.0f - burnMask, edgeFill)), 0, 255);
             return new int[]{r, g, b, a};
         }
 
@@ -736,7 +736,7 @@ public class KillEffect extends Module {
     }
 
     private void renderBeams(WorldRenderContext context) {
-        if (beams.isEmpty() || mc.player == null || mc.world == null) return;
+        if (beams.isEmpty() || mc.player == null || mc.level == null) return;
 
         long now = System.currentTimeMillis();
         long durMs = (long) (beamDuration.get() * 1000.0);
@@ -746,9 +746,9 @@ public class KillEffect extends Module {
         int cg = (color >> 8) & 0xFF;
         int cb = color & 0xFF;
 
-        MatrixStack matrices = context.matrixStack();
-        Matrix4f mat = matrices.peek().getPositionMatrix();
-        Vec3d cam = context.camera().getPos();
+        PoseStack matrices = context.matrixStack();
+        Matrix4f mat = matrices.last().pose();
+        Vec3 cam = context.camera().getPosition();
 
         Iterator<KillBeam> it = beams.iterator();
         while (it.hasNext()) {
@@ -759,7 +759,7 @@ public class KillEffect extends Module {
                 continue;
             }
 
-            float fadeIn = MathHelper.clamp(progress * 5.5F, 0.0F, 1.0F);
+            float fadeIn = Mth.clamp(progress * 5.5F, 0.0F, 1.0F);
             float fadeOut = progress > 0.5F ? 1.0F - (progress - 0.5F) / 0.5F : 1.0F;
             beam.alpha = smooth(fadeIn) * smooth(fadeOut);
             beam.progress = progress;
@@ -767,18 +767,18 @@ public class KillEffect extends Module {
 
         if (beams.isEmpty()) return;
 
-        VertexConsumerProvider.Immediate immediate = VertexConsumerProvider.immediate(allocator);
+        MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(allocator);
         VertexConsumer buf = immediate.getBuffer(BEAM_LAYER);
 
-        float pulse = 0.9F + 0.1F * MathHelper.sin(now % 1600L / 1600.0F * (float) (Math.PI * 2.0));
+        float pulse = 0.9F + 0.1F * Mth.sin(now % 1600L / 1600.0F * (float) (Math.PI * 2.0));
         for (KillBeam beam : beams) {
             drawBeam(buf, mat, cam, beam, cr, cg, cb, pulse);
         }
 
-        immediate.draw();
+        immediate.endBatch();
     }
 
-    private void drawBeam(VertexConsumer buf, Matrix4f mat, Vec3d cam, KillBeam beam,
+    private void drawBeam(VertexConsumer buf, Matrix4f mat, Vec3 cam, KillBeam beam,
                           int r, int g, int b, float pulse) {
         if (beam.alpha <= 0.01F) return;
 
@@ -816,14 +816,14 @@ public class KillEffect extends Module {
         float tau = (float) (Math.PI * 2.0);
         for (int i = 0; i < petals; i++) {
             float ang = spin + i / (float) petals * tau;
-            float dx = MathHelper.cos(ang) * halfWidth;
-            float dz = MathHelper.sin(ang) * halfWidth;
+            float dx = Mth.cos(ang) * halfWidth;
+            float dz = Mth.sin(ang) * halfWidth;
             int edgeAlpha = Math.max(0, alpha / 3);
 
-            buf.vertex(mat, x - dx, y, z - dz).color(r, g, b, edgeAlpha);
-            buf.vertex(mat, x, y + h * 0.08F, z).color(r, g, b, alpha);
-            buf.vertex(mat, x, y + h, z).color(r, g, b, 0);
-            buf.vertex(mat, x + dx, y, z + dz).color(r, g, b, edgeAlpha);
+            buf.addVertex(mat, x - dx, y, z - dz).setColor(r, g, b, edgeAlpha);
+            buf.addVertex(mat, x, y + h * 0.08F, z).setColor(r, g, b, alpha);
+            buf.addVertex(mat, x, y + h, z).setColor(r, g, b, 0);
+            buf.addVertex(mat, x + dx, y, z + dz).setColor(r, g, b, edgeAlpha);
         }
     }
 
@@ -836,10 +836,10 @@ public class KillEffect extends Module {
         for (int i = 0; i < segments; i++) {
             float a0 = i / (float) segments * tau;
             float a1 = (i + 1) / (float) segments * tau;
-            buf.vertex(mat, x, y, z).color(r, g, b, alpha);
-            buf.vertex(mat, x + MathHelper.cos(a0) * radius, y, z + MathHelper.sin(a0) * radius).color(r, g, b, 0);
-            buf.vertex(mat, x + MathHelper.cos(a1) * radius, y, z + MathHelper.sin(a1) * radius).color(r, g, b, 0);
-            buf.vertex(mat, x, y, z).color(r, g, b, alpha);
+            buf.addVertex(mat, x, y, z).setColor(r, g, b, alpha);
+            buf.addVertex(mat, x + Mth.cos(a0) * radius, y, z + Mth.sin(a0) * radius).setColor(r, g, b, 0);
+            buf.addVertex(mat, x + Mth.cos(a1) * radius, y, z + Mth.sin(a1) * radius).setColor(r, g, b, 0);
+            buf.addVertex(mat, x, y, z).setColor(r, g, b, alpha);
         }
     }
 
@@ -853,20 +853,20 @@ public class KillEffect extends Module {
             float a0 = i / (float) segments * tau;
             float a1 = (i + 1) / (float) segments * tau;
 
-            float x0 = MathHelper.cos(a0);
-            float z0 = MathHelper.sin(a0);
-            float x1 = MathHelper.cos(a1);
-            float z1 = MathHelper.sin(a1);
+            float x0 = Mth.cos(a0);
+            float z0 = Mth.sin(a0);
+            float x1 = Mth.cos(a1);
+            float z1 = Mth.sin(a1);
 
-            buf.vertex(mat, x + x0 * (radius - width), y, z + z0 * (radius - width)).color(r, g, b, 0);
-            buf.vertex(mat, x + x0 * radius, y, z + z0 * radius).color(r, g, b, alpha);
-            buf.vertex(mat, x + x1 * radius, y, z + z1 * radius).color(r, g, b, alpha);
-            buf.vertex(mat, x + x1 * (radius - width), y, z + z1 * (radius - width)).color(r, g, b, 0);
+            buf.addVertex(mat, x + x0 * (radius - width), y, z + z0 * (radius - width)).setColor(r, g, b, 0);
+            buf.addVertex(mat, x + x0 * radius, y, z + z0 * radius).setColor(r, g, b, alpha);
+            buf.addVertex(mat, x + x1 * radius, y, z + z1 * radius).setColor(r, g, b, alpha);
+            buf.addVertex(mat, x + x1 * (radius - width), y, z + z1 * (radius - width)).setColor(r, g, b, 0);
         }
     }
 
     private static float smooth(float t) {
-        t = MathHelper.clamp(t, 0.0F, 1.0F);
+        t = Mth.clamp(t, 0.0F, 1.0F);
         return t * t * (3.0F - 2.0F * t);
     }
 
@@ -877,7 +877,7 @@ public class KillEffect extends Module {
         float alpha;
         float progress;
 
-        KillBeam(Vec3d pos, float radius) {
+        KillBeam(Vec3 pos, float radius) {
             this.x = pos.x;
             this.y = pos.y;
             this.z = pos.z;
@@ -886,19 +886,19 @@ public class KillEffect extends Module {
         }
     }
 
-    private static final RenderLayer BEAM_LAYER = RenderLayer.of(
+    private static final RenderType BEAM_LAYER = RenderType.create(
             "kill_effect_beam",
-            VertexFormats.POSITION_COLOR,
-            VertexFormat.DrawMode.QUADS,
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
             1 << 15,
             false,
             true,
-            RenderLayer.MultiPhaseParameters.builder()
-                    .program(RenderPhase.POSITION_COLOR_PROGRAM)
-                    .transparency(RenderPhase.LIGHTNING_TRANSPARENCY)
-                    .cull(RenderPhase.DISABLE_CULLING)
-                    .depthTest(RenderPhase.LEQUAL_DEPTH_TEST)
-                    .writeMaskState(RenderPhase.COLOR_MASK)
-                    .build(false)
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false)
     );
 }

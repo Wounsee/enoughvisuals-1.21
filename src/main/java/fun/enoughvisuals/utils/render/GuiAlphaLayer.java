@@ -1,19 +1,16 @@
 package fun.enoughvisuals.utils.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.mixins.accessors.MinecraftClientAccessor;
 import fun.enoughvisuals.port.FramebufferUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
@@ -23,6 +20,9 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.CoreShaders;
 
 /**
  * Applies opacity to renderers which ignore {@link RenderSystem#setShaderColor}.
@@ -46,7 +46,7 @@ public final class GuiAlphaLayer {
     private GuiAlphaLayer() {
     }
 
-    public static void render(DrawContext context, float alpha, Runnable renderer) {
+    public static void render(GuiGraphics context, float alpha, Runnable renderer) {
         float opacity = Math.max(0f, Math.min(1f, alpha));
         if (opacity <= MIN_ALPHA) return;
         if (opacity >= DIRECT_ALPHA) {
@@ -54,11 +54,11 @@ public final class GuiAlphaLayer {
             return;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        Framebuffer destination = client.getFramebuffer();
-        if (destination == null || destination.textureWidth <= 0 || destination.textureHeight <= 0) return;
+        Minecraft client = Minecraft.getInstance();
+        RenderTarget destination = client.getMainRenderTarget();
+        if (destination == null || destination.width <= 0 || destination.height <= 0) return;
 
-        context.draw();
+        context.flush();
 
         /*
          * Capture before acquiring the pooled target. Constructing/resizing a
@@ -69,9 +69,9 @@ public final class GuiAlphaLayer {
          */
         FramebufferUtils.GlStateSnapshot renderState = FramebufferUtils.captureGlState();
         LayerPool pool = LAYERS.get();
-        SimpleFramebuffer alphaLayer;
+        TextureTarget alphaLayer;
         try {
-            alphaLayer = pool.acquire(destination.textureWidth, destination.textureHeight);
+            alphaLayer = pool.acquire(destination.width, destination.height);
         } catch (RuntimeException | Error failure) {
             restoreState(renderState);
             throw failure;
@@ -96,12 +96,12 @@ public final class GuiAlphaLayer {
             // renderer does, and restore the precise prior target in finally.
             ((MinecraftClientAccessor) client).enough$setFramebuffer(alphaLayer);
             framebufferSwapped = true;
-            alphaLayer.beginWrite(true);
+            alphaLayer.bindWrite(true);
             applyRenderFlags(renderState);
 
             callbackStarted = true;
             renderer.run();
-            context.draw();
+            context.flush();
             callbackFlushed = true;
         } catch (RuntimeException | Error failure) {
             // Do not leave vertices queued after restoring the main framebuffer:
@@ -109,7 +109,7 @@ public final class GuiAlphaLayer {
             // geometry into it. Best-effort drain while the alpha target is active.
             if (callbackStarted && !callbackFlushed) {
                 try {
-                    context.draw();
+                    context.flush();
                 } catch (RuntimeException | Error drainFailure) {
                     failure.addSuppressed(drainFailure);
                 }
@@ -131,8 +131,8 @@ public final class GuiAlphaLayer {
 
         FramebufferUtils.GlStateSnapshot compositeState = FramebufferUtils.captureGlState();
         try {
-            drawComposite(alphaLayer.getColorAttachment(), opacity,
-                    client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
+            drawComposite(alphaLayer.getColorTextureId(), opacity,
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
         } finally {
             restoreState(compositeState);
         }
@@ -142,10 +142,10 @@ public final class GuiAlphaLayer {
         private final List<LayerSlot> slots = new ArrayList<>();
         private int depth;
 
-        private SimpleFramebuffer acquire(int width, int height) {
+        private TextureTarget acquire(int width, int height) {
             int index = depth;
             while (slots.size() <= index) slots.add(new LayerSlot());
-            SimpleFramebuffer result = slots.get(index).ensure(width, height);
+            TextureTarget result = slots.get(index).ensure(width, height);
             depth++;
             return result;
         }
@@ -157,28 +157,28 @@ public final class GuiAlphaLayer {
     }
 
     private static final class LayerSlot {
-        private SimpleFramebuffer framebuffer;
+        private TextureTarget framebuffer;
         private int width;
         private int height;
 
-        private SimpleFramebuffer ensure(int requestedWidth, int requestedHeight) {
+        private TextureTarget ensure(int requestedWidth, int requestedHeight) {
             if (framebuffer != null && width == requestedWidth && height == requestedHeight) {
                 return framebuffer;
             }
-            if (framebuffer != null) framebuffer.delete();
+            if (framebuffer != null) framebuffer.destroyBuffers();
             framebuffer = null;
             width = 0;
             height = 0;
 
-            SimpleFramebuffer created = new SimpleFramebuffer(requestedWidth, requestedHeight, true);
+            TextureTarget created = new TextureTarget(requestedWidth, requestedHeight, true);
             try {
-                created.setTexFilter(GL11.GL_NEAREST);
+                created.setFilterMode(GL11.GL_NEAREST);
                 framebuffer = created;
                 width = requestedWidth;
                 height = requestedHeight;
                 return created;
             } catch (RuntimeException | Error failure) {
-                created.delete();
+                created.destroyBuffers();
                 throw failure;
             }
         }
@@ -196,19 +196,19 @@ public final class GuiAlphaLayer {
         GlStateManager._disableCull();
         GlStateManager._colorMask(true, true, true, true);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, texture);
 
         int channel = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
         int color = (channel << 24) | (channel << 16) | (channel << 8) | channel;
-        BufferBuilder buffer = Tessellator.getInstance().begin(
-                VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         // Framebuffer textures are vertically inverted relative to GUI space.
-        buffer.vertex(0f, 0f, 0f).texture(0f, 1f).color(color);
-        buffer.vertex(0f, height, 0f).texture(0f, 0f).color(color);
-        buffer.vertex(width, height, 0f).texture(1f, 0f).color(color);
-        buffer.vertex(width, 0f, 0f).texture(1f, 1f).color(color);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        buffer.addVertex(0f, 0f, 0f).setUv(0f, 1f).setColor(color);
+        buffer.addVertex(0f, height, 0f).setUv(0f, 0f).setColor(color);
+        buffer.addVertex(width, height, 0f).setUv(1f, 0f).setColor(color);
+        buffer.addVertex(width, 0f, 0f).setUv(1f, 1f).setColor(color);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
     }
 
     /** Re-applies the caller's pipeline flags while keeping the alpha FBO bound. */

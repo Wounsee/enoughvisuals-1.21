@@ -1,9 +1,9 @@
 package fun.enoughvisuals.utils.sound;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 
 public final class EnoughSoundPlayer {
     private EnoughSoundPlayer() {}
@@ -52,14 +52,14 @@ public final class EnoughSoundPlayer {
     }
 
     private static void playCustom(String soundPath, float volume, float pitch) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null || client.getSoundManager() == null) return;
 
-        Identifier id = Identifier.of("enough", soundPath);
-        SoundEvent event = SoundEvent.of(id);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("enough", soundPath);
+        SoundEvent event = SoundEvent.createVariableRangeEvent(id);
         float v = Math.max(0.0f, Math.min(1.0f, volume));
         float p = Math.max(0.5f, Math.min(2.0f, pitch));
 
-        client.getSoundManager().play(PositionedSoundInstance.master(event, p, v));
+        client.getSoundManager().play(SimpleSoundInstance.forUI(event, p, v));
     }
 }

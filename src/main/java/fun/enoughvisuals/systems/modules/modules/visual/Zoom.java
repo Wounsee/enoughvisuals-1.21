@@ -4,7 +4,7 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 @Register(name = "Zoom", id = "zoom", description = "Плавное приближение камеры", category = Category.VISUAL)
@@ -53,10 +53,10 @@ public class Zoom extends Module {
     }
     public boolean isZoomKeyHeld() {
         if (!isEnabled() || mc.player == null || mc.getWindow() == null) return false;
-        if (mc.currentScreen != null) return false;
+        if (mc.screen != null) return false;
 
         return holdKey.isBound()
-                && GLFW.glfwGetKey(mc.getWindow().getHandle(), holdKey.get()) == GLFW.GLFW_PRESS;
+                && GLFW.glfwGetKey(mc.getWindow().getWindow(), holdKey.get()) == GLFW.GLFW_PRESS;
     }
     @Override
     protected void onDisable() {
@@ -67,23 +67,23 @@ public class Zoom extends Module {
     }
 
     public float getFovMultiplier(float tickDelta) {
-        return MathHelper.lerp(tickDelta, lastMult, currentMult);
+        return Mth.lerp(tickDelta, lastMult, currentMult);
     }
 
     public void onMouseScroll(double amount) {
         if (!isEnabled()) return;
 
         zoomFactor += amount > 0 ? 0.25F : -0.25F;
-        zoomFactor = MathHelper.clamp(zoomFactor, 1.5F, 10.0F);
+        zoomFactor = Mth.clamp(zoomFactor, 1.5F, 10.0F);
     }
 
     private void updateSensitivity(boolean holdingKey) {
         if (holdingKey && !sensitivityApplied) {
-            originalSensitivity = mc.options.getMouseSensitivity().getValue();
-            mc.options.getMouseSensitivity().setValue(originalSensitivity * ZOOM_SENSITIVITY_MULTIPLIER);
+            originalSensitivity = mc.options.sensitivity().get();
+            mc.options.sensitivity().set(originalSensitivity * ZOOM_SENSITIVITY_MULTIPLIER);
             sensitivityApplied = true;
         } else if (!holdingKey && sensitivityApplied) {
-            mc.options.getMouseSensitivity().setValue(originalSensitivity);
+            mc.options.sensitivity().set(originalSensitivity);
             sensitivityApplied = false;
         }
     }

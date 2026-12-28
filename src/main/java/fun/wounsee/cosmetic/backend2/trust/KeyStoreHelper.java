@@ -1,5 +1,7 @@
 package fun.wounsee.cosmetic.backend2.trust;
 
+import WebSocket;
+import WebSocketException;
 import com.neovisionaries.ws.client.*;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import fun.wounsee.cosmetic.CosmeticMod;

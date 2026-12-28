@@ -8,7 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -211,14 +211,14 @@ public final class ClientLanguage {
     }
 
     public static synchronized String currentLanguageCode() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         try {
-            String language = client.getLanguageManager().getLanguage();
+            String language = client.getLanguageManager().getSelected();
             if (language != null && !language.isBlank()) return normalizeCode(language);
         } catch (Throwable ignored) {
         }
         try {
-            String language = client.options.language;
+            String language = client.options.languageCode;
             if (language != null && !language.isBlank()) return normalizeCode(language);
         } catch (Throwable ignored) {
         }
@@ -290,7 +290,7 @@ public final class ClientLanguage {
         if (initialized) return;
         Path gameDir;
         try {
-            gameDir = MinecraftClient.getInstance().runDirectory.toPath();
+            gameDir = Minecraft.getInstance().gameDirectory.toPath();
         } catch (Throwable ignored) {
             gameDir = FabricLoader.getInstance().getGameDir();
         }

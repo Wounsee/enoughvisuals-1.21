@@ -1,18 +1,18 @@
 package fun.enoughvisuals.mixins.minecraft.client.render.item;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import fun.enoughvisuals.systems.modules.modules.visual.SwingAnimation;
 import fun.enoughvisuals.systems.modules.modules.visual.ViewModel;
 import fun.enoughvisuals.utils.render.ShaderHandsRenderer;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.item.HeldItemRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,28 +20,28 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(HeldItemRenderer.class)
+@Mixin(ItemInHandRenderer.class)
 public abstract class HeldItemRendererMixin {
 
     @Unique
     private boolean enough$viewModelPushed = false;
     @Shadow
-    public abstract void renderItem(LivingEntity entity, ItemStack item, ModelTransformationMode renderMode, boolean leftHanded, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light);
+    public abstract void renderItem(LivingEntity entity, ItemStack item, ItemDisplayContext renderMode, boolean leftHanded, PoseStack matrices, MultiBufferSource vertexConsumers, int light);
 
-    @Inject(method = "renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;Lnet/minecraft/client/network/ClientPlayerEntity;I)V", at = @At("HEAD"))
-    private void enough$onRenderHandsHead(float tickDelta, MatrixStack matrices, VertexConsumerProvider.Immediate vertexConsumers, ClientPlayerEntity player, int light, CallbackInfo ci) {
+    @Inject(method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V", at = @At("HEAD"))
+    private void enough$onRenderHandsHead(float tickDelta, PoseStack matrices, MultiBufferSource.BufferSource vertexConsumers, LocalPlayer player, int light, CallbackInfo ci) {
         ShaderHandsRenderer.captureBeforeHands();
     }
 
-    @Inject(method = "renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;Lnet/minecraft/client/network/ClientPlayerEntity;I)V", at = @At("RETURN"))
-    private void enough$onRenderHandsReturn(float tickDelta, MatrixStack matrices, VertexConsumerProvider.Immediate vertexConsumers, ClientPlayerEntity player, int light, CallbackInfo ci) {
+    @Inject(method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V", at = @At("RETURN"))
+    private void enough$onRenderHandsReturn(float tickDelta, PoseStack matrices, MultiBufferSource.BufferSource vertexConsumers, LocalPlayer player, int light, CallbackInfo ci) {
         ShaderHandsRenderer.captureAfterHands();
     }
 
-    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
-    private void enough$onRenderFirstPersonItem(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
-        boolean isMainHand = hand == Hand.MAIN_HAND;
-        Arm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();
+    @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
+    private void enough$onRenderFirstPersonItem(AbstractClientPlayer player, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, MultiBufferSource vertexConsumers, int light, CallbackInfo ci) {
+        boolean isMainHand = hand == InteractionHand.MAIN_HAND;
+        HumanoidArm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();
 
         SwingAnimation swing = SwingAnimation.INSTANCE;
         boolean useCustomSwing = swing != null
@@ -54,7 +54,7 @@ public abstract class HeldItemRendererMixin {
         if (useCustomSwing) {
             ci.cancel();
 
-            matrices.push();
+            matrices.pushPose();
             try {
                 if (useViewModel) {
                     viewModel.applyTransform(matrices, arm);
@@ -66,11 +66,11 @@ public abstract class HeldItemRendererMixin {
                 matrices.scale(enough$swingScale, enough$swingScale, enough$swingScale);
 
                 if (!item.isEmpty()) {
-                    boolean isRightArm = arm == Arm.RIGHT;
+                    boolean isRightArm = arm == HumanoidArm.RIGHT;
                     this.renderItem(
                             player,
                             item,
-                            isRightArm ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND,
+                            isRightArm ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
                             !isRightArm,
                             matrices,
                             vertexConsumers,
@@ -78,23 +78,23 @@ public abstract class HeldItemRendererMixin {
                     );
                 }
             } finally {
-                matrices.pop();
+                matrices.popPose();
             }
             return;
         }
 
         if (useViewModel) {
-            matrices.push();
+            matrices.pushPose();
             viewModel.applyTransform(matrices, arm);
             enough$viewModelPushed = true;
         }
     }
 
-    @Inject(method = "renderFirstPersonItem", at = @At("RETURN"))
-    private void enough$onRenderFirstPersonItemReturn(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
+    @Inject(method = "renderArmWithItem", at = @At("RETURN"))
+    private void enough$onRenderFirstPersonItemReturn(AbstractClientPlayer player, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, MultiBufferSource vertexConsumers, int light, CallbackInfo ci) {
         if (enough$viewModelPushed) {
             enough$viewModelPushed = false;
-            matrices.pop();
+            matrices.popPose();
         }
     }
 }

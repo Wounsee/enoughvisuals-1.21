@@ -4,6 +4,7 @@ import net.minecraft.Util;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import CompoundTag;
 import fun.wounsee.cosmetic.CosmeticMod;
 import fun.wounsee.cosmetic.avatar.AvatarManager;
 import fun.wounsee.cosmetic.avatar.UserData;

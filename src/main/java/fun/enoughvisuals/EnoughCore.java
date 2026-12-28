@@ -1,5 +1,6 @@
 package fun.enoughvisuals;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import fun.enoughvisuals.systems.config.ConfigSystem;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog;
 import fun.enoughvisuals.systems.hud.DragAndDrop;
@@ -41,11 +42,10 @@ import fun.enoughvisuals.ui.screen.GraffitiWheelScreen;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWImage;
 import org.lwjgl.system.MemoryUtil;
@@ -66,17 +66,17 @@ public final class EnoughCore {
     public static void initializeClient() {
 
         initCustomFontRendererCompat();
-        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(
                 new SimpleSynchronousResourceReloadListener() {
                     @Override
-                    public Identifier getFabricId() {
-                        return Identifier.of("enough", "pulse_emotions");
+                    public ResourceLocation getFabricId() {
+                        return ResourceLocation.fromNamespaceAndPath("enough", "pulse_emotions");
                     }
 
                     @Override
-                    public void reload(ResourceManager manager) {
+                    public void onResourceManagerReload(ResourceManager manager) {
                         EmotionWheelManager.getInstance().reloadResources();
-                        MinecraftClient client = MinecraftClient.getInstance();
+                        Minecraft client = Minecraft.getInstance();
                         if (client != null) client.execute(IntegratedToolPage::invalidateCosmeticPreviewCache);
                     }
                 });
@@ -200,11 +200,11 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
 
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
-            ModuleManager.getInstance().onRender(tickCounter.getTickDelta(true));
-            if (!(MinecraftClient.getInstance().currentScreen instanceof EmotionWheelScreen)) {
+            ModuleManager.getInstance().onRender(tickCounter.getGameTimeDeltaPartialTick(true));
+            if (!(Minecraft.getInstance().screen instanceof EmotionWheelScreen)) {
                 EmotionWheelManager.getInstance().render(drawContext);
             }
-            if (!(MinecraftClient.getInstance().currentScreen instanceof GraffitiWheelScreen)) {
+            if (!(Minecraft.getInstance().screen instanceof GraffitiWheelScreen)) {
                 GraffitiManager.getInstance().renderWheel(drawContext);
             }
         });
@@ -217,7 +217,7 @@ public final class EnoughCore {
 
                 windowIconApplied = true;
 
-                client.updateWindowTitle();
+                client.updateTitle();
             }
         });
 
@@ -301,25 +301,25 @@ public final class EnoughCore {
     }
 
     private static void applyFirstLaunchDisplayDefaults() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null || client.options == null || client.getWindow() == null) {
             return;
         }
 
-        Path stateDir = client.runDirectory.toPath().resolve("enoughvisuals");
+        Path stateDir = client.gameDirectory.toPath().resolve("enoughvisuals");
         Path marker = stateDir.resolve("display-defaults-v1.done");
         if (Files.exists(marker)) {
             return;
         }
 
         try {
-            client.options.getGuiScale().setValue(2);
-            client.options.getFullscreen().setValue(true);
+            client.options.guiScale().set(2);
+            client.options.fullscreen().set(true);
             if (!client.getWindow().isFullscreen()) {
-                client.getWindow().toggleFullscreen();
+                client.getWindow().toggleFullScreen();
             }
-            client.onResolutionChanged();
-            client.options.write();
+            client.resizeDisplay();
+            client.options.save();
             Files.createDirectories(stateDir);
             Files.writeString(marker, "guiScale=2\nfullscreen=true\n");
         } catch (Exception exception) {
@@ -330,7 +330,7 @@ public final class EnoughCore {
 
     public static void setIcon() {
 
-        if (MinecraftClient.getInstance().getWindow() == null) return;
+        if (Minecraft.getInstance().getWindow() == null) return;
 
         Path iconPath = net.fabricmc.loader.api.FabricLoader.getInstance()
 
@@ -356,7 +356,7 @@ public final class EnoughCore {
 
                 for (int x = 0; x < image.getWidth(); x++) {
 
-                    int argb = image.getColorArgb(x, y);
+                    int argb = image.getPixel(x, y);
 
                     byteBuffer.put((byte) ((argb >> 16) & 0xFF));
 
@@ -380,7 +380,7 @@ public final class EnoughCore {
 
             imageBuffer.pixels(byteBuffer);
 
-            long windowHandle = MinecraftClient.getInstance().getWindow().getHandle();
+            long windowHandle = Minecraft.getInstance().getWindow().getWindow();
 
             GLFW.glfwSetWindowIcon(windowHandle, imageBuffer);
         } catch (Exception e) {
@@ -394,7 +394,7 @@ public final class EnoughCore {
         }
     }
 
-    private static void tickGate(MinecraftClient client) {
+    private static void tickGate(Minecraft client) {
 
         if (client == null) {
 
@@ -403,11 +403,11 @@ public final class EnoughCore {
 
         boolean gated = RemoteConfig.getInstance().isGated();
 
-        if (client.currentScreen instanceof GateScreen) {
+        if (client.screen instanceof GateScreen) {
 
             if (!gated) {
 
-                client.setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+                client.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             }
 
             return;
@@ -417,7 +417,7 @@ public final class EnoughCore {
 
         // but the player can never proceed past the menu to join while gated.
 
-        if (gated && client.world == null && client.currentScreen != null) {
+        if (gated && client.level == null && client.screen != null) {
 
             client.setScreen(new GateScreen());
         }

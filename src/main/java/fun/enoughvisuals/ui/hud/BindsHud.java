@@ -13,14 +13,13 @@ import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 public final class BindsHud extends HudElement {
     private static final float FIGMA_WIDTH = 237f;
@@ -39,13 +38,13 @@ public final class BindsHud extends HudElement {
 
     @Override
     protected void update(float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
 
         float frameDelta = RenderUtil.getFrameDelta();
         float s = HudDesign.scale(scale, 0.90f);
         float u = s / FIGMA_TO_HUD;
-        boolean editing = client.currentScreen instanceof ChatScreen;
+        boolean editing = client.screen instanceof ChatScreen;
 
         Map<String, BindLine> next = new LinkedHashMap<>();
         for (Module module : ModuleManager.getInstance().getModules()) {
@@ -78,7 +77,7 @@ public final class BindsHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         if (h <= 0.5f) return;
         float s = HudDesign.scale(scale, 0.90f);
@@ -104,10 +103,10 @@ public final class BindsHud extends HudElement {
 
             float rowScale = 0.94f + 0.06f * row.visibility();
             float centerY = rowY + 11f * u;
-            ctx.getMatrices().push();
-            ctx.getMatrices().translate(x + w * 0.5f, centerY, 0f);
-            ctx.getMatrices().scale(rowScale, rowScale, 1f);
-            ctx.getMatrices().translate(-(x + w * 0.5f), -centerY, 0f);
+            ctx.pose().pushPose();
+            ctx.pose().translate(x + w * 0.5f, centerY, 0f);
+            ctx.pose().scale(rowScale, rowScale, 1f);
+            ctx.pose().translate(-(x + w * 0.5f), -centerY, 0f);
 
             float rightEdge = x + w - 13f * u;
             float textWidth = CustomFontRenderer.getTextWidth(line.key(), 14f * u, FontWeight.MEDIUM);
@@ -125,7 +124,7 @@ public final class BindsHud extends HudElement {
             CustomFontRenderer.drawCenteredText(ctx, line.key(), capX + capW * 0.5f,
                     rowY + 2f * u, 14f * u,
                     RenderUtil.withAlpha(HudDesign.accent(), rowAlpha), FontWeight.MEDIUM);
-            ctx.getMatrices().pop();
+            ctx.pose().popPose();
         }
         RenderUtil.disableScissor();
     }

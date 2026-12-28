@@ -1,14 +1,14 @@
 package fun.enoughvisuals.utils.render;
 
+import com.mojang.blaze3d.buffers.BufferUsage;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gl.GlUsage;
-import net.minecraft.client.gl.VertexBuffer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import org.lwjgl.opengl.GL20;
 
 import java.io.InputStream;
@@ -82,7 +82,7 @@ public final class RawShaderProgram implements AutoCloseable {
         quad.bind();
         quad.draw();
         VertexBuffer.unbind();
-        BufferRenderer.reset();
+        BufferUploader.reset();
     }
 
     @Override
@@ -102,14 +102,14 @@ public final class RawShaderProgram implements AutoCloseable {
     private static VertexBuffer quad() {
         if (fullscreenQuad == null) {
             RenderSystem.assertOnRenderThread();
-            BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION);
-            builder.vertex(-1.0F, -1.0F, 0.0F);
-            builder.vertex(1.0F, -1.0F, 0.0F);
-            builder.vertex(1.0F, 1.0F, 0.0F);
-            builder.vertex(-1.0F, 1.0F, 0.0F);
-            fullscreenQuad = new VertexBuffer(GlUsage.STATIC_WRITE);
+            BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+            builder.addVertex(-1.0F, -1.0F, 0.0F);
+            builder.addVertex(1.0F, -1.0F, 0.0F);
+            builder.addVertex(1.0F, 1.0F, 0.0F);
+            builder.addVertex(-1.0F, 1.0F, 0.0F);
+            fullscreenQuad = new VertexBuffer(BufferUsage.STATIC_WRITE);
             fullscreenQuad.bind();
-            fullscreenQuad.upload(builder.end());
+            fullscreenQuad.upload(builder.buildOrThrow());
             VertexBuffer.unbind();
         }
         return fullscreenQuad;

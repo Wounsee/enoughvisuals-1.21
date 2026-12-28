@@ -14,9 +14,9 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.images.Draw;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 /** Exact implementation of Main / HUD / Watermark (Figma node 159:330). */
 public final class WatermarkHud extends HudElement {
@@ -28,7 +28,7 @@ public final class WatermarkHud extends HudElement {
     private static final float LOWER_Y = 26.5f;
     private static final float FONT_SIZE = 7f;
     private static final String HIDDEN_COORDINATES = "x: •••  y: •••  z: •••";
-    private static final Identifier COORDINATE_BLUR = Identifier.of(
+    private static final ResourceLocation COORDINATE_BLUR = ResourceLocation.fromNamespaceAndPath(
             "enough", "textures/hud/coordinate_blur.png");
 
     public final SliderSetting scale = addSetting(HudDesign.scaleSetting());
@@ -64,7 +64,7 @@ public final class WatermarkHud extends HudElement {
 
     @Override
     protected void update(float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         updateStats(client);
         syncStreamerMode();
         float s = HudDesign.scale(scale, 0.95f);
@@ -121,12 +121,12 @@ public final class WatermarkHud extends HudElement {
         return topInset;
     }
 
-    private void updateStats(MinecraftClient client) {
+    private void updateStats(Minecraft client) {
         long now = System.currentTimeMillis();
         if (now - lastStatsMs >= 200L) {
-            fps = Math.max(0, client.getCurrentFps());
-            if (client.player != null && client.getNetworkHandler() != null) {
-                var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            fps = Math.max(0, client.getFps());
+            if (client.player != null && client.getConnection() != null) {
+                var entry = client.getConnection().getPlayerInfo(client.player.getUUID());
                 if (entry != null) ping = Math.max(0, entry.getLatency());
             }
             lastStatsMs = now;
@@ -150,9 +150,9 @@ public final class WatermarkHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         float s = HudDesign.scale(scale, 0.95f);
         float topWidth = BASE_WIDTH + serverExtraWidth + fpsExtraWidth + pingExtraWidth;
         x += (w - topWidth * s) * 0.5f;
@@ -223,7 +223,7 @@ public final class WatermarkHud extends HudElement {
                 HudDesign.accent(), alpha);
     }
 
-    private void drawCoordinates(DrawContext ctx, float x, float y, float s, float alpha) {
+    private void drawCoordinates(GuiGraphics ctx, float x, float y, float s, float alpha) {
         float cursor = x;
         cursor = drawText(ctx, "x:", cursor, y, FONT_SIZE * s, HudDesign.accent(), alpha) + 1.5f * s;
         cursor += xValue.draw(ctx, cursor, y, Math.max(xValue.width(FONT_SIZE * s, FontWeight.MEDIUM), xValue.layoutWidth(FONT_SIZE * s, FontWeight.MEDIUM)), FONT_SIZE * s, alpha, HudDesign.TEXT, FontWeight.MEDIUM);
@@ -248,7 +248,7 @@ public final class WatermarkHud extends HudElement {
         return visibleWidth + (hiddenWidth - visibleWidth) * coordinatesBlur;
     }
 
-    private static void drawClippedText(DrawContext ctx, String text, float x, float y,
+    private static void drawClippedText(GuiGraphics ctx, String text, float x, float y,
                                         float maxWidth, float size, float alpha) {
         if (CustomFontRenderer.getTextWidth(text, size, FontWeight.MEDIUM) <= maxWidth) {
             drawText(ctx, text, x, y, size, HudDesign.TEXT, alpha);
@@ -258,7 +258,7 @@ public final class WatermarkHud extends HudElement {
         }
     }
 
-    private static void drawHiddenCoordinates(DrawContext ctx, float x, float y,
+    private static void drawHiddenCoordinates(GuiGraphics ctx, float x, float y,
                                                float width, float s, float alpha) {
         float height = 16f * s;
 
@@ -269,35 +269,35 @@ public final class WatermarkHud extends HudElement {
                 Math.max(0f, width - 4f * s), height - 4f * s, alpha * 0.85f);
     }
 
-    private static float drawText(DrawContext ctx, String text, float x, float y,
+    private static float drawText(GuiGraphics ctx, String text, float x, float y,
                                   float size, int color, float alpha) {
         CustomFontRenderer.drawText(ctx, text, x, y, size,
                 RenderUtil.withAlpha(color, alpha), FontWeight.MEDIUM);
         return x + CustomFontRenderer.getTextWidth(text, size, FontWeight.MEDIUM);
     }
 
-    private static void drawIcon(DrawContext ctx, String icon, float x, float y,
+    private static void drawIcon(GuiGraphics ctx, String icon, float x, float y,
                                  float size, float alpha) {
         CustomFontRenderer.drawText(ctx, icon, x, y, size,
                 RenderUtil.withAlpha(HudDesign.accent(), alpha), FontWeight.HUD_ICONS);
     }
 
-    private static void drawVerticalDivider(DrawContext ctx, float x, float y,
+    private static void drawVerticalDivider(GuiGraphics ctx, float x, float y,
                                             float height, float s, float alpha) {
         RenderUtil.drawRoundedRect(ctx, x, y, 1f * s, height, 0.5f * s,
                 RenderUtil.withAlpha(HudDesign.DIVIDER, alpha));
     }
 
-    private static String userName(MinecraftClient client) {
+    private static String userName(Minecraft client) {
         String name = client.player != null
                 ? client.player.getName().getString()
-                : client.getSession().getUsername();
+                : client.getUser().getName();
         return NameProtect.protect(name);
     }
 
-    private static String serverName(MinecraftClient client) {
-        if (client.isInSingleplayer()) return "Singleplayer";
-        return client.getCurrentServerEntry() == null ? "Server" : client.getCurrentServerEntry().address;
+    private static String serverName(Minecraft client) {
+        if (client.isLocalServer()) return "Singleplayer";
+        return client.getCurrentServer() == null ? "Server" : client.getCurrentServer().ip;
     }
 
     @Override

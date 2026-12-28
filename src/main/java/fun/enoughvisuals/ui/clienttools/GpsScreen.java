@@ -8,11 +8,10 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.SolarIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 
 public class GpsScreen extends ClientToolScreen {
     public static final String ICON = SolarIcons.WAYPOINT;
@@ -78,7 +77,7 @@ public class GpsScreen extends ClientToolScreen {
     }
 
     @Override
-    protected void renderActions(DrawContext ctx, Layout layout, int mx, int my, float alpha) {
+    protected void renderActions(GuiGraphics ctx, Layout layout, int mx, int my, float alpha) {
         float s = layout.scale();
         float x = layout.actionX() + 10f * s;
         float y = layout.actionY() + 10f * s;
@@ -226,12 +225,12 @@ public class GpsScreen extends ClientToolScreen {
         }
     }
 
-    private void drawSectionTitle(DrawContext ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawSectionTitle(GuiGraphics ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 7.2f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawFieldLabel(DrawContext ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawFieldLabel(GuiGraphics ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 5.8f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.9f), FontWeight.REGULAR);
     }

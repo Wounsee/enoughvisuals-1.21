@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.*;
+import ItemStack;
 import fun.wounsee.cosmetic.lua.LuaWhitelist;
 import fun.wounsee.cosmetic.lua.NbtToLua;
 import fun.wounsee.cosmetic.lua.ReadOnlyLuaTable;

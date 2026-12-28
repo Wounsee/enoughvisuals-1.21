@@ -6,13 +6,12 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 
 @Register(name = "Item Pickup Logger", id = "item_pickup_logger", description = "\u041b\u043e\u0433\u0438\u0440\u0443\u0435\u0442 \u0432 \u0447\u0430\u0442 \u043f\u043e\u0434\u043e\u0431\u0440\u0430\u043d\u043d\u044b\u0435 \u043f\u0440\u0435\u0434\u043c\u0435\u0442\u044b", category = Category.UTILS)
 public class ItemPickupLogger extends Module {
@@ -44,7 +43,7 @@ public class ItemPickupLogger extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             initialized = false;
             lastCounts.clear();
             return;
@@ -77,11 +76,11 @@ public class ItemPickupLogger extends Module {
     private Map<String, Integer> snapshotInventory() {
         Map<String, Integer> counts = new HashMap<>();
         var inventory = mc.player.getInventory();
-        for (int i = 0; i < inventory.size(); i++) {
-            ItemStack stack = inventory.getStack(i);
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
             if (stack == null || stack.isEmpty()) continue;
-            String name = stack.getName().getString();
-            String key = Registries.ITEM.getId(stack.getItem()) + "|" + name;
+            String name = stack.getHoverName().getString();
+            String key = BuiltInRegistries.ITEM.getKey(stack.getItem()) + "|" + name;
             counts.merge(key, stack.getCount(), Integer::sum);
         }
         return counts;

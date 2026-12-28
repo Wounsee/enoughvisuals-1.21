@@ -1,20 +1,20 @@
 package fun.enoughvisuals.systems.emotions.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.systems.emotions.PulseEmotionModel;
 import fun.enoughvisuals.systems.emotions.PulseEmotionProp;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.SkinTextures;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,8 +34,8 @@ import java.util.Set;
 @Environment(EnvType.CLIENT)
 public final class PulseEmotionRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("EnoughVisuals/PulseEmotions");
-    private static final Identifier WIDE_RIG = Identifier.of("enough", "emotions/rig/default.bobj");
-    private static final Identifier SLIM_RIG = Identifier.of("enough", "emotions/rig/slim.bobj");
+    private static final ResourceLocation WIDE_RIG = ResourceLocation.fromNamespaceAndPath("enough", "emotions/rig/default.bobj");
+    private static final ResourceLocation SLIM_RIG = ResourceLocation.fromNamespaceAndPath("enough", "emotions/rig/slim.bobj");
     private static final Object LOAD_LOCK = new Object();
     private static final Map<PulseEmotionProp, CachedProp> PROP_CACHE =
             Collections.synchronizedMap(new IdentityHashMap<>());
@@ -56,12 +56,12 @@ public final class PulseEmotionRenderer {
      * semi-transparent second-layer pixels retain their vanilla appearance.
      */
     public static boolean render(
-            PlayerEntityRenderState state,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PlayerRenderState state,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             int overlay,
-            Identifier skinTexture,
+            ResourceLocation skinTexture,
             PulseEmotionModel emotion,
             double elapsedSeconds,
             float blend
@@ -71,12 +71,12 @@ public final class PulseEmotionRenderer {
 
     /** Draws a player with the requested alpha through the translucent player-skin layer. */
     public static boolean render(
-            PlayerEntityRenderState state,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PlayerRenderState state,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             int overlay,
-            Identifier skinTexture,
+            ResourceLocation skinTexture,
             PulseEmotionModel emotion,
             double elapsedSeconds,
             float blend,
@@ -94,7 +94,7 @@ public final class PulseEmotionRenderer {
 
             // Player skins can contain semi-transparent second-layer pixels. Always use the
             // translucent entity path; per-part visibility is handled at triangle level below.
-            RenderLayer layer = RenderLayer.getEntityTranslucent(skinTexture);
+            RenderType layer = RenderType.entityTranslucent(skinTexture);
             VertexConsumer vertices = vertexConsumers.getBuffer(layer);
             rig.render(
                     pose,
@@ -104,12 +104,12 @@ public final class PulseEmotionRenderer {
                     overlay,
                     clampedAlpha,
                     new BobjRig.SkinLayerVisibility(
-                            state.hatVisible,
-                            state.jacketVisible,
-                            state.rightSleeveVisible,
-                            state.leftSleeveVisible,
-                            state.rightPantsLegVisible,
-                            state.leftPantsLegVisible));
+                            state.showHat,
+                            state.showJacket,
+                            state.showRightSleeve,
+                            state.showLeftSleeve,
+                            state.showRightPants,
+                            state.showLeftPants));
             renderProps(emotion, pose, matrices, vertexConsumers, light, overlay, clampedAlpha);
             return true;
         } catch (IOException | RuntimeException exception) {
@@ -123,7 +123,7 @@ public final class PulseEmotionRenderer {
 
     /** Evaluates the same pose used by {@link #render}; useful for held-item/cosmetic attachment. */
     public static BobjRig.Pose pose(
-            PlayerEntityRenderState state,
+            PlayerRenderState state,
             PulseEmotionModel emotion,
             double elapsedSeconds,
             float blend
@@ -138,7 +138,7 @@ public final class PulseEmotionRenderer {
             slim = null;
             loadFailureLogged = false;
         }
-        Set<Identifier> textures = new HashSet<>();
+        Set<ResourceLocation> textures = new HashSet<>();
         synchronized (PROP_CACHE) {
             for (CachedProp prop : PROP_CACHE.values()) textures.add(prop.texture);
             PROP_CACHE.clear();
@@ -146,15 +146,15 @@ public final class PulseEmotionRenderer {
         synchronized (FAILED_PROPS) {
             FAILED_PROPS.clear();
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        for (Identifier texture : textures) client.getTextureManager().destroyTexture(texture);
+        Minecraft client = Minecraft.getInstance();
+        for (ResourceLocation texture : textures) client.getTextureManager().release(texture);
     }
 
     private static void renderProps(
             PulseEmotionModel emotion,
             BobjRig.Pose pose,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             int overlay,
             float alpha
@@ -162,9 +162,9 @@ public final class PulseEmotionRenderer {
         for (PulseEmotionProp prop : emotion.propModels()) {
             try {
                 CachedProp cached = cachedProp(prop);
-                RenderLayer layer = alpha < 0.999f
-                        ? RenderLayer.getEntityTranslucent(cached.texture)
-                        : RenderLayer.getEntityCutoutNoCull(cached.texture);
+                RenderType layer = alpha < 0.999f
+                        ? RenderType.entityTranslucent(cached.texture)
+                        : RenderType.entityCutoutNoCull(cached.texture);
                 cached.mesh.render(pose, matrices, vertexConsumers.getBuffer(layer), light, overlay, alpha);
             } catch (IOException | RuntimeException exception) {
                 boolean firstFailure;
@@ -185,12 +185,12 @@ public final class PulseEmotionRenderer {
 
             BobjPropMesh mesh = BobjPropMesh.parse(prop.objSource());
             byte[] png = prop.texturePng();
-            Identifier textureId = Identifier.of(
+            ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath(
                     "enough", "emotions/generated/prop_" + contentHash(prop.objSource(), png));
             NativeImage image = NativeImage.read(png);
-            NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
+            DynamicTexture texture = new DynamicTexture(image);
             try {
-                MinecraftClient.getInstance().getTextureManager().registerTexture(textureId, texture);
+                Minecraft.getInstance().getTextureManager().register(textureId, texture);
             } catch (RuntimeException exception) {
                 texture.close();
                 throw exception;
@@ -214,8 +214,8 @@ public final class PulseEmotionRenderer {
         }
     }
 
-    private static BobjRig rigFor(PlayerEntityRenderState state) throws IOException {
-        boolean useSlim = state.skinTextures != null && state.skinTextures.model() == SkinTextures.Model.SLIM;
+    private static BobjRig rigFor(PlayerRenderState state) throws IOException {
+        boolean useSlim = state.skin != null && state.skin.model() == PlayerSkin.Model.SLIM;
         BobjRig cached = useSlim ? slim : wide;
         if (cached != null) return cached;
 
@@ -229,14 +229,14 @@ public final class PulseEmotionRenderer {
         }
     }
 
-    private static BobjRig loadRig(Identifier identifier) throws IOException {
-        Resource resource = MinecraftClient.getInstance().getResourceManager().getResource(identifier)
+    private static BobjRig loadRig(ResourceLocation identifier) throws IOException {
+        Resource resource = Minecraft.getInstance().getResourceManager().getResource(identifier)
                 .orElseThrow(() -> new IOException("Missing BOBJ player rig: " + identifier));
-        try (InputStream stream = resource.getInputStream()) {
+        try (InputStream stream = resource.open()) {
             return BobjRigLoader.load(stream);
         }
     }
 
-    private record CachedProp(BobjPropMesh mesh, Identifier texture) {
+    private record CachedProp(BobjPropMesh mesh, ResourceLocation texture) {
     }
 }

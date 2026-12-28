@@ -4,6 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.client.Graffiti;
 import fun.enoughvisuals.systems.network.RemoteConfig;
@@ -14,21 +19,16 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
@@ -58,7 +58,7 @@ public final class GraffitiManager {
     private static final float DECAL_HALF_SIZE = 0.5f;
     private static final float SURFACE_OFFSET = 0.0035f;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final List<GraffitiCatalog.Entry> catalog = GraffitiCatalog.entries();
     private final Map<String, Placement> placements = new ConcurrentHashMap<>();
     private final ConcurrentLinkedDeque<PendingAction> pendingActions = new ConcurrentLinkedDeque<>();
@@ -84,14 +84,14 @@ public final class GraffitiManager {
         Graffiti module = Graffiti.getInstance();
         if (module == null || !module.isEnabled()) return false;
         if (key == module.quickKey() && action == GLFW.GLFW_PRESS
-                && key != module.wheelKey() && mc.player != null && mc.world != null && mc.currentScreen == null) {
+                && key != module.wheelKey() && mc.player != null && mc.level != null && mc.screen == null) {
             GraffitiCatalog.Entry last = GraffitiCatalog.find(module.lastAsset());
             if (last == null) return false;
             place(last);
             return true;
         }
         if (key != module.wheelKey()) return false;
-        if (action == GLFW.GLFW_PRESS && mc.player != null && mc.world != null && mc.currentScreen == null) {
+        if (action == GLFW.GLFW_PRESS && mc.player != null && mc.level != null && mc.screen == null) {
             open = true;
             page = 0;
             hoveredSlot = -1;
@@ -105,7 +105,7 @@ public final class GraffitiManager {
             GraffitiCatalog.Entry selected = selectedEntry();
             open = false;
             hoveredSlot = -1;
-            if (mc.currentScreen instanceof GraffitiWheelScreen) mc.setScreen(null);
+            if (mc.screen instanceof GraffitiWheelScreen) mc.setScreen(null);
             if (selected != null) place(selected);
             return true;
         }
@@ -115,17 +115,17 @@ public final class GraffitiManager {
     public void cancelWheel() {
         open = false;
         hoveredSlot = -1;
-        if (mc.currentScreen instanceof GraffitiWheelScreen) mc.setScreen(null);
+        if (mc.screen instanceof GraffitiWheelScreen) mc.setScreen(null);
     }
 
     public void tick() {
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             cancelWheel();
             placements.clear();
             pendingActions.clear();
             return;
         }
-        if (open && mc.currentScreen != null && !(mc.currentScreen instanceof GraffitiWheelScreen)) {
+        if (open && mc.screen != null && !(mc.screen instanceof GraffitiWheelScreen)) {
             cancelWheel();
         }
         long now = System.currentTimeMillis();
@@ -154,25 +154,25 @@ public final class GraffitiManager {
     }
 
     private void place(GraffitiCatalog.Entry entry) {
-        if (mc.player == null || mc.world == null) return;
-        HitResult result = mc.player.raycast(MAX_PLACE_DISTANCE, 1f, false);
+        if (mc.player == null || mc.level == null) return;
+        HitResult result = mc.player.pick(MAX_PLACE_DISTANCE, 1f, false);
         if (!(result instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
 
         long now = System.currentTimeMillis();
         if (now < nextPlacementAtMs) return;
-        Direction side = hit.getSide();
-        net.minecraft.util.math.BlockPos blockPos = hit.getBlockPos();
-        Vec3d center = Vec3d.ofCenter(blockPos).add(Vec3d.of(side.getVector()).multiply(0.5));
+        Direction side = hit.getDirection();
+        net.minecraft.core.BlockPos blockPos = hit.getBlockPos();
+        Vec3 center = Vec3.atCenterOf(blockPos).add(Vec3.atLowerCornerOf(side.getUnitVec3i()).scale(0.5));
         float rotation = side.getAxis() == Direction.Axis.Y
-                ? (float) (Math.round(MathHelper.wrapDegrees(mc.player.getYaw()) / 90f) * 90f)
+                ? (float) (Math.round(Mth.wrapDegrees(mc.player.getYRot()) / 90f) * 90f)
                 : 0f;
         if (overlapsExisting(center, side, rotation)) return;
         nextPlacementAtMs = now + PLACE_COOLDOWN_MS;
         String id = UUID.randomUUID().toString();
-        Placement placement = new Placement(id, mc.player.getUuid().toString(), entry.id(), dimensionId(),
+        Placement placement = new Placement(id, mc.player.getUUID().toString(), entry.id(), dimensionId(),
                 center, side, rotation, now, now + TTL_MS);
         placements.put(id, placement);
-        enforceLocalLimit(mc.player.getUuid().toString());
+        enforceLocalLimit(mc.player.getUUID().toString());
         pendingActions.addLast(PendingAction.place(placement));
         RemoteConfig.getInstance().requestImmediateRealtimeSync();
         Graffiti module = Graffiti.getInstance();
@@ -190,29 +190,29 @@ public final class GraffitiManager {
     /** Deletes the nearest owned decal under the crosshair and consumes that attack click. */
     public boolean deleteLookedAtOwn() {
         Graffiti module = Graffiti.getInstance();
-        if (module == null || !module.isEnabled() || mc.player == null || mc.world == null
-                || mc.currentScreen != null) return false;
-        String owner = mc.player.getUuid().toString();
-        Vec3d origin = mc.player.getEyePos();
-        Vec3d direction = mc.player.getRotationVec(1f).normalize();
-        HitResult blockHit = mc.player.raycast(MAX_PLACE_DISTANCE, 1f, false);
+        if (module == null || !module.isEnabled() || mc.player == null || mc.level == null
+                || mc.screen != null) return false;
+        String owner = mc.player.getUUID().toString();
+        Vec3 origin = mc.player.getEyePosition();
+        Vec3 direction = mc.player.getViewVector(1f).normalize();
+        HitResult blockHit = mc.player.pick(MAX_PLACE_DISTANCE, 1f, false);
         double blockDistance = blockHit.getType() == HitResult.Type.MISS
-                ? MAX_PLACE_DISTANCE + 1.0 : blockHit.getPos().distanceTo(origin);
+                ? MAX_PLACE_DISTANCE + 1.0 : blockHit.getLocation().distanceTo(origin);
 
         Placement nearest = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
         for (Placement placement : placements.values()) {
             if (!placement.owner.equalsIgnoreCase(owner) || !placement.dimension.equals(dimensionId())) continue;
             Basis basis = basis(placement.side, placement.rotation);
-            Vec3d center = placement.position.add(basis.normal.multiply(SURFACE_OFFSET));
-            double denominator = direction.dotProduct(basis.normal);
+            Vec3 center = placement.position.add(basis.normal.scale(SURFACE_OFFSET));
+            double denominator = direction.dot(basis.normal);
             if (Math.abs(denominator) < 1.0e-6) continue;
-            double distance = center.subtract(origin).dotProduct(basis.normal) / denominator;
+            double distance = center.subtract(origin).dot(basis.normal) / denominator;
             if (distance < 0.0 || distance > MAX_PLACE_DISTANCE || distance > blockDistance + 0.08
                     || distance >= nearestDistance) continue;
-            Vec3d offset = origin.add(direction.multiply(distance)).subtract(center);
-            if (Math.abs(offset.dotProduct(basis.right)) <= DECAL_HALF_SIZE + 0.02
-                    && Math.abs(offset.dotProduct(basis.up)) <= DECAL_HALF_SIZE + 0.02) {
+            Vec3 offset = origin.add(direction.scale(distance)).subtract(center);
+            if (Math.abs(offset.dot(basis.right)) <= DECAL_HALF_SIZE + 0.02
+                    && Math.abs(offset.dot(basis.up)) <= DECAL_HALF_SIZE + 0.02) {
                 nearest = placement;
                 nearestDistance = distance;
             }
@@ -224,7 +224,7 @@ public final class GraffitiManager {
         return true;
     }
 
-    private boolean overlapsExisting(Vec3d position, Direction side, float rotation) {
+    private boolean overlapsExisting(Vec3 position, Direction side, float rotation) {
         String dimension = dimensionId();
         for (Placement placement : placements.values()) {
             if (placement.dimension.equals(dimension)
@@ -235,15 +235,15 @@ public final class GraffitiManager {
         return false;
     }
 
-    static boolean overlaps(Vec3d firstPosition, Direction firstSide, float firstRotation,
-                            Vec3d secondPosition, Direction secondSide, float secondRotation) {
+    static boolean overlaps(Vec3 firstPosition, Direction firstSide, float firstRotation,
+                            Vec3 secondPosition, Direction secondSide, float secondRotation) {
         if (firstSide != secondSide) return false;
-        return firstPosition.squaredDistanceTo(secondPosition) < 0.25;
+        return firstPosition.distanceToSqr(secondPosition) < 0.25;
     }
 
     public void appendSync(JsonObject request) {
-        if (mc.player == null || mc.getCurrentServerEntry() == null) return;
-        request.addProperty("game_server", mc.getCurrentServerEntry().address);
+        if (mc.player == null || mc.getCurrentServer() == null) return;
+        request.addProperty("game_server", mc.getCurrentServer().ip);
         PendingAction current = pendingActions.peekFirst();
         if (current == null) return;
         JsonObject action = new JsonObject();
@@ -256,14 +256,14 @@ public final class GraffitiManager {
             action.addProperty("x", placement.position.x);
             action.addProperty("y", placement.position.y);
             action.addProperty("z", placement.position.z);
-            action.addProperty("side", placement.side.getId());
+            action.addProperty("side", placement.side.get3DDataValue());
             action.addProperty("rotation", placement.rotation);
         }
         request.add("graffiti_action", action);
     }
 
     public void applySync(JsonObject response) {
-        if (mc.player == null || mc.world == null || mc.getCurrentServerEntry() == null) return;
+        if (mc.player == null || mc.level == null || mc.getCurrentServer() == null) return;
         String ack = string(response, "graffiti_ack");
         PendingAction currentPending = pendingActions.peekFirst();
         if (currentPending != null && currentPending.id.equals(ack)) {
@@ -278,11 +278,11 @@ public final class GraffitiManager {
                 JsonObject item = element.getAsJsonObject();
                 String asset = item.get("asset").getAsString();
                 if (GraffitiCatalog.find(asset) == null) continue;
-                Direction side = Direction.byId(item.get("side").getAsInt());
+                Direction side = Direction.from3DDataValue(item.get("side").getAsInt());
                 Placement placement = new Placement(
                         item.get("id").getAsString(), item.get("uuid").getAsString(), asset,
                         item.get("dimension").getAsString(),
-                        new Vec3d(item.get("x").getAsDouble(), item.get("y").getAsDouble(), item.get("z").getAsDouble()),
+                        new Vec3(item.get("x").getAsDouble(), item.get("y").getAsDouble(), item.get("z").getAsDouble()),
                         side, item.get("rotation").getAsFloat(),
                         item.get("created_at_ms").getAsLong(), item.get("expires_at_ms").getAsLong());
                 received.put(placement.id, placement);
@@ -301,25 +301,25 @@ public final class GraffitiManager {
         placements.putAll(received);
     }
 
-    public void renderWheel(DrawContext context) {
+    public void renderWheel(GuiGraphics context) {
         long now = System.currentTimeMillis();
-        float dt = lastFrame == 0 ? 1f / 60f : MathHelper.clamp((now - lastFrame) / 1000f, 0.001f, 0.05f);
+        float dt = lastFrame == 0 ? 1f / 60f : Mth.clamp((now - lastFrame) / 1000f, 0.001f, 0.05f);
         lastFrame = now;
         animation = approach(animation, open ? 1f : 0f, dt, 12f);
         if (animation <= 0.001f && !open) return;
         updateHovered();
         for (int i = 0; i < PAGE_SIZE; i++) slotHover[i] = approach(slotHover[i], hoveredSlot == i ? 1f : 0f, dt, 16f);
 
-        float alpha = easeOutCubic(MathHelper.clamp(animation, 0f, 1f));
-        float cx = context.getScaledWindowWidth() * 0.5f;
-        float cy = context.getScaledWindowHeight() * 0.5f;
+        float alpha = easeOutCubic(Mth.clamp(animation, 0f, 1f));
+        float cx = context.guiWidth() * 0.5f;
+        float cy = context.guiHeight() * 0.5f;
         float scale = 0.82f + 0.18f * alpha;
         float inner = INNER_RADIUS * scale;
         float outer = OUTER_RADIUS * scale;
         GlassUtil.BLUR_OFFSET = CustomTheme.clickGuiBlurLevel();
         if (!CustomTheme.blurDisabled()) GlassUtil.beginFrame(); else GlassUtil.skipFrame();
-        context.fill(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight(), withAlpha(0xFF000000, 0.30f * alpha));
-        context.draw();
+        context.fill(0, 0, context.guiWidth(), context.guiHeight(), withAlpha(0xFF000000, 0.30f * alpha));
+        context.flush();
 
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
             float hover = slotHover[slot];
@@ -361,7 +361,7 @@ public final class GraffitiManager {
                 withAlpha(0xFFFFFFFF, alpha));
     }
 
-    private static void drawThumbnail(DrawContext context, GraffitiCatalog.Entry entry,
+    private static void drawThumbnail(GuiGraphics context, GraffitiCatalog.Entry entry,
                                       float x, float y, float size, float alpha) {
         int cell = entry.animated() ? 128 : 256;
         int atlasWidth = entry.columns() * cell;
@@ -376,18 +376,18 @@ public final class GraffitiManager {
 
     public void renderWorld(WorldRenderContext context) {
         Graffiti module = Graffiti.getInstance();
-        if (mc.world == null || context.camera() == null
+        if (mc.level == null || context.camera() == null
                 || context.matrixStack() == null || placements.isEmpty()) return;
         boolean localEnabled = module != null && module.isEnabled();
-        String localUuid = mc.player == null ? "" : mc.player.getUuidAsString();
+        String localUuid = mc.player == null ? "" : mc.player.getStringUUID();
         String dimension = dimensionId();
-        Vec3d camera = context.camera().getPos();
+        Vec3 camera = context.camera().getPosition();
         long now = System.currentTimeMillis();
-        Map<Identifier, RenderBatch> batches = new HashMap<>();
+        Map<ResourceLocation, RenderBatch> batches = new HashMap<>();
         for (Placement placement : placements.values()) {
             if (!localEnabled && placement.owner.equalsIgnoreCase(localUuid)) continue;
             if (!placement.dimension.equals(dimension) || placement.expiresAt <= now
-                    || placement.position.squaredDistanceTo(camera) > MAX_RENDER_DISTANCE_SQ) continue;
+                    || placement.position.distanceToSqr(camera) > MAX_RENDER_DISTANCE_SQ) continue;
             GraffitiCatalog.Entry entry = GraffitiCatalog.find(placement.asset);
             if (entry == null) continue;
             batches.computeIfAbsent(entry.texture(), ignored -> new RenderBatch(entry)).placements.add(placement);
@@ -402,14 +402,14 @@ public final class GraffitiManager {
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(false);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-        Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
+        Matrix4f matrix = context.matrixStack().last().pose();
         try {
             for (RenderBatch batch : batches.values()) {
                 RenderSystem.setShaderTexture(0, batch.entry.texture());
-                BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                 for (Placement placement : batch.placements) appendQuad(buffer, matrix, camera, placement, batch.entry, now);
-                BufferRenderer.drawWithGlobalProgram(buffer.end());
+                BufferUploader.drawWithShader(buffer.buildOrThrow());
             }
         } finally {
             RenderSystem.depthMask(oldDepthMask);
@@ -420,16 +420,16 @@ public final class GraffitiManager {
         }
     }
 
-    private static void appendQuad(BufferBuilder buffer, Matrix4f matrix, Vec3d camera,
+    private static void appendQuad(BufferBuilder buffer, Matrix4f matrix, Vec3 camera,
                                    Placement placement, GraffitiCatalog.Entry entry, long now) {
         Basis basis = basis(placement.side, placement.rotation);
-        Vec3d center = placement.position.add(basis.normal.multiply(SURFACE_OFFSET)).subtract(camera);
-        Vec3d right = basis.right.multiply(DECAL_HALF_SIZE);
-        Vec3d up = basis.up.multiply(DECAL_HALF_SIZE);
-        Vec3d a = center.subtract(right).add(up);
-        Vec3d b = center.subtract(right).subtract(up);
-        Vec3d c = center.add(right).subtract(up);
-        Vec3d d = center.add(right).add(up);
+        Vec3 center = placement.position.add(basis.normal.scale(SURFACE_OFFSET)).subtract(camera);
+        Vec3 right = basis.right.scale(DECAL_HALF_SIZE);
+        Vec3 up = basis.up.scale(DECAL_HALF_SIZE);
+        Vec3 a = center.subtract(right).add(up);
+        Vec3 b = center.subtract(right).subtract(up);
+        Vec3 c = center.add(right).subtract(up);
+        Vec3 d = center.add(right).add(up);
         int frame = entry.frame(Math.max(0L, now - placement.createdAt));
         float u0 = entry.u(frame);
         float v0 = entry.v(frame);
@@ -441,21 +441,21 @@ public final class GraffitiManager {
         vertex(buffer, matrix, d, u1, v0);
     }
 
-    private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3d value, float u, float v) {
-        buffer.vertex(matrix, (float) value.x, (float) value.y, (float) value.z).texture(u, v).color(1f, 1f, 1f, 1f);
+    private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3 value, float u, float v) {
+        buffer.addVertex(matrix, (float) value.x, (float) value.y, (float) value.z).setUv(u, v).setColor(1f, 1f, 1f, 1f);
     }
 
     static Basis basis(Direction side, float rotation) {
-        Vec3i vector = side.getVector();
-        Vec3d normal = new Vec3d(vector.getX(), vector.getY(), vector.getZ());
-        Vec3d up;
+        Vec3i vector = side.getUnitVec3i();
+        Vec3 normal = new Vec3(vector.getX(), vector.getY(), vector.getZ());
+        Vec3 up;
         if (side.getAxis() == Direction.Axis.Y) {
             double radians = Math.toRadians(rotation);
-            up = new Vec3d(-Math.sin(radians), 0.0, Math.cos(radians)).normalize();
+            up = new Vec3(-Math.sin(radians), 0.0, Math.cos(radians)).normalize();
         } else {
-            up = new Vec3d(0.0, 1.0, 0.0);
+            up = new Vec3(0.0, 1.0, 0.0);
         }
-        Vec3d right = up.crossProduct(normal).normalize();
+        Vec3 right = up.cross(normal).normalize();
         return new Basis(right, up, normal);
     }
 
@@ -483,7 +483,7 @@ public final class GraffitiManager {
     }
 
     private String dimensionId() {
-        return mc.world == null ? "" : mc.world.getRegistryKey().getValue().toString();
+        return mc.level == null ? "" : mc.level.dimension().location().toString();
     }
 
     private static String string(JsonObject object, String key) {
@@ -509,10 +509,10 @@ public final class GraffitiManager {
     }
 
     private static int withAlpha(int color, float alpha) {
-        return (MathHelper.clamp((int) ((color >>> 24) * alpha), 0, 255) << 24) | (color & 0x00FFFFFF);
+        return (Mth.clamp((int) ((color >>> 24) * alpha), 0, 255) << 24) | (color & 0x00FFFFFF);
     }
 
-    record Basis(Vec3d right, Vec3d up, Vec3d normal) {
+    record Basis(Vec3 right, Vec3 up, Vec3 normal) {
     }
 
     private enum ActionType {
@@ -530,7 +530,7 @@ public final class GraffitiManager {
         }
     }
 
-    private record Placement(String id, String owner, String asset, String dimension, Vec3d position,
+    private record Placement(String id, String owner, String asset, String dimension, Vec3 position,
                              Direction side, float rotation, long createdAt, long expiresAt) {
     }
 

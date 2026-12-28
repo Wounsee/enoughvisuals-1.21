@@ -1,12 +1,12 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Arm;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.world.entity.HumanoidArm;
 
 @Register(name = "View Model", id = "view_model", description = "Настройка положения рук", category = Category.VISUAL)
 public class ViewModel extends Module {
@@ -31,8 +31,8 @@ public class ViewModel extends Module {
         INSTANCE = this;
     }
 
-    public void applyTransform(MatrixStack matrices, Arm arm) {
-        boolean isMain = arm == Arm.RIGHT;
+    public void applyTransform(PoseStack matrices, HumanoidArm arm) {
+        boolean isMain = arm == HumanoidArm.RIGHT;
 
         float translateX = (isMain ? mainTranslateX.get() : offTranslateX.get()).floatValue();
         float translateY = (isMain ? mainTranslateY.get() : offTranslateY.get()).floatValue();
@@ -44,8 +44,8 @@ public class ViewModel extends Module {
 
         float direction = isMain ? 1.0f : -1.0f;
         matrices.translate(translateX * direction, translateY, translateZ);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(rotateX));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(rotateY));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(rotateZ));
+        matrices.mulPose(Axis.XP.rotationDegrees(rotateX));
+        matrices.mulPose(Axis.YP.rotationDegrees(rotateY));
+        matrices.mulPose(Axis.ZP.rotationDegrees(rotateZ));
     }
 }

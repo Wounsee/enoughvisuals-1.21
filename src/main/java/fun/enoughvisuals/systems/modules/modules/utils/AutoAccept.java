@@ -6,10 +6,9 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +38,8 @@ public class AutoAccept extends Module {
         }
     }
 
-    private void handleIncomingMessage(Text message) {
-        if (!isEnabled() || mc.player == null || mc.world == null || message == null) {
+    private void handleIncomingMessage(Component message) {
+        if (!isEnabled() || mc.player == null || mc.level == null || message == null) {
             return;
         }
 
@@ -104,11 +103,11 @@ public class AutoAccept extends Module {
     }
 
     private void acceptTeleport() {
-        mc.player.networkHandler.sendChatCommand("tpaccept");
+        mc.player.connection.sendCommand("tpaccept");
     }
 
-    private void clickClanAcceptButton(Text text) {
-        for (Text component : getTextComponents(text)) {
+    private void clickClanAcceptButton(Component text) {
+        for (Component component : getTextComponents(text)) {
             Style style = component.getStyle();
             ClickEvent clickEvent = style.getClickEvent();
             if (clickEvent == null) {
@@ -134,15 +133,15 @@ public class AutoAccept extends Module {
                 command = command.substring(1);
             }
 
-            mc.player.networkHandler.sendChatCommand(command);
+            mc.player.connection.sendCommand(command);
             return;
         }
     }
 
-    private List<Text> getTextComponents(Text text) {
-        List<Text> components = new ArrayList<>();
+    private List<Component> getTextComponents(Component text) {
+        List<Component> components = new ArrayList<>();
         components.add(text);
-        for (Text sibling : text.getSiblings()) {
+        for (Component sibling : text.getSiblings()) {
             components.addAll(getTextComponents(sibling));
         }
         return components;
@@ -154,8 +153,8 @@ public class AutoAccept extends Module {
         }
 
         String lower = rawMessage.toLowerCase(Locale.ROOT);
-        if (mc.getNetworkHandler() != null) {
-            for (var entry : mc.getNetworkHandler().getPlayerList()) {
+        if (mc.getConnection() != null) {
+            for (var entry : mc.getConnection().getOnlinePlayers()) {
                 String playerName = entry.getProfile().getName();
                 if (playerName != null && lower.contains(playerName.toLowerCase(Locale.ROOT))) {
                     return playerName;

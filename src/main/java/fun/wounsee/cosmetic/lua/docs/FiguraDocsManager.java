@@ -1,5 +1,6 @@
 package fun.wounsee.cosmetic.lua.docs;
 
+import MutableComponent;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.BoolArgumentType;

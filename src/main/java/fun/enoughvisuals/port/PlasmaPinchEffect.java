@@ -1,6 +1,6 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public final class PlasmaPinchEffect {
    private final double doubleValue;
@@ -18,7 +18,7 @@ public final class PlasmaPinchEffect {
    private final float floatValue5;
    private final int intValue;
 
-   public PlasmaPinchEffect(Vec3d vec3d, Vec3d vec3d2, long l, long m, float f, float g, float h, float i, int j) {
+   public PlasmaPinchEffect(Vec3 vec3d, Vec3 vec3d2, long l, long m, float f, float g, float h, float i, int j) {
       this.doubleValue = vec3d.x;
       this.doubleValue2 = vec3d.y;
       this.doubleValue3 = vec3d.z;

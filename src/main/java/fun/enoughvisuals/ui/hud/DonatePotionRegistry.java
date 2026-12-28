@@ -4,14 +4,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.entity.effect.StatusEffectInstance;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import net.minecraft.world.effect.MobEffectInstance;
 
 final class DonatePotionRegistry {
     record Match(String name, int durationTicks) {
@@ -28,14 +27,14 @@ final class DonatePotionRegistry {
     private DonatePotionRegistry() {
     }
 
-    static Match match(Collection<StatusEffectInstance> active) {
+    static Match match(Collection<MobEffectInstance> active) {
         Rule best = null;
         int bestDuration = 0;
         for (Rule rule : RULES) {
             int duration = Integer.MAX_VALUE;
             boolean matches = true;
             for (RequiredEffect required : rule.effects()) {
-                StatusEffectInstance found = find(active, required);
+                MobEffectInstance found = find(active, required);
                 if (found == null) {
                     matches = false;
                     break;
@@ -50,10 +49,10 @@ final class DonatePotionRegistry {
         return best == null ? null : new Match(best.name(), bestDuration);
     }
 
-    private static StatusEffectInstance find(Collection<StatusEffectInstance> active, RequiredEffect required) {
-        for (StatusEffectInstance effect : active) {
-            String translated = effect.getEffectType().value().getName().getString();
-            String raw = effect.getEffectType().value().getTranslationKey();
+    private static MobEffectInstance find(Collection<MobEffectInstance> active, RequiredEffect required) {
+        for (MobEffectInstance effect : active) {
+            String translated = effect.getEffect().value().getDisplayName().getString();
+            String raw = effect.getEffect().value().getDescriptionId();
             boolean nameMatches = required.names().stream().anyMatch(name ->
                     name.equalsIgnoreCase(translated)
                             || raw.toLowerCase().contains(name.toLowerCase().replace(" ", "_")));

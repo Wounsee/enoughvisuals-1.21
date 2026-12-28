@@ -11,7 +11,6 @@ import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog;
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
-import net.minecraft.client.MinecraftClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +21,7 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.client.Minecraft;
 import java.util.Base64;
 
 /**
@@ -122,14 +122,14 @@ public final class RemoteConfig {
     }
 
     private String buildRequest(boolean prioritizeRealtime) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         String username = observedUsername;
         String uuid = observedUuid;
         try {
-            if (username.isBlank() && mc != null && mc.getSession() != null) {
-                username = safe(mc.getSession().getUsername());
-                if (mc.getSession().getUuidOrNull() != null) {
-                    uuid = mc.getSession().getUuidOrNull().toString();
+            if (username.isBlank() && mc != null && mc.getUser() != null) {
+                username = safe(mc.getUser().getName());
+                if (mc.getUser().getProfileId() != null) {
+                    uuid = mc.getUser().getProfileId().toString();
                 }
             }
         } catch (Throwable ignored) {
@@ -167,21 +167,21 @@ public final class RemoteConfig {
     }
 
     /** Captures Minecraft-owned session state on the client thread. */
-    public void onClientTick(MinecraftClient client) {
+    public void onClientTick(Minecraft client) {
         if (client == null) return;
 
         String username = "";
         String uuid = "";
         String server = "";
         try {
-            if (client.getSession() != null) {
-                username = safe(client.getSession().getUsername());
-                if (client.getSession().getUuidOrNull() != null) {
-                    uuid = client.getSession().getUuidOrNull().toString();
+            if (client.getUser() != null) {
+                username = safe(client.getUser().getName());
+                if (client.getUser().getProfileId() != null) {
+                    uuid = client.getUser().getProfileId().toString();
                 }
             }
-            if (client.getCurrentServerEntry() != null) {
-                server = safe(client.getCurrentServerEntry().address).trim().toLowerCase(Locale.ROOT);
+            if (client.getCurrentServer() != null) {
+                server = safe(client.getCurrentServer().ip).trim().toLowerCase(Locale.ROOT);
             }
         } catch (Throwable ignored) {
         }
@@ -212,9 +212,9 @@ public final class RemoteConfig {
         requestImmediateSync();
     }
 
-    private static void appendServerIcon(JsonObject root, MinecraftClient mc) {
+    private static void appendServerIcon(JsonObject root, Minecraft mc) {
         try {
-            Object server = mc == null ? null : mc.getCurrentServerEntry();
+            Object server = mc == null ? null : mc.getCurrentServer();
             if (server == null) return;
             Object favicon = server.getClass().getMethod("getFavicon").invoke(server);
             if (!(favicon instanceof byte[] bytes) || bytes.length == 0 || bytes.length > 196_608) return;
@@ -303,7 +303,7 @@ public final class RemoteConfig {
         enoughUuids = Collections.unmodifiableSet(evUuids);
         WebPanels webPanels = WebPanels.getInstance();
         if (webPanels != null) webPanels.applySync(o);
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client != null) client.execute(() -> {
             EmotionWheelManager.getInstance().applySync(o);
             CosmeticCatalog.applySync(o);
@@ -319,7 +319,7 @@ public final class RemoteConfig {
      * on the client thread, so a block takes effect at once (no relog needed).
      */
     private void enforceBlocksAsync() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc == null) {
             return;
         }

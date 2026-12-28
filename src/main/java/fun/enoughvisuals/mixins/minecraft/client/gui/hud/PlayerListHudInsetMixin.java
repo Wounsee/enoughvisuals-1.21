@@ -1,12 +1,12 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.hud;
 
 import fun.enoughvisuals.systems.hud.HudTopInset;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.PlayerListHud;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerTabOverlay;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,20 +15,20 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(PlayerListHud.class)
+@Mixin(PlayerTabOverlay.class)
 public abstract class PlayerListHudInsetMixin {
 
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
     @Shadow
     @Nullable
-    private Text header;
+    private Component header;
 
     @Shadow
     @Nullable
-    private Text footer;
+    private Component footer;
 
     /**
      * Reproduces the vertical layout of the vanilla list — header block, then
@@ -37,14 +37,14 @@ public abstract class PlayerListHudInsetMixin {
      * column and width maths.
      */
     @Inject(method = "render", at = @At("HEAD"))
-    private void enough$reportOccupiedHeight(DrawContext context, int scaledWindowWidth,
+    private void enough$reportOccupiedHeight(GuiGraphics context, int scaledWindowWidth,
                                              Scoreboard scoreboard,
-                                             @Nullable ScoreboardObjective objective,
+                                             @Nullable Objective objective,
                                              CallbackInfo ci) {
-        if (client.getNetworkHandler() == null) {
+        if (minecraft.getConnection() == null) {
             return;
         }
-        int entries = client.getNetworkHandler().getListedPlayerListEntries().size();
+        int entries = minecraft.getConnection().getListedOnlinePlayers().size();
         if (entries <= 0) {
             return;
         }
@@ -57,11 +57,11 @@ public abstract class PlayerListHudInsetMixin {
         int wrapWidth = scaledWindowWidth - 50;
         float bottom = 10f;
         if (header != null) {
-            bottom += client.textRenderer.wrapLines(header, wrapWidth).size() * 9 + 1;
+            bottom += minecraft.font.split(header, wrapWidth).size() * 9 + 1;
         }
         bottom += rows * 9;
         if (footer != null) {
-            bottom += 1 + client.textRenderer.wrapLines(footer, wrapWidth).size() * 9;
+            bottom += 1 + minecraft.font.split(footer, wrapWidth).size() * 9;
         }
         HudTopInset.reportPlayerListBottom(bottom);
     }

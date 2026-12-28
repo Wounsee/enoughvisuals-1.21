@@ -3,11 +3,10 @@ package fun.enoughvisuals.mixins.minecraft.client.gui.screen;
 import fun.enoughvisuals.systems.modules.modules.utils.LockSlot;
 import fun.enoughvisuals.systems.modules.modules.visual.Cooldowns;
 import fun.enoughvisuals.systems.modules.modules.visual.MouseParticles;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,15 +15,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(HandledScreen.class)
+@Mixin(AbstractContainerScreen.class)
 public abstract class HandledScreenMixin {
 
     @Shadow
-    protected Slot focusedSlot;
+    protected Slot hoveredSlot;
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$renderCooldowns(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        Cooldowns.renderInventoryOverlay(context, delta, (HandledScreen<?>) (Object) this);
+    private void enough$renderCooldowns(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        Cooldowns.renderInventoryOverlay(context, delta, (AbstractContainerScreen<?>) (Object) this);
         MouseParticles.renderScreen(context, mouseX, mouseY, delta);
     }
 
@@ -34,7 +33,7 @@ public abstract class HandledScreenMixin {
         if (module != null && module.isEnabled() && button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
 
             // Получаем настоящий индекс
-            int trueIndex = module.getTruePlayerSlotIndex(this.focusedSlot);
+            int trueIndex = module.getTruePlayerSlotIndex(this.hoveredSlot);
 
             if (trueIndex != -1) {
                 module.toggleLock(trueIndex);
@@ -44,32 +43,32 @@ public abstract class HandledScreenMixin {
     }
 
     // Рисуем красный оверлей на заблокированных слотах
-    @Inject(method = "drawSlot", at = @At("TAIL"))
-    private void onDrawSlot(DrawContext context, Slot slot, CallbackInfo ci) {
+    @Inject(method = "renderSlot", at = @At("TAIL"))
+    private void onDrawSlot(GuiGraphics context, Slot slot, CallbackInfo ci) {
         LockSlot module = LockSlot.getInstance();
         boolean isLocked = false;
         if (module != null && module.isEnabled()) {
             int trueIndex = module.getTruePlayerSlotIndex(slot);
             if (trueIndex != -1 && module.isLocked(trueIndex)) {
-                context.getMatrices().push();
-                context.getMatrices().translate(0, 0, 300f); // Рисуем поверх предмета в креативе
+                context.pose().pushPose();
+                context.pose().translate(0, 0, 300f); // Рисуем поверх предмета в креативе
                 context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x60FF0000);
-                context.getMatrices().pop();
+                context.pose().popPose();
                 isLocked = true;
             }
         }
 
         if (!isLocked) {
-            net.minecraft.item.ItemStack stack = slot.getStack();
+            net.minecraft.world.item.ItemStack stack = slot.getItem();
             if (stack != null && !stack.isEmpty()) {
                 fun.enoughvisuals.systems.modules.modules.utils.HealingHelper healingHelper = fun.enoughvisuals.systems.modules.modules.utils.HealingHelper.getInstance();
                 if (healingHelper != null && healingHelper.isEnabled()) {
                     int color = healingHelper.colorForStack(stack);
                     if ((color & 0xFF000000) != 0) {
-                        context.getMatrices().push();
-                        context.getMatrices().translate(0, 0, 300f);
+                        context.pose().pushPose();
+                        context.pose().translate(0, 0, 300f);
                         context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-                        context.getMatrices().pop();
+                        context.pose().popPose();
                     }
                 }
 
@@ -77,27 +76,27 @@ public abstract class HandledScreenMixin {
                 if (maceIndicator != null && maceIndicator.isEnabled()) {
                     int color = maceIndicator.colorForStack(stack);
                     if ((color & 0xFF000000) != 0) {
-                        context.getMatrices().push();
-                        context.getMatrices().translate(0, 0, 300f);
+                        context.pose().pushPose();
+                        context.pose().translate(0, 0, 300f);
                         context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-                        context.getMatrices().pop();
+                        context.pose().popPose();
                     }
                 }
             }
         }
     }
 
-    @Inject(method = "drawMouseoverTooltip", at = @At("HEAD"), cancellable = true)
-    private void enough$suppressShulkerVanillaTooltip(DrawContext context, int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "renderTooltip", at = @At("HEAD"), cancellable = true)
+    private void enough$suppressShulkerVanillaTooltip(GuiGraphics context, int mouseX, int mouseY, CallbackInfo ci) {
         fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview module = fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview.getInstance();
         if (module == null || !module.isEnabled() || !module.shouldShow()) {
             return;
         }
-        if (focusedSlot == null) {
+        if (hoveredSlot == null) {
             return;
         }
-        net.minecraft.item.ItemStack stack = focusedSlot.getStack();
-        net.minecraft.component.type.ContainerComponent container = module.extractContainer(stack);
+        net.minecraft.world.item.ItemStack stack = hoveredSlot.getItem();
+        net.minecraft.world.item.component.ItemContainerContents container = module.extractContainer(stack);
         if (container == null) {
             return;
         }
@@ -105,16 +104,16 @@ public abstract class HandledScreenMixin {
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$drawShulkerPreview(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void enough$drawShulkerPreview(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview module = fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview.getInstance();
         if (module == null || !module.isEnabled() || !module.shouldShow()) {
             return;
         }
-        if (focusedSlot == null) {
+        if (hoveredSlot == null) {
             return;
         }
-        net.minecraft.item.ItemStack stack = focusedSlot.getStack();
-        net.minecraft.component.type.ContainerComponent container = module.extractContainer(stack);
+        net.minecraft.world.item.ItemStack stack = hoveredSlot.getItem();
+        net.minecraft.world.item.component.ItemContainerContents container = module.extractContainer(stack);
         if (container == null) {
             return;
         }
@@ -123,12 +122,12 @@ public abstract class HandledScreenMixin {
 
     // Отрисовка текстовой подсказки на экране
     @Inject(method = "render", at = @At("TAIL"))
-    private void onRender(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void onRender(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         LockSlot module = LockSlot.getInstance();
         if (module != null && module.isEnabled()) {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             String text = "§fНажми §eСКМ §fпо слоту, чтобы заблокировать его";
-            context.drawTextWithShadow(mc.textRenderer, text, 515, 220, 0xFFFFFFFF);
+            context.drawString(mc.font, text, 515, 220, 0xFFFFFFFF);
         }
     }
 }

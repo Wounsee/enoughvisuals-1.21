@@ -1,14 +1,14 @@
 package fun.enoughvisuals.ui.screen;
 
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 public final class EmotionWheelScreen extends Screen {
-    public EmotionWheelScreen() { super(Text.empty()); }
+    public EmotionWheelScreen() { super(Component.empty()); }
 
     @Override
     protected void init() {
@@ -17,7 +17,7 @@ public final class EmotionWheelScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         // Screen initialization unlocks the mouse; keep its coordinates for the
         // radial selector but hide the platform arrow in favour of our dot.
         hideNativeCursor();
@@ -26,7 +26,7 @@ public final class EmotionWheelScreen extends Screen {
         manager.render(context);
     }
 
-    @Override public boolean shouldPause() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
@@ -40,15 +40,15 @@ public final class EmotionWheelScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
-    @Override public void close() {
+    @Override public void onClose() {
         EmotionWheelManager.getInstance().cancelWheel();
-        super.close();
+        super.onClose();
     }
 
     private static void hideNativeCursor() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.getWindow() != null) {
-            GLFW.glfwSetInputMode(client.getWindow().getHandle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
+            GLFW.glfwSetInputMode(client.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
         }
     }
 }

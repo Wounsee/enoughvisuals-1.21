@@ -1,20 +1,19 @@
 package fun.enoughvisuals.systems.cosmetic.pulse;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.LightType;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 import java.util.Set;
 
@@ -43,7 +42,7 @@ public final class PulsePetWorldRenderer {
     private static final float FOLLOW_SPEED = 6.5f;
     private static final float TURN_SPEED = 5.0f;
 
-    private static Vec3d smoothedPos;
+    private static Vec3 smoothedPos;
     private static float smoothedYaw;
     private static long lastFrameNanos;
 
@@ -54,19 +53,19 @@ public final class PulsePetWorldRenderer {
     }
 
     private static void render(WorldRenderContext context) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientPlayerEntity player = client.player;
-        if (player == null || client.world == null || context.matrixStack() == null) return;
-        for (AbstractClientPlayerEntity owner : client.world.getPlayers()) {
-            renderPet(context, client, owner, owner.getUuid().equals(player.getUuid()));
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player == null || client.level == null || context.matrixStack() == null) return;
+        for (AbstractClientPlayer owner : client.level.players()) {
+            renderPet(context, client, owner, owner.getUUID().equals(player.getUUID()));
         }
     }
 
-    private static void renderPet(WorldRenderContext context, MinecraftClient client,
-                                  AbstractClientPlayerEntity player, boolean local) {
+    private static void renderPet(WorldRenderContext context, Minecraft client,
+                                  AbstractClientPlayer player, boolean local) {
         if (player.isInvisible() || player.isSpectator()) return;
 
-        CosmeticCatalog.Entry pet = CosmeticCatalog.pulseEquipped(player.getUuid(), CosmeticCatalog.Kind.PET);
+        CosmeticCatalog.Entry pet = CosmeticCatalog.pulseEquipped(player.getUUID(), CosmeticCatalog.Kind.PET);
         if (pet == null || !pet.isPulse()) {
             if (local) smoothedPos = null;
             return;
@@ -75,11 +74,11 @@ public final class PulsePetWorldRenderer {
         boolean shoulder = SHOULDER_PETS.contains(
                 pet.name() == null ? "" : pet.name().trim().toLowerCase(Locale.ROOT));
 
-        float tickDelta = context.tickCounter() == null ? 1f : context.tickCounter().getTickDelta(false);
-        Vec3d position = player.getLerpedPos(tickDelta);
-        Vec3d camera = client.gameRenderer.getCamera().getPos();
+        float tickDelta = context.tickCounter() == null ? 1f : context.tickCounter().getGameTimeDeltaPartialTick(false);
+        Vec3 position = player.getPosition(tickDelta);
+        Vec3 camera = client.gameRenderer.getMainCamera().getPosition();
         float seconds = (float) ((System.nanoTime() - START_NANOS) / 1.0e9);
-        float bob = BOB_AMPLITUDE * (1f + MathHelper.sin(seconds * BOB_SPEED));
+        float bob = BOB_AMPLITUDE * (1f + Mth.sin(seconds * BOB_SPEED));
         // Pulse models carry a baked displacement from their root pivot, so the measured
         // box is what has to be placed rather than the model origin.
         float x = (shoulder ? SHOULDER_SIDE_OFFSET : SIDE_OFFSET) - (bounds == null ? 0f : bounds.centerX());
@@ -90,45 +89,45 @@ public final class PulsePetWorldRenderer {
 
         // Chase the anchor instead of being welded to the player: a small delay reads far
         // more alive than a rigid attachment.
-        float targetYaw = player.getLerpedYaw(tickDelta);
+        float targetYaw = player.getYRot(tickDelta);
         double radians = Math.toRadians(-targetYaw);
         double sin = Math.sin(radians);
         double cos = Math.cos(radians);
-        Vec3d anchor = position.add(x * cos + z * sin, y, -x * sin + z * cos);
+        Vec3 anchor = position.add(x * cos + z * sin, y, -x * sin + z * cos);
         float dt = local ? frameSeconds() : 0f;
-        Vec3d render = anchor;
+        Vec3 render = anchor;
         float renderYaw = targetYaw;
         if (local) {
-            if (smoothedPos == null || smoothedPos.squaredDistanceTo(anchor) > 64.0) {
+            if (smoothedPos == null || smoothedPos.distanceToSqr(anchor) > 64.0) {
                 smoothedPos = anchor;
                 smoothedYaw = targetYaw;
             } else {
                 smoothedPos = smoothedPos.lerp(anchor, catchUp(FOLLOW_SPEED, dt));
-                smoothedYaw = MathHelper.lerpAngleDegrees(catchUp(TURN_SPEED, dt), smoothedYaw, targetYaw);
+                smoothedYaw = Mth.rotLerp(catchUp(TURN_SPEED, dt), smoothedYaw, targetYaw);
             }
             render = smoothedPos;
             renderYaw = smoothedYaw;
         }
 
-        MatrixStack matrices = context.matrixStack();
-        matrices.push();
+        PoseStack matrices = context.matrixStack();
+        matrices.pushPose();
         try {
             matrices.translate(render.x - camera.x, render.y - camera.y, render.z - camera.z);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-renderYaw));
-            VertexConsumerProvider consumers = context.consumers();
+            matrices.mulPose(Axis.YP.rotationDegrees(-renderYaw));
+            MultiBufferSource consumers = context.consumers();
             if (consumers == null) return;
             PulseCosmeticBridge.renderPet(pet.pulseId(), matrices, consumers,
-                    light(client, position), player.isGliding(), player.isSwimming(),
-                    player.isSneaking(), isMoving(player), seconds);
+                    light(client, position), player.isFallFlying(), player.isSwimming(),
+                    player.isShiftKeyDown(), isMoving(player), seconds);
         } catch (RuntimeException ignored) {
         } finally {
-            matrices.pop();
+            matrices.popPose();
         }
     }
 
     /** Frame-rate independent catch-up factor for an exponential follow. */
     private static float catchUp(float speed, float dt) {
-        return MathHelper.clamp(1f - (float) Math.exp(-speed * dt), 0f, 1f);
+        return Mth.clamp(1f - (float) Math.exp(-speed * dt), 0f, 1f);
     }
 
     private static float frameSeconds() {
@@ -136,20 +135,20 @@ public final class PulsePetWorldRenderer {
         long previous = lastFrameNanos;
         lastFrameNanos = now;
         if (previous == 0L) return 1f / 60f;
-        return MathHelper.clamp((float) ((now - previous) / 1.0e9), 0f, 0.25f);
+        return Mth.clamp((float) ((now - previous) / 1.0e9), 0f, 0.25f);
     }
 
-    private static boolean isMoving(AbstractClientPlayerEntity player) {
-        double dx = player.getX() - player.prevX;
-        double dz = player.getZ() - player.prevZ;
+    private static boolean isMoving(AbstractClientPlayer player) {
+        double dx = player.getX() - player.xo;
+        double dz = player.getZ() - player.zo;
         return dx * dx + dz * dz >= MOVING_SPEED_SQ;
     }
 
-    private static int light(MinecraftClient client, Vec3d position) {
-        if (client.world == null) return LightmapTextureManager.MAX_LIGHT_COORDINATE;
-        BlockPos pos = BlockPos.ofFloored(position);
-        int block = client.world.getLightLevel(LightType.BLOCK, pos);
-        int sky = client.world.getLightLevel(LightType.SKY, pos);
-        return LightmapTextureManager.pack(block, sky);
+    private static int light(Minecraft client, Vec3 position) {
+        if (client.level == null) return LightTexture.FULL_BRIGHT;
+        BlockPos pos = BlockPos.containing(position);
+        int block = client.level.getBrightness(LightLayer.BLOCK, pos);
+        int sky = client.level.getBrightness(LightLayer.SKY, pos);
+        return LightTexture.pack(block, sky);
     }
 }

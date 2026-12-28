@@ -18,8 +18,8 @@ public class SpecBind extends Module {
 
     public static void onKey(int key) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || !INSTANCE.bind.isKey(key) || !ClientActionUtil.inGame()) return;
-        if (mc.player != null && mc.player.networkHandler != null) {
-            mc.player.networkHandler.sendChatMessage("!Спек");
+        if (mc.player != null && mc.player.connection != null) {
+            mc.player.connection.sendChat("!Спек");
         }
     }
 }

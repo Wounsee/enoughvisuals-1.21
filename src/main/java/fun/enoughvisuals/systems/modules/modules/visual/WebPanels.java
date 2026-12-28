@@ -1,7 +1,14 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -26,18 +33,17 @@ import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.render.WebPanelShaders;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.render.*;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
@@ -211,10 +217,10 @@ public class WebPanels extends Module {
             }
         }
         if (isMoving()) {
-            grabDist = MathHelper.clamp(grabDist + yOffset * 0.24, 1.2, 16.0);
+            grabDist = Mth.clamp(grabDist + yOffset * 0.24, 1.2, 16.0);
             return true;
         } else if (isHoveringContent()) {
-            forwardScroll(MathHelper.clamp(yOffset, -2.0, 2.0));
+            forwardScroll(Mth.clamp(yOffset, -2.0, 2.0));
             return true;
         }
         return false;
@@ -222,7 +228,7 @@ public class WebPanels extends Module {
 
     public boolean handleRotationKey(int key) {
         if (!isEnabled() || key != GLFW.GLFW_KEY_R || mc.getWindow() == null) return false;
-        long window = mc.getWindow().getHandle();
+        long window = mc.getWindow().getWindow();
         boolean mouseDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS
                 || GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         return rotatingPanel != null || mouseDown && rotationCandidate() != null;
@@ -231,7 +237,7 @@ public class WebPanels extends Module {
     /** Consumes Minecraft look deltas while LMB/RMB + R rotates the spatial panel. */
     public boolean rotateWithMouse(double yawDelta, double pitchDelta) {
         if (!isEnabled() || mc.getWindow() == null) return false;
-        long window = mc.getWindow().getHandle();
+        long window = mc.getWindow().getWindow();
         boolean left = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         boolean right = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         boolean rHeld = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
@@ -244,14 +250,14 @@ public class WebPanels extends Module {
 
         Panel panel = rotatingPanel;
         double yaw = Math.toRadians(-yawDelta * 0.15);
-        panel.targetRight = rotateAroundAxis(panel.targetRight, new Vec3d(0, 1, 0), yaw).normalize();
-        panel.targetUp = rotateAroundAxis(panel.targetUp, new Vec3d(0, 1, 0), yaw).normalize();
+        panel.targetRight = rotateAroundAxis(panel.targetRight, new Vec3(0, 1, 0), yaw).normalize();
+        panel.targetUp = rotateAroundAxis(panel.targetUp, new Vec3(0, 1, 0), yaw).normalize();
 
         double pitch = Math.toRadians(pitchDelta * 0.15);
-        Vec3d pitchedUp = rotateAroundAxis(panel.targetUp, panel.targetRight, pitch).normalize();
+        Vec3 pitchedUp = rotateAroundAxis(panel.targetUp, panel.targetRight, pitch).normalize();
         if (pitchedUp.y > 0.12) panel.targetUp = pitchedUp;
         panel.targetUp = panel.targetUp
-                .subtract(panel.targetRight.multiply(panel.targetUp.dotProduct(panel.targetRight)))
+                .subtract(panel.targetRight.scale(panel.targetUp.dot(panel.targetRight)))
                 .normalize();
         return true;
     }
@@ -290,13 +296,13 @@ public class WebPanels extends Module {
         return true;
     }
 
-    private static Vec3d rotateAroundAxis(Vec3d vector, Vec3d axis, double angle) {
-        Vec3d normalizedAxis = axis.normalize();
+    private static Vec3 rotateAroundAxis(Vec3 vector, Vec3 axis, double angle) {
+        Vec3 normalizedAxis = axis.normalize();
         double cosine = Math.cos(angle);
         double sine = Math.sin(angle);
-        return vector.multiply(cosine)
-                .add(normalizedAxis.crossProduct(vector).multiply(sine))
-                .add(normalizedAxis.multiply(normalizedAxis.dotProduct(vector) * (1.0 - cosine)));
+        return vector.scale(cosine)
+                .add(normalizedAxis.cross(vector).scale(sine))
+                .add(normalizedAxis.scale(normalizedAxis.dot(vector) * (1.0 - cosine)));
     }
 
     public boolean isHoveringContent() {
@@ -369,7 +375,7 @@ public class WebPanels extends Module {
     /** Applies other users' same-server panel metadata and asynchronously uploads changed JPEG frames. */
     public void applySync(JsonObject root) {
         if (!isEnabled() || !showOtherScreens.get()) {
-            MinecraftClient client = MinecraftClient.getInstance();
+            Minecraft client = Minecraft.getInstance();
             if (client != null) client.execute(this::clearRemotePanels);
             return;
         }
@@ -416,7 +422,7 @@ public class WebPanels extends Module {
             } catch (Exception ignored) {
             }
         }
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client != null) client.execute(() -> applyRemoteMetadata(updates));
     }
 
@@ -441,9 +447,9 @@ public class WebPanels extends Module {
             panel.targetCenter = update.center();
             panel.targetRight = update.right().normalize();
             panel.targetUp = update.up().normalize();
-            panel.targetHalfW = MathHelper.clamp(update.halfW(), MIN_HW, MAX_HW);
-            panel.targetHalfH = MathHelper.clamp(update.halfH(), MIN_HH, MAX_HH);
-            panel.remoteCurve = MathHelper.clamp(update.curve(), 0.0, 0.5);
+            panel.targetHalfW = Mth.clamp(update.halfW(), MIN_HW, MAX_HW);
+            panel.targetHalfH = Mth.clamp(update.halfH(), MIN_HH, MAX_HH);
+            panel.remoteCurve = Mth.clamp(update.curve(), 0.0, 0.5);
             panel.url = update.url();
             List<String> tabUrls = update.tabs().isEmpty() ? List.of(update.url()) : update.tabs();
             boolean tabsChanged = panel.tabs.size() != tabUrls.size();
@@ -464,7 +470,7 @@ public class WebPanels extends Module {
                     panel.tabs.get(i).visualWidth = width;
                 }
             }
-            panel.activeTab = MathHelper.clamp(update.activeTab(), 0, Math.max(0, panel.tabs.size() - 1));
+            panel.activeTab = Mth.clamp(update.activeTab(), 0, Math.max(0, panel.tabs.size() - 1));
             panel.lastRemoteSeenMs = System.currentTimeMillis();
         }
         List<String> stale = new ArrayList<>();
@@ -486,7 +492,7 @@ public class WebPanels extends Module {
                 image = NativeImage.read(new ByteArrayInputStream(bytes));
                 NativeImage ready = image;
                 image = null;
-                MinecraftClient client = MinecraftClient.getInstance();
+                Minecraft client = Minecraft.getInstance();
                 if (client != null) client.execute(() -> registerRemoteFrame(client, key, revision, ready));
                 else ready.close();
             } catch (Exception ignored) {
@@ -497,7 +503,7 @@ public class WebPanels extends Module {
         });
     }
 
-    private void registerRemoteFrame(MinecraftClient client, String key, long revision, NativeImage image) {
+    private void registerRemoteFrame(Minecraft client, String key, long revision, NativeImage image) {
         if (revision <= knownRemoteFrames.getOrDefault(key, 0L)) {
             image.close();
             return;
@@ -507,12 +513,12 @@ public class WebPanels extends Module {
             image.close();
             return;
         }
-        Identifier textureId = Identifier.of("enough", "webpanels/remote_"
+        ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath("enough", "webpanels/remote_"
                 + Integer.toUnsignedString(key.hashCode(), 36));
-        if (panel.remoteTexture != null) client.getTextureManager().destroyTexture(panel.remoteTexture);
-        NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
+        if (panel.remoteTexture != null) client.getTextureManager().release(panel.remoteTexture);
+        DynamicTexture texture = new DynamicTexture(image);
         texture.setFilter(true, false);
-        client.getTextureManager().registerTexture(textureId, texture);
+        client.getTextureManager().register(textureId, texture);
         panel.remoteTexture = textureId;
         panel.remoteFrameRevision = revision;
         knownRemoteFrames.put(key, revision);
@@ -527,13 +533,13 @@ public class WebPanels extends Module {
     private void removeRemotePanel(String key) {
         Panel panel = remotePanels.remove(key);
         if (panel != null && panel.remoteTexture != null) {
-            MinecraftClient.getInstance().getTextureManager().destroyTexture(panel.remoteTexture);
+            Minecraft.getInstance().getTextureManager().release(panel.remoteTexture);
         }
         knownRemoteFrames.remove(key);
         loadingRemoteFrames.remove(key);
     }
 
-    private static JsonArray vectorJson(Vec3d vector) {
+    private static JsonArray vectorJson(Vec3 vector) {
         JsonArray array = new JsonArray();
         array.add(vector.x);
         array.add(vector.y);
@@ -541,9 +547,9 @@ public class WebPanels extends Module {
         return array;
     }
 
-    private static Vec3d vector(JsonArray array) {
-        if (array == null || array.size() != 3) return Vec3d.ZERO;
-        return new Vec3d(array.get(0).getAsDouble(), array.get(1).getAsDouble(), array.get(2).getAsDouble());
+    private static Vec3 vector(JsonArray array) {
+        if (array == null || array.size() != 3) return Vec3.ZERO;
+        return new Vec3(array.get(0).getAsDouble(), array.get(1).getAsDouble(), array.get(2).getAsDouble());
     }
 
     private static String normalizeRemoteKey(String value) {
@@ -622,7 +628,7 @@ public class WebPanels extends Module {
             p.addressSelectAll = true;
             p.addressCursor = p.addressDraft.length();
         } else if (key == GLFW.GLFW_KEY_V && (mods & GLFW.GLFW_MOD_CONTROL) != 0) {
-            String clipboard = mc.keyboard.getClipboard();
+            String clipboard = mc.keyboardHandler.getClipboard();
             if (clipboard != null && !clipboard.isEmpty()) insertAddressText(p, clipboard);
         } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
             if (p.addressSelectAll) {
@@ -684,7 +690,7 @@ public class WebPanels extends Module {
 
     @Override
     public void onEnable() {
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             setEnabled(false);
             return;
         }
@@ -730,18 +736,18 @@ public class WebPanels extends Module {
             return;
         }
         WebBrowserBridge.requestInit();
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d fwd = mc.player.getRotationVec(1.0F).normalize();
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 fwd = mc.player.getViewVector(1.0F).normalize();
         Panel p = new Panel();
         p.id = nextId++;
-        p.center = eye.add(fwd.multiply(3.2));
+        p.center = eye.add(fwd.scale(3.2));
         p.targetCenter = p.center;
-        Vec3d worldUp = new Vec3d(0, 1, 0);
-        p.right = fwd.crossProduct(worldUp).normalize();
-        if (p.right.lengthSquared() < 1e-6) {
-            p.right = new Vec3d(1, 0, 0);
+        Vec3 worldUp = new Vec3(0, 1, 0);
+        p.right = fwd.cross(worldUp).normalize();
+        if (p.right.lengthSqr() < 1e-6) {
+            p.right = new Vec3(1, 0, 0);
         }
-        p.up = p.right.crossProduct(fwd).normalize();
+        p.up = p.right.cross(fwd).normalize();
         p.targetRight = p.right;
         p.targetUp = p.up;
         p.halfW = p.targetHalfW = 1.20;
@@ -766,7 +772,7 @@ public class WebPanels extends Module {
 
     private Tab activeTab(Panel p) {
         if (p.tabs.isEmpty()) p.tabs.add(new Tab(defaultUrl.get()));
-        p.activeTab = MathHelper.clamp(p.activeTab, 0, p.tabs.size() - 1);
+        p.activeTab = Mth.clamp(p.activeTab, 0, p.tabs.size() - 1);
         return p.tabs.get(p.activeTab);
     }
 
@@ -867,13 +873,13 @@ public class WebPanels extends Module {
 
     private void releaseGameplayMovementKeys() {
         if (mc.options == null) return;
-        mc.options.forwardKey.setPressed(false);
-        mc.options.backKey.setPressed(false);
-        mc.options.leftKey.setPressed(false);
-        mc.options.rightKey.setPressed(false);
-        mc.options.jumpKey.setPressed(false);
-        mc.options.sneakKey.setPressed(false);
-        mc.options.sprintKey.setPressed(false);
+        mc.options.keyUp.setDown(false);
+        mc.options.keyDown.setDown(false);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyRight.setDown(false);
+        mc.options.keyJump.setDown(false);
+        mc.options.keyShift.setDown(false);
+        mc.options.keySprint.setDown(false);
     }
 
     private void cancelAddressEdit(Panel p) {
@@ -913,17 +919,17 @@ public class WebPanels extends Module {
         if (MinecraftVirtualCamera.isRenderingVirtualView()) return;
         if (instance == null || !instance.isEnabled()
                 || instance.panels.isEmpty() && instance.remotePanels.isEmpty()) return;
-        if (mc.player == null || mc.world == null || context.camera() == null || context.matrixStack() == null) return;
+        if (mc.player == null || mc.level == null || context.camera() == null || context.matrixStack() == null) return;
         instance.renderPanels(context);
     }
 
     private void renderPanels(WorldRenderContext context) {
-        Vec3d cam = context.camera().getPos();
-        float tickDelta = context.tickCounter() != null ? context.tickCounter().getTickDelta(true) : 1f;
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d look = mc.player.getRotationVec(tickDelta).normalize();
+        Vec3 cam = context.camera().getPosition();
+        float tickDelta = context.tickCounter() != null ? context.tickCounter().getGameTimeDeltaPartialTick(true) : 1f;
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 look = mc.player.getViewVector(tickDelta).normalize();
         long now = System.nanoTime();
-        float frameDt = MathHelper.clamp((now - lastFrameNanos) / 1_000_000_000f, 1f / 240f, 0.05f);
+        float frameDt = Mth.clamp((now - lastFrameNanos) / 1_000_000_000f, 1f / 240f, 0.05f);
         lastFrameNanos = now;
         for (Panel p : panels) {
             animatePanel(p, frameDt);
@@ -936,7 +942,7 @@ public class WebPanels extends Module {
         handleInput(eye, look);
         updateSharedPanelSnapshot();
 
-        Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
+        Matrix4f matrix = context.matrixStack().last().pose();
         Matrix4f proj = context.projectionMatrix();
 
         // Upkeep MCEF browsers and pump message loop
@@ -995,11 +1001,11 @@ public class WebPanels extends Module {
                         double hh = p.halfH * scale;
                         WebPanelShaders.useBlur((float) (hw * 2.0), (float) (hh * 2.0),
                                 (float) smartCorner(hw, hh));
-                        BufferBuilder blurBuf = Tessellator.getInstance().begin(
-                                VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                        BufferBuilder blurBuf = Tesselator.getInstance().begin(
+                                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                         drawCurvedFrostedBlur(blurBuf, matrix, proj, cam, p);
-                        BuiltBuffer builtBlur = blurBuf.endNullable();
-                        if (builtBlur != null) BufferRenderer.drawWithGlobalProgram(builtBlur);
+                        MeshData builtBlur = blurBuf.build();
+                        if (builtBlur != null) BufferUploader.drawWithShader(builtBlur);
                     }
                 }
             }
@@ -1030,16 +1036,16 @@ public class WebPanels extends Module {
             }
 
             // 3. Independent controls and loading ornaments.
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-            BufferBuilder colorBuf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+            RenderSystem.setShader(CoreShaders.POSITION_COLOR);
+            BufferBuilder colorBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             for (Panel p : visiblePanels) {
                 if (p.anim > 0.01f && p.renderVisible) {
                     drawPanelChrome(colorBuf, matrix, cam, p);
                 }
             }
-            BuiltBuffer builtColor = colorBuf.endNullable();
+            MeshData builtColor = colorBuf.build();
             if (builtColor != null) {
-                BufferRenderer.drawWithGlobalProgram(builtColor);
+                BufferUploader.drawWithShader(builtColor);
             }
 
             // 4. Chromium content uses the same analytic SDF mask as the shell.
@@ -1059,11 +1065,11 @@ public class WebPanels extends Module {
                     GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
                     GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
 
-                    BufferBuilder texBuf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                    BufferBuilder texBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                     drawContent(texBuf, matrix, cam, p);
-                    BuiltBuffer builtTex = texBuf.endNullable();
+                    MeshData builtTex = texBuf.build();
                     if (builtTex != null) {
-                        BufferRenderer.drawWithGlobalProgram(builtTex);
+                        BufferUploader.drawWithShader(builtTex);
                     }
                 }
             }
@@ -1094,14 +1100,14 @@ public class WebPanels extends Module {
         });
     }
 
-    private void updateSpatialAudio(Panel panel, Vec3d listener, float frameDt) {
-        Vec3d offset = listener.subtract(panel.center);
-        double localU = MathHelper.clamp(offset.dotProduct(panel.right), -panel.halfW, panel.halfW);
-        double localV = MathHelper.clamp(offset.dotProduct(panel.up), -panel.halfH, panel.halfH);
-        Vec3d closest = panel.center.add(panel.right.multiply(localU)).add(panel.up.multiply(localV));
+    private void updateSpatialAudio(Panel panel, Vec3 listener, float frameDt) {
+        Vec3 offset = listener.subtract(panel.center);
+        double localU = Mth.clamp(offset.dot(panel.right), -panel.halfW, panel.halfW);
+        double localV = Mth.clamp(offset.dot(panel.up), -panel.halfH, panel.halfH);
+        Vec3 closest = panel.center.add(panel.right.scale(localU)).add(panel.up.scale(localV));
         double distance = listener.distanceTo(closest);
 
-        double remaining = MathHelper.clamp(1.0 - distance / AUDIO_MAX_DISTANCE, 0.0, 1.0);
+        double remaining = Mth.clamp(1.0 - distance / AUDIO_MAX_DISTANCE, 0.0, 1.0);
         double targetGain = remaining * remaining * (3.0 - 2.0 * remaining);
         double smoothing = 1.0 - Math.exp(-10.0 * frameDt);
         panel.audioGain += (targetGain - panel.audioGain) * smoothing;
@@ -1115,19 +1121,19 @@ public class WebPanels extends Module {
         }
     }
 
-    private void updatePanelVisibility(WorldRenderContext context, Panel panel, Vec3d eye) {
+    private void updatePanelVisibility(WorldRenderContext context, Panel panel, Vec3 eye) {
         if (panel.closing || panel.anim <= 0.005f) {
             panel.geometryVisible = false;
             panel.renderVisible = false;
             return;
         }
         double radius = Math.sqrt(panel.halfW * panel.halfW + panel.halfH * panel.halfH) + 0.28;
-        if (eye.squaredDistanceTo(panel.center) > (24.0 + radius) * (24.0 + radius)) {
+        if (eye.distanceToSqr(panel.center) > (24.0 + radius) * (24.0 + radius)) {
             panel.geometryVisible = false;
             panel.renderVisible = false;
             return;
         }
-        Box bounds = new Box(
+        AABB bounds = new AABB(
                 panel.center.x - radius, panel.center.y - radius, panel.center.z - radius,
                 panel.center.x + radius, panel.center.y + radius, panel.center.z + radius);
         if (context.frustum() != null && !context.frustum().isVisible(bounds)) {
@@ -1152,22 +1158,22 @@ public class WebPanels extends Module {
         panel.renderVisible = panel.notOccluded;
     }
 
-    private boolean panelHasLineOfSight(Panel panel, Vec3d eye) {
+    private boolean panelHasLineOfSight(Panel panel, Vec3 eye) {
         double u = panel.halfW * 0.78;
         double v = panel.halfH * 0.78;
         return clearLineOfSight(eye, panel.center)
-                || clearLineOfSight(eye, panel.center.add(panel.right.multiply(u)).add(panel.up.multiply(v)))
-                || clearLineOfSight(eye, panel.center.subtract(panel.right.multiply(u)).add(panel.up.multiply(v)))
-                || clearLineOfSight(eye, panel.center.add(panel.right.multiply(u)).subtract(panel.up.multiply(v)))
-                || clearLineOfSight(eye, panel.center.subtract(panel.right.multiply(u)).subtract(panel.up.multiply(v)));
+                || clearLineOfSight(eye, panel.center.add(panel.right.scale(u)).add(panel.up.scale(v)))
+                || clearLineOfSight(eye, panel.center.subtract(panel.right.scale(u)).add(panel.up.scale(v)))
+                || clearLineOfSight(eye, panel.center.add(panel.right.scale(u)).subtract(panel.up.scale(v)))
+                || clearLineOfSight(eye, panel.center.subtract(panel.right.scale(u)).subtract(panel.up.scale(v)));
     }
 
-    private boolean clearLineOfSight(Vec3d eye, Vec3d target) {
-        HitResult hit = mc.world.raycast(new RaycastContext(
-                eye, target, RaycastContext.ShapeType.VISUAL,
-                RaycastContext.FluidHandling.NONE, mc.player));
+    private boolean clearLineOfSight(Vec3 eye, Vec3 target) {
+        HitResult hit = mc.level.clip(new ClipContext(
+                eye, target, ClipContext.Block.VISUAL,
+                ClipContext.Fluid.NONE, mc.player));
         return hit.getType() == HitResult.Type.MISS
-                || eye.squaredDistanceTo(hit.getPos()) + 0.04 >= eye.squaredDistanceTo(target);
+                || eye.distanceToSqr(hit.getLocation()) + 0.04 >= eye.distanceToSqr(target);
     }
 
     private void updateBrowserVisibility(Panel panel, boolean panelVisible) {
@@ -1184,7 +1190,7 @@ public class WebPanels extends Module {
     private int panelTextureId(Panel panel) {
         if (panel.remoteTexture != null) {
             AbstractTexture texture = mc.getTextureManager().getTexture(panel.remoteTexture);
-            return texture == null ? 0 : texture.getGlId();
+            return texture == null ? 0 : texture.getId();
         }
         return panel.browser == null ? 0 : WebBrowserBridge.textureId(panel.browser);
     }
@@ -1265,7 +1271,7 @@ public class WebPanels extends Module {
             // corrective encodes, then reuses the learned quality next frame.
             for (int attempt = 0; attempt < 2 && bytes.length > MAX_SHARED_FRAME_BYTES; attempt++) {
                 float ratio = MAX_SHARED_FRAME_BYTES / (float) bytes.length;
-                adaptiveQuality *= MathHelper.clamp(ratio * 0.96f, 0.45f, 0.92f);
+                adaptiveQuality *= Mth.clamp(ratio * 0.96f, 0.45f, 0.92f);
                 adaptiveQuality = Math.max(0.22f, adaptiveQuality);
                 bytes = encodeJpeg(image, adaptiveQuality);
             }
@@ -1290,7 +1296,7 @@ public class WebPanels extends Module {
                 ImageWriteParam params = writer.getDefaultWriteParam();
                 if (params.canWriteCompressed()) {
                     params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                    params.setCompressionQuality(MathHelper.clamp(quality, 0.0f, 1.0f));
+                    params.setCompressionQuality(Mth.clamp(quality, 0.0f, 1.0f));
                 }
                 writer.write(null, new IIOImage(image, null, null), params);
             } finally {
@@ -1329,13 +1335,13 @@ public class WebPanels extends Module {
         float targetAnim = p.closing ? 0f : 1f;
         p.animVelocity += (targetAnim - p.anim) * 150f * dt;
         p.animVelocity *= (float) Math.exp(-17f * dt);
-        p.anim = MathHelper.clamp(p.anim + p.animVelocity * dt, 0f, 1.035f);
+        p.anim = Mth.clamp(p.anim + p.animVelocity * dt, 0f, 1.035f);
 
         double moveStiffness = grabbed == p && grabMode == 1 ? 125.0 : 92.0;
         double moveDamping = grabbed == p && grabMode == 1 ? 17.5 : 16.0;
-        p.moveVelocity = p.moveVelocity.add(p.targetCenter.subtract(p.center).multiply(moveStiffness * dt));
-        p.moveVelocity = p.moveVelocity.multiply(Math.exp(-moveDamping * dt));
-        p.center = p.center.add(p.moveVelocity.multiply(dt));
+        p.moveVelocity = p.moveVelocity.add(p.targetCenter.subtract(p.center).scale(moveStiffness * dt));
+        p.moveVelocity = p.moveVelocity.scale(Math.exp(-moveDamping * dt));
+        p.center = p.center.add(p.moveVelocity.scale(dt));
 
         double sizeStiffness = grabbed == p && grabMode == 2 ? 145.0 : 105.0;
         double sizeDamping = grabbed == p && grabMode == 2 ? 18.5 : 17.0;
@@ -1350,7 +1356,7 @@ public class WebPanels extends Module {
         double orientationBlend = 1.0 - Math.exp(-((grabbed == p || rotatingPanel == p) ? 15.0 : 10.0) * dt);
         p.right = p.right.lerp(p.targetRight, orientationBlend).normalize();
         p.up = p.up.lerp(p.targetUp, orientationBlend);
-        p.up = p.up.subtract(p.right.multiply(p.up.dotProduct(p.right))).normalize();
+        p.up = p.up.subtract(p.right.scale(p.up.dot(p.right))).normalize();
 
         float barTarget = p.hoveredRegion == 1 || p.hoveredRegion == 3
                 || (grabbed == p && grabMode == 1) || rotatingPanel == p ? 1f : 0f;
@@ -1442,9 +1448,9 @@ public class WebPanels extends Module {
         p.browser = null;
     }
 
-    private void drawCurvedFrostedBlur(BufferBuilder buffer, Matrix4f m, Matrix4f proj, Vec3d cam, Panel p) {
-        Vec3d c = p.center.subtract(cam);
-        Vec3d n = p.right.crossProduct(p.up).normalize();
+    private void drawCurvedFrostedBlur(BufferBuilder buffer, Matrix4f m, Matrix4f proj, Vec3 cam, Panel p) {
+        Vec3 c = p.center.subtract(cam);
+        Vec3 n = p.right.cross(p.up).normalize();
         float a = ease(p.anim);
         double scale = 0.88 + 0.12 * a;
         double hw = p.halfW * scale;
@@ -1464,9 +1470,9 @@ public class WebPanels extends Module {
         }
     }
 
-    private void drawContent(BufferBuilder buffer, Matrix4f m, Vec3d cam, Panel p) {
-        Vec3d c = p.center.subtract(cam);
-        Vec3d n = p.right.crossProduct(p.up).normalize();
+    private void drawContent(BufferBuilder buffer, Matrix4f m, Vec3 cam, Panel p) {
+        Vec3 c = p.center.subtract(cam);
+        Vec3 n = p.right.cross(p.up).normalize();
         float a = ease(p.anim);
         double scale = 0.88 + 0.12 * a;
         double hw = p.halfW * scale;
@@ -1486,8 +1492,8 @@ public class WebPanels extends Module {
         }
     }
 
-    private void handleInput(Vec3d eye, Vec3d look) {
-        long win = mc.getWindow().getHandle();
+    private void handleInput(Vec3 eye, Vec3 look) {
+        long win = mc.getWindow().getWindow();
         boolean left = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         boolean right = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         boolean rHeld = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
@@ -1514,22 +1520,22 @@ public class WebPanels extends Module {
         if (grabbed != null && grabHeld && !grabbed.closing) {
             double[] h = hitPlane(grabbed, eye, look, true);
             if (grabMode == 2 && h != null) {
-                grabbed.targetHalfW = MathHelper.clamp(Math.abs(h[0]), MIN_HW, MAX_HW);
-                grabbed.targetHalfH = MathHelper.clamp(Math.abs(h[1]), MIN_HH, MAX_HH);
+                grabbed.targetHalfW = Mth.clamp(Math.abs(h[0]), MIN_HW, MAX_HW);
+                grabbed.targetHalfH = Mth.clamp(Math.abs(h[1]), MIN_HH, MAX_HH);
             } else if (grabMode == 1) {
-                Vec3d grabbedPoint = eye.add(look.multiply(grabDist));
-                Vec3d normal = eye.subtract(grabbedPoint).normalize();
-                Vec3d newRight = new Vec3d(0, 1, 0).crossProduct(normal);
-                if (newRight.lengthSquared() < 1e-6) newRight = grabbed.targetRight;
+                Vec3 grabbedPoint = eye.add(look.scale(grabDist));
+                Vec3 normal = eye.subtract(grabbedPoint).normalize();
+                Vec3 newRight = new Vec3(0, 1, 0).cross(normal);
+                if (newRight.lengthSqr() < 1e-6) newRight = grabbed.targetRight;
                 newRight = newRight.normalize();
-                Vec3d newUp = normal.crossProduct(newRight).normalize();
+                Vec3 newUp = normal.cross(newRight).normalize();
                 grabbed.targetRight = newRight;
                 grabbed.targetUp = newUp;
                 double[] curved = curvedLocal(grabbed, grabLocalU);
                 grabbed.targetCenter = grabbedPoint
-                        .subtract(newRight.multiply(curved[0]))
-                        .subtract(newUp.multiply(grabLocalV))
-                        .subtract(normal.multiply(curved[1]))
+                        .subtract(newRight.scale(curved[0]))
+                        .subtract(newUp.scale(grabLocalV))
+                        .subtract(normal.scale(curved[1]))
                         .add(0.0, grabVerticalOffset, 0.0);
             }
         } else {
@@ -1595,7 +1601,7 @@ public class WebPanels extends Module {
                     grabbed = p;
                     grabMode = 1;
                     grabButton = pressButton;
-                    Vec3d hitWorld = panelPoint(p, h[0], h[1]);
+                    Vec3 hitWorld = panelPoint(p, h[0], h[1]);
                     grabDist = hitWorld.distanceTo(eye);
                     grabLocalU = h[0];
                     grabLocalV = h[1];
@@ -1670,25 +1676,25 @@ public class WebPanels extends Module {
         if (focusedPanel == panel) exitFocus();
     }
 
-    private double[] hit(Panel p, Vec3d eye, Vec3d look) {
+    private double[] hit(Panel p, Vec3 eye, Vec3 look) {
         if (!isFrontFacing(p, eye)) return null;
         return hitPlane(p, eye, look, false);
     }
 
-    private static boolean isFrontFacing(Panel p, Vec3d eye) {
-        Vec3d normal = p.right.crossProduct(p.up).normalize();
-        return eye.subtract(p.center).dotProduct(normal) > 0.0;
+    private static boolean isFrontFacing(Panel p, Vec3 eye) {
+        Vec3 normal = p.right.cross(p.up).normalize();
+        return eye.subtract(p.center).dot(normal) > 0.0;
     }
 
-    private double[] hitPlane(Panel p, Vec3d eye, Vec3d look, boolean unbounded) {
-        Vec3d n = p.right.crossProduct(p.up).normalize();
-        Vec3d origin = eye.subtract(p.center);
-        double ox = origin.dotProduct(p.right);
-        double oy = origin.dotProduct(p.up);
-        double oz = origin.dotProduct(n);
-        double dx = look.dotProduct(p.right);
-        double dy = look.dotProduct(p.up);
-        double dz = look.dotProduct(n);
+    private double[] hitPlane(Panel p, Vec3 eye, Vec3 look, boolean unbounded) {
+        Vec3 n = p.right.cross(p.up).normalize();
+        Vec3 origin = eye.subtract(p.center);
+        double ox = origin.dot(p.right);
+        double oy = origin.dot(p.up);
+        double oz = origin.dot(n);
+        double dx = look.dot(p.right);
+        double dy = look.dot(p.up);
+        double dz = look.dot(n);
 
         double angle = curveAngle(p);
         double t;
@@ -1774,7 +1780,7 @@ public class WebPanels extends Module {
     private static double controlScale(Panel p) {
         double widthScale = p.halfW / 1.20;
         double heightScale = p.halfH / 0.675;
-        return MathHelper.clamp(Math.sqrt(Math.max(0.01, widthScale * heightScale)), 0.72, 1.75);
+        return Mth.clamp(Math.sqrt(Math.max(0.01, widthScale * heightScale)), 0.72, 1.75);
     }
 
     private int region(Panel p, double lu, double lv) {
@@ -1831,9 +1837,9 @@ public class WebPanels extends Module {
         return -1;
     }
 
-    private void drawPanelChrome(BufferBuilder buf, Matrix4f m, Vec3d cam, Panel p) {
-        Vec3d c = p.center.subtract(cam);
-        Vec3d n = p.right.crossProduct(p.up).normalize();
+    private void drawPanelChrome(BufferBuilder buf, Matrix4f m, Vec3 cam, Panel p) {
+        Vec3 c = p.center.subtract(cam);
+        Vec3 n = p.right.cross(p.up).normalize();
         float a = ease(p.anim);
         if (a <= 0.01f) return;
         double scale = 0.88 + 0.12 * a;
@@ -1873,7 +1879,7 @@ public class WebPanels extends Module {
         }
     }
 
-    private void drawPanelSdfControls(Matrix4f matrix, Vec3d cam, Panel p, double[] hit) {
+    private void drawPanelSdfControls(Matrix4f matrix, Vec3 cam, Panel p, double[] hit) {
         float a = ease(p.anim);
         double scale = 0.88 + 0.12 * a;
         double hw = p.halfW * scale;
@@ -1972,9 +1978,9 @@ public class WebPanels extends Module {
                 control, p.edgeReveal[1] * a);
     }
 
-    private void drawPanelMtsdf(Matrix4f matrix, Vec3d cam, Panel p, double[] hit) {
-        Vec3d c = p.center.subtract(cam);
-        Vec3d n = p.right.crossProduct(p.up).normalize();
+    private void drawPanelMtsdf(Matrix4f matrix, Vec3 cam, Panel p, double[] hit) {
+        Vec3 c = p.center.subtract(cam);
+        Vec3 n = p.right.cross(p.up).normalize();
         float a = ease(p.anim);
         double scale = 0.88 + 0.12 * a;
         double hw = p.halfW * scale;
@@ -2103,7 +2109,7 @@ public class WebPanels extends Module {
         }
     }
 
-    private void drawPanelWorldText(Matrix4f matrix, Vec3d center, Panel p, Vec3d normal,
+    private void drawPanelWorldText(Matrix4f matrix, Vec3 center, Panel p, Vec3 normal,
                                     String text, double anchorU, double centerV, double size, double depth,
                                     int color, FontWeight weight, boolean centered) {
         if (centered && weight == FontWeight.SOLAR_ICONS) {
@@ -2117,22 +2123,22 @@ public class WebPanels extends Module {
     }
 
     private static int argb(int alpha, int red, int green, int blue) {
-        return (MathHelper.clamp(alpha, 0, 255) << 24)
-                | (MathHelper.clamp(red, 0, 255) << 16)
-                | (MathHelper.clamp(green, 0, 255) << 8)
-                | MathHelper.clamp(blue, 0, 255);
+        return (Mth.clamp(alpha, 0, 255) << 24)
+                | (Mth.clamp(red, 0, 255) << 16)
+                | (Mth.clamp(green, 0, 255) << 8)
+                | Mth.clamp(blue, 0, 255);
     }
 
     // ----------------- Planar custom drawing helpers in 3D -----------------
 
-    private void drawSdfSurface(Matrix4f matrix, Vec3d cam, Panel p,
+    private void drawSdfSurface(Matrix4f matrix, Vec3 cam, Panel p,
                                 double hw, double hh, double depth,
                                 int red, int green, int blue, int alpha) {
         drawSdfRoundedSurface(matrix, cam, p, 0.0, 0.0, hw, hh,
                 smartCorner(hw, hh), depth, red, green, blue, alpha);
     }
 
-    private void drawSdfRoundedSurface(Matrix4f matrix, Vec3d cam, Panel p,
+    private void drawSdfRoundedSurface(Matrix4f matrix, Vec3 cam, Panel p,
                                        double centerU, double centerV,
                                        double hw, double hh, double radius, double depth,
                                        int red, int green, int blue, int alpha) {
@@ -2140,17 +2146,17 @@ public class WebPanels extends Module {
                 red, green, blue, alpha, 3.35f);
     }
 
-    private void drawSdfRoundedSurface(Matrix4f matrix, Vec3d cam, Panel p,
+    private void drawSdfRoundedSurface(Matrix4f matrix, Vec3 cam, Panel p,
                                        double centerU, double centerV,
                                        double hw, double hh, double radius, double depth,
                                        int red, int green, int blue, int alpha, float exponent) {
         if (alpha <= 0 || hw <= 0.0 || hh <= 0.0) return;
         WebPanelShaders.useColor((float) (hw * 2.0), (float) (hh * 2.0),
                 (float) radius, exponent);
-        Vec3d center = p.center.subtract(cam);
-        Vec3d normal = p.right.crossProduct(p.up).normalize();
-        BufferBuilder buffer = Tessellator.getInstance().begin(
-                VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        Vec3 center = p.center.subtract(cam);
+        Vec3 normal = p.right.cross(p.up).normalize();
+        BufferBuilder buffer = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         int columns = PANEL_SEGMENTS;
         for (int i = 0; i < columns; i++) {
             double u0 = centerU - hw + 2.0 * hw * i / columns;
@@ -2166,21 +2172,21 @@ public class WebPanels extends Module {
             sdfVert(buffer, matrix, center, p, normal, u0, centerV - hh, depth,
                     t0, 1f, red, green, blue, alpha);
         }
-        BuiltBuffer built = buffer.endNullable();
-        if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+        MeshData built = buffer.build();
+        if (built != null) BufferUploader.drawWithShader(built);
     }
 
-    private void drawSdfTopRoundedSurface(Matrix4f matrix, Vec3d cam, Panel p,
+    private void drawSdfTopRoundedSurface(Matrix4f matrix, Vec3 cam, Panel p,
                                           double centerU, double centerV,
                                           double hw, double hh, double radius, double depth,
                                           int red, int green, int blue, int alpha, float exponent) {
         if (alpha <= 0 || hw <= 0.0 || hh <= 0.0) return;
         WebPanelShaders.useTopRoundedColor((float) (hw * 2.0), (float) (hh * 2.0),
                 (float) radius, exponent);
-        Vec3d center = p.center.subtract(cam);
-        Vec3d normal = p.right.crossProduct(p.up).normalize();
-        BufferBuilder buffer = Tessellator.getInstance().begin(
-                VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        Vec3 center = p.center.subtract(cam);
+        Vec3 normal = p.right.cross(p.up).normalize();
+        BufferBuilder buffer = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         int columns = PANEL_SEGMENTS;
         for (int i = 0; i < columns; i++) {
             double u0 = centerU - hw + 2.0 * hw * i / columns;
@@ -2196,17 +2202,17 @@ public class WebPanels extends Module {
             sdfVert(buffer, matrix, center, p, normal, u0, centerV - hh, depth,
                     t0, 1f, red, green, blue, alpha);
         }
-        BuiltBuffer built = buffer.endNullable();
-        if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+        MeshData built = buffer.build();
+        if (built != null) BufferUploader.drawWithShader(built);
     }
 
     private static double smartCorner(double hw, double hh) {
         // Roughly 28-40 Chromium pixels at the default 1920x1080 panel. This
         // keeps the silhouette rounded without eating page buttons or text.
-        return MathHelper.clamp(Math.min(hw, hh) * 0.10, 0.045, 0.085);
+        return Mth.clamp(Math.min(hw, hh) * 0.10, 0.045, 0.085);
     }
 
-    private void drawBottomCornerHandle(Matrix4f matrix, Vec3d cam, Panel p,
+    private void drawBottomCornerHandle(Matrix4f matrix, Vec3 cam, Panel p,
                                         double u, double v, boolean rightSide,
                                         double controlScale, float reveal) {
         if (reveal <= 0.01f) return;
@@ -2232,10 +2238,10 @@ public class WebPanels extends Module {
 
         WebPanelShaders.useCorner((float) width, (float) height, (float) radius,
                 (float) thickness, (float) padding, rightSide);
-        Vec3d center = p.center.subtract(cam);
-        Vec3d normal = p.right.crossProduct(p.up).normalize();
-        BufferBuilder buffer = Tessellator.getInstance().begin(
-                VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        Vec3 center = p.center.subtract(cam);
+        Vec3 normal = p.right.cross(p.up).normalize();
+        BufferBuilder buffer = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         int columns = 96;
         for (int i = 0; i < columns; i++) {
             double x0 = minU + (maxU - minU) * i / columns;
@@ -2251,11 +2257,11 @@ public class WebPanels extends Module {
             sdfVert(buffer, matrix, center, p, normal, x0, minV, 0.0105,
                     t0, 1f, 245, 247, 251, (int) (238 * reveal));
         }
-        BuiltBuffer built = buffer.endNullable();
-        if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+        MeshData built = buffer.build();
+        if (built != null) BufferUploader.drawWithShader(built);
     }
 
-    private void drawSpinner(BufferBuilder buf, Matrix4f m, Vec3d c, Panel p, Vec3d n,
+    private void drawSpinner(BufferBuilder buf, Matrix4f m, Vec3 c, Panel p, Vec3 n,
                              double u, double v, double rad, float time, int r, int g, int b, int a) {
         int segs = 14;
         double startAng = time * Math.PI * 2.0;
@@ -2272,7 +2278,7 @@ public class WebPanels extends Module {
         }
     }
 
-    private void drawThickLine(BufferBuilder buf, Matrix4f m, Vec3d c, Panel p, Vec3d n,
+    private void drawThickLine(BufferBuilder buf, Matrix4f m, Vec3 c, Panel p, Vec3 n,
                               double x0, double y0, double x1, double y1, double thickness,
                               int r, int g, int b, int a) {
         if (a <= 0) return;
@@ -2289,7 +2295,7 @@ public class WebPanels extends Module {
         colorVert(buf, m, c, p, n, x0 - nx, y0 - ny, d, r, g, b, a);
     }
 
-    private void screenTexVert(BufferBuilder buf, Matrix4f m, Matrix4f proj, Vec3d c, Panel p, Vec3d n,
+    private void screenTexVert(BufferBuilder buf, Matrix4f m, Matrix4f proj, Vec3 c, Panel p, Vec3 n,
                                double u, double v, double d, float shapeU, float shapeV, float alpha) {
         double mappedU = u;
         double mappedDepth = d;
@@ -2310,14 +2316,14 @@ public class WebPanels extends Module {
             proj.transform(clip);
         }
         float invW = clip.w != 0 ? (1.0f / clip.w) : 1.0f;
-        float tu = MathHelper.clamp((clip.x * invW) * 0.5f + 0.5f, 0f, 1f);
-        float tv = MathHelper.clamp((clip.y * invW) * 0.5f + 0.5f, 0f, 1f);
+        float tu = Mth.clamp((clip.x * invW) * 0.5f + 0.5f, 0f, 1f);
+        float tv = Mth.clamp((clip.y * invW) * 0.5f + 0.5f, 0f, 1f);
 
-        buf.vertex(m, (float) x, (float) y, (float) z)
-                .texture(tu, tv).color(shapeU, shapeV, 1f, alpha);
+        buf.addVertex(m, (float) x, (float) y, (float) z)
+                .setUv(tu, tv).setColor(shapeU, shapeV, 1f, alpha);
     }
 
-    private void colorVert(BufferBuilder buf, Matrix4f m, Vec3d c, Panel p, Vec3d n,
+    private void colorVert(BufferBuilder buf, Matrix4f m, Vec3 c, Panel p, Vec3 n,
                            double u, double v, double d, int r, int g, int b, int a) {
         double mappedU = u;
         double mappedDepth = d;
@@ -2331,10 +2337,10 @@ public class WebPanels extends Module {
         double x = c.x + p.right.x * mappedU + p.up.x * v + n.x * mappedDepth;
         double y = c.y + p.right.y * mappedU + p.up.y * v + n.y * mappedDepth;
         double z = c.z + p.right.z * mappedU + p.up.z * v + n.z * mappedDepth;
-        buf.vertex(m, (float) x, (float) y, (float) z).color(r / 255f, g / 255f, b / 255f, a / 255f);
+        buf.addVertex(m, (float) x, (float) y, (float) z).setColor(r / 255f, g / 255f, b / 255f, a / 255f);
     }
 
-    private void texVert(BufferBuilder buf, Matrix4f m, Vec3d c, Panel p, Vec3d n,
+    private void texVert(BufferBuilder buf, Matrix4f m, Vec3 c, Panel p, Vec3 n,
                          double u, double v, double d, float texU, float texV, float alpha) {
         double mappedU = u;
         double mappedDepth = d;
@@ -2348,10 +2354,10 @@ public class WebPanels extends Module {
         double x = c.x + p.right.x * mappedU + p.up.x * v + n.x * mappedDepth;
         double y = c.y + p.right.y * mappedU + p.up.y * v + n.y * mappedDepth;
         double z = c.z + p.right.z * mappedU + p.up.z * v + n.z * mappedDepth;
-        buf.vertex(m, (float) x, (float) y, (float) z).texture(texU, texV).color(1f, 1f, 1f, alpha);
+        buf.addVertex(m, (float) x, (float) y, (float) z).setUv(texU, texV).setColor(1f, 1f, 1f, alpha);
     }
 
-    private void sdfVert(BufferBuilder buf, Matrix4f m, Vec3d c, Panel p, Vec3d n,
+    private void sdfVert(BufferBuilder buf, Matrix4f m, Vec3 c, Panel p, Vec3 n,
                          double u, double v, double d, float texU, float texV,
                          int red, int green, int blue, int alpha) {
         double mappedU = u;
@@ -2366,9 +2372,9 @@ public class WebPanels extends Module {
         double x = c.x + p.right.x * mappedU + p.up.x * v + n.x * mappedDepth;
         double y = c.y + p.right.y * mappedU + p.up.y * v + n.y * mappedDepth;
         double z = c.z + p.right.z * mappedU + p.up.z * v + n.z * mappedDepth;
-        buf.vertex(m, (float) x, (float) y, (float) z)
-                .texture(texU, texV)
-                .color(red / 255f, green / 255f, blue / 255f, alpha / 255f);
+        buf.addVertex(m, (float) x, (float) y, (float) z)
+                .setUv(texU, texV)
+                .setColor(red / 255f, green / 255f, blue / 255f, alpha / 255f);
     }
 
     private double curveAngle(Panel panel) {
@@ -2383,12 +2389,12 @@ public class WebPanels extends Module {
         return new double[]{radius * Math.sin(theta), radius * (1.0 - Math.cos(theta))};
     }
 
-    private Vec3d panelPoint(Panel p, double u, double v) {
-        Vec3d normal = p.right.crossProduct(p.up).normalize();
+    private Vec3 panelPoint(Panel p, double u, double v) {
+        Vec3 normal = p.right.cross(p.up).normalize();
         double[] curved = curvedLocal(p, u);
-        return p.center.add(p.right.multiply(curved[0]))
-                .add(p.up.multiply(v))
-                .add(normal.multiply(curved[1]));
+        return p.center.add(p.right.scale(curved[0]))
+                .add(p.up.scale(v))
+                .add(normal.scale(curved[1]));
     }
 
     private static float ease(float t) {
@@ -2397,7 +2403,7 @@ public class WebPanels extends Module {
 
     private static boolean isHeld(int bind) {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
-        long window = mc.getWindow().getHandle();
+        long window = mc.getWindow().getWindow();
         if (bind >= 1000) {
             return GLFW.glfwGetMouseButton(window, bind - 1000) == GLFW.GLFW_PRESS;
         }
@@ -2406,13 +2412,13 @@ public class WebPanels extends Module {
 
     private static final class Panel {
         int id;
-        Vec3d center = Vec3d.ZERO;
-        Vec3d targetCenter = Vec3d.ZERO;
-        Vec3d moveVelocity = Vec3d.ZERO;
-        Vec3d right = new Vec3d(1, 0, 0);
-        Vec3d up = new Vec3d(0, 1, 0);
-        Vec3d targetRight = new Vec3d(1, 0, 0);
-        Vec3d targetUp = new Vec3d(0, 1, 0);
+        Vec3 center = Vec3.ZERO;
+        Vec3 targetCenter = Vec3.ZERO;
+        Vec3 moveVelocity = Vec3.ZERO;
+        Vec3 right = new Vec3(1, 0, 0);
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 targetRight = new Vec3(1, 0, 0);
+        Vec3 targetUp = new Vec3(0, 1, 0);
         double halfW, halfH;
         double targetHalfW, targetHalfH;
         double widthVelocity, heightVelocity;
@@ -2437,7 +2443,7 @@ public class WebPanels extends Module {
         boolean remote;
         String remoteKey = "";
         String ownerName = "";
-        Identifier remoteTexture;
+        ResourceLocation remoteTexture;
         long remoteFrameRevision;
         long lastRemoteSeenMs;
         double remoteCurve;
@@ -2486,7 +2492,7 @@ public class WebPanels extends Module {
         }
     }
 
-    private record SharedPanelState(int id, Vec3d center, Vec3d right, Vec3d up,
+    private record SharedPanelState(int id, Vec3 center, Vec3 right, Vec3 up,
                                     double halfW, double halfH, double curve, String url,
                                     List<String> tabs, int activeTab, long frameRevision) {
     }
@@ -2495,7 +2501,7 @@ public class WebPanels extends Module {
     }
 
     private record RemotePanelUpdate(String key, String uuid, String username, int id,
-                                     Vec3d center, Vec3d right, Vec3d up,
+                                     Vec3 center, Vec3 right, Vec3 up,
                                      double halfW, double halfH, double curve, String url,
                                      List<String> tabs, int activeTab, long frameRevision) {
     }

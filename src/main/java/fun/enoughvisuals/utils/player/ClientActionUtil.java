@@ -2,23 +2,22 @@ package fun.enoughvisuals.utils.player;
 
 import fun.enoughvisuals.Info;
 import fun.enoughvisuals.utils.font.TextGradientUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 public final class ClientActionUtil {
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
 
     private static boolean silentInventory = false;
 
@@ -34,28 +33,28 @@ public final class ClientActionUtil {
     }
 
     public static boolean inGame() {
-        return mc.player != null && mc.world != null;
+        return mc.player != null && mc.level != null;
     }
 
     public static void clientMessage(String message) {
-        if (mc.inGameHud != null) {
-            MutableText prefix = TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
-            MutableText body = Text.literal(message == null ? "" : message).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-            mc.inGameHud.getChatHud().addMessage(prefix.append(body));
+        if (mc.gui != null) {
+            MutableComponent prefix = TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
+            MutableComponent body = Component.literal(message == null ? "" : message).setStyle(Style.EMPTY.withColor(0xFFFFFF));
+            mc.gui.getChat().addMessage(prefix.append(body));
         }
     }
 
     public static void sendCommand(String command) {
-        if (mc.player == null || mc.player.networkHandler == null || command == null) return;
+        if (mc.player == null || mc.player.connection == null || command == null) return;
         String clean = command.trim();
         while (clean.startsWith("/")) clean = clean.substring(1);
-        if (!clean.isBlank()) mc.player.networkHandler.sendChatCommand(clean);
+        if (!clean.isBlank()) mc.player.connection.sendCommand(clean);
     }
 
     public static Optional<Integer> findHotbar(Predicate<ItemStack> predicate) {
         if (mc.player == null) return Optional.empty();
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!stack.isEmpty() && predicate.test(stack)) return Optional.of(i);
         }
         return Optional.empty();
@@ -63,8 +62,8 @@ public final class ClientActionUtil {
 
     public static Optional<Integer> findInventory(Predicate<ItemStack> predicate) {
         if (mc.player == null) return Optional.empty();
-        for (int i = 0; i < mc.player.getInventory().size(); i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!stack.isEmpty() && predicate.test(stack)) return Optional.of(i);
         }
         return Optional.empty();
@@ -72,25 +71,25 @@ public final class ClientActionUtil {
 
     public static void selectHotbar(int slot) {
         if (mc.player != null && slot >= 0 && slot <= 8) {
-            mc.player.getInventory().selectedSlot = slot;
+            mc.player.getInventory().selected = slot;
         }
     }
 
     public static boolean useSelected() {
-        if (!inGame() || mc.interactionManager == null) return false;
-        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+        if (!inGame() || mc.gameMode == null) return false;
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
         return true;
     }
 
     public static boolean isItemId(ItemStack stack, String id) {
         if (stack == null || stack.isEmpty() || id == null || id.isBlank()) return false;
-        Identifier identifier = Registries.ITEM.getId(stack.getItem());
+        ResourceLocation identifier = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return identifier != null && identifier.toString().equalsIgnoreCase(id);
     }
 
     public static boolean contains(ItemStack stack, String text) {
         if (stack == null || stack.isEmpty() || text == null) return false;
-        String haystack = (Registries.ITEM.getId(stack.getItem()) + " " + stack.getName().getString()).toLowerCase(Locale.ROOT);
+        String haystack = (BuiltInRegistries.ITEM.getKey(stack.getItem()) + " " + stack.getHoverName().getString()).toLowerCase(Locale.ROOT);
         return haystack.contains(text.toLowerCase(Locale.ROOT));
     }
 
@@ -99,33 +98,33 @@ public final class ClientActionUtil {
     }
 
     public static boolean swapToHotbar(int inventorySlot, int hotbarSlot) {
-        if (!inGame() || mc.interactionManager == null || hotbarSlot < 0 || hotbarSlot > 8) return false;
+        if (!inGame() || mc.gameMode == null || hotbarSlot < 0 || hotbarSlot > 8) return false;
         int screenSlot = -1;
-        for (Slot slot : mc.player.currentScreenHandler.slots) {
-            if (slot.inventory == mc.player.getInventory() && slot.getIndex() == inventorySlot) {
-                screenSlot = slot.id;
+        for (Slot slot : mc.player.containerMenu.slots) {
+            if (slot.container == mc.player.getInventory() && slot.getContainerSlot() == inventorySlot) {
+                screenSlot = slot.index;
                 break;
             }
         }
         if (screenSlot < 0) return false;
 
-        mc.interactionManager.clickSlot(
-                mc.player.currentScreenHandler.syncId,
+        mc.gameMode.handleInventoryMouseClick(
+                mc.player.containerMenu.containerId,
                 screenSlot,
                 hotbarSlot,
-                SlotActionType.SWAP,
+                ClickType.SWAP,
                 mc.player
         );
         return true;
     }
 
     public static boolean swapToOffhand(int inventorySlot) {
-        if (!inGame() || mc.interactionManager == null) return false;
+        if (!inGame() || mc.gameMode == null) return false;
         int screenSlot = inventoryToScreenSlot(inventorySlot);
-        int syncId = mc.player.currentScreenHandler.syncId;
-        mc.interactionManager.clickSlot(syncId, screenSlot, 0, SlotActionType.PICKUP, mc.player);
-        mc.interactionManager.clickSlot(syncId, 45, 0, SlotActionType.PICKUP, mc.player);
-        mc.interactionManager.clickSlot(syncId, screenSlot, 0, SlotActionType.PICKUP, mc.player);
+        int syncId = mc.player.containerMenu.containerId;
+        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(syncId, 45, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ClickType.PICKUP, mc.player);
         return true;
     }
 }

@@ -1,15 +1,14 @@
 package fun.enoughvisuals.systems.cosmetic.pulse;
 
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-
 import java.lang.reflect.Field;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.client.renderer.MultiBufferSource;
 
 /** Reflection boundary around the embedded intermediary-mapped Pulse runtime. */
 public final class PulseCosmeticBridge {
@@ -205,27 +204,27 @@ public final class PulseCosmeticBridge {
         return entry == null ? 1 : (int) callUnchecked(entry, "textureHeight");
     }
 
-    public static boolean render(int id, MatrixStack matrices, VertexConsumerProvider providers,
+    public static boolean render(int id, PoseStack matrices, MultiBufferSource providers,
                                  int light, float timeSeconds) {
         return renderWith("render", id, matrices, providers, light,
                 false, false, false, false, timeSeconds);
     }
 
-    public static boolean renderPet(int id, MatrixStack matrices, VertexConsumerProvider providers,
+    public static boolean renderPet(int id, PoseStack matrices, MultiBufferSource providers,
                                     int light, float timeSeconds) {
         return renderWith("renderPet", id, matrices, providers, light,
                 false, false, false, false, timeSeconds);
     }
 
-    public static boolean renderPet(int id, MatrixStack matrices, VertexConsumerProvider providers,
+    public static boolean renderPet(int id, PoseStack matrices, MultiBufferSource providers,
                                     int light, boolean gliding, boolean swimming, boolean sneaking,
                                     boolean moving, float timeSeconds) {
         return renderWith("renderPet", id, matrices, providers, light,
                 gliding, swimming, sneaking, moving, timeSeconds);
     }
 
-    private static boolean renderWith(String methodName, int id, MatrixStack matrices,
-                                      VertexConsumerProvider providers, int light, boolean gliding,
+    private static boolean renderWith(String methodName, int id, PoseStack matrices,
+                                      MultiBufferSource providers, int light, boolean gliding,
                                       boolean swimming, boolean sneaking, boolean moving,
                                       float timeSeconds) {
         Object entry = entry(id);

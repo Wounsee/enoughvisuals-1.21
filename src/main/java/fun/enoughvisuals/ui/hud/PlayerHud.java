@@ -1,5 +1,6 @@
 package fun.enoughvisuals.ui.hud;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import fun.enoughvisuals.systems.hud.HudDesign;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
@@ -9,14 +10,13 @@ import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import fun.enoughvisuals.utils.system.NowPlayingService;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
 import org.joml.Quaternionf;
 
 import javax.imageio.ImageIO;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.util.Arrays;
@@ -27,11 +27,11 @@ public final class PlayerHud extends HudElement {
     private static final float BASE_WIDTH = 207.5f;
     private static final float BASE_HEIGHT = 45f;
     private static final float CONTROL_SIZE = 9.5f;
-    private static final Identifier FALLBACK_ART = Identifier.of("enough", "logo/icon.png");
+    private static final ResourceLocation FALLBACK_ART = ResourceLocation.fromNamespaceAndPath("enough", "logo/icon.png");
 
     public final SliderSetting scale = addSetting(HudDesign.scaleSetting());
 
-    private Identifier artworkId;
+    private ResourceLocation artworkId;
     private int artworkHash;
     private int artworkCounter;
     private float timelineProgress;
@@ -60,7 +60,7 @@ public final class PlayerHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         NowPlayingService.TrackInfo track = NowPlayingService.getNowPlaying();
         float s = HudDesign.scale(scale);
@@ -73,7 +73,7 @@ public final class PlayerHud extends HudElement {
         float radius = 8f * s;
         float outlineWidth = 1.75f * s;
         float imageInset = 1.35f * s;
-        Identifier art = track.active() && artworkId != null ? artworkId : FALLBACK_ART;
+        ResourceLocation art = track.active() && artworkId != null ? artworkId : FALLBACK_ART;
         float previousExponent = RenderUtil.pushSquircleExponent(HudDesign.rounderHudExponent());
         try {
             RenderUtil.drawRoundedTextureShader(ctx, art,
@@ -113,32 +113,32 @@ public final class PlayerHud extends HudElement {
                 CONTROL_SIZE * s, alpha);
     }
 
-    private static void drawVerticalDivider(DrawContext ctx, float x, float y,
+    private static void drawVerticalDivider(GuiGraphics ctx, float x, float y,
                                             float height, float s, float alpha) {
         HudDesign.drawRounderRect(ctx, x, y, 0.75f * s, height, 0.375f * s,
                 RenderUtil.withAlpha(HudDesign.ROW_MARK, alpha * 0.82f));
     }
 
-    private static void drawControl(DrawContext ctx, String icon, float x, float y, float size, float alpha) {
+    private static void drawControl(GuiGraphics ctx, String icon, float x, float y, float size, float alpha) {
         float s = size / CONTROL_SIZE;
         float iconSize = size - 0.45f * s;
         CustomFontRenderer.drawText(ctx, icon, x + 0.2f * s, y + 0.1f * s, iconSize,
                 RenderUtil.withAlpha(HudDesign.TEXT_DIM, alpha), FontWeight.HUD_ICONS);
     }
 
-    private static void drawRotatedControl(DrawContext ctx, String icon, float x, float y,
+    private static void drawRotatedControl(GuiGraphics ctx, String icon, float x, float y,
                                            float size, float alpha) {
         float centerX = x + size * 0.5f;
         float centerY = y + size * 0.5f;
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(centerX, centerY, 0f);
-        ctx.getMatrices().multiply(new Quaternionf().rotateZ((float) Math.PI));
-        ctx.getMatrices().translate(-centerX, -centerY, 0f);
+        ctx.pose().pushPose();
+        ctx.pose().translate(centerX, centerY, 0f);
+        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.PI));
+        ctx.pose().translate(-centerX, -centerY, 0f);
         drawControl(ctx, icon, x, y, size, alpha);
-        ctx.getMatrices().pop();
+        ctx.pose().popPose();
     }
 
-    private static void drawMarquee(DrawContext ctx, String value, float x, float y, float width,
+    private static void drawMarquee(GuiGraphics ctx, String value, float x, float y, float width,
                                     float size, int color, FontWeight weight) {
         String text = value == null || value.isBlank() ? "Unknown" : value;
         if (CustomFontRenderer.getTextWidth(text, size, weight) > width) {
@@ -195,13 +195,13 @@ public final class PlayerHud extends HudElement {
         if (artwork == null || artwork.length == 0) return;
         int hash = Arrays.hashCode(artwork);
         if (hash == artworkHash && artworkId != null) return;
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         try {
             NativeImage image = readArtworkImage(artwork);
             if (image == null) return;
-            Identifier next = Identifier.of("enough", "dynamic/hud_player_" + (++artworkCounter));
-            client.getTextureManager().registerTexture(next, new NativeImageBackedTexture(image));
-            if (artworkId != null) client.getTextureManager().destroyTexture(artworkId);
+            ResourceLocation next = ResourceLocation.fromNamespaceAndPath("enough", "dynamic/hud_player_" + (++artworkCounter));
+            client.getTextureManager().register(next, new DynamicTexture(image));
+            if (artworkId != null) client.getTextureManager().release(artworkId);
             artworkId = next;
             artworkHash = hash;
         } catch (Throwable ignored) {
@@ -220,7 +220,7 @@ public final class PlayerHud extends HudElement {
                     buffered.getWidth(), buffered.getHeight(), false);
             for (int y = 0; y < buffered.getHeight(); y++) {
                 for (int x = 0; x < buffered.getWidth(); x++) {
-                    image.setColorArgb(x, y, buffered.getRGB(x, y));
+                    image.setPixel(x, y, buffered.getRGB(x, y));
                 }
             }
             return image;

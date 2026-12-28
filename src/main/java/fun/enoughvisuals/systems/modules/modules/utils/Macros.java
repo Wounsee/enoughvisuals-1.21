@@ -78,8 +78,8 @@ public class Macros extends Module {
                 String action = macro.action().trim();
                 if (action.startsWith("/")) {
                     ClientActionUtil.sendCommand(action);
-                } else if (mc.player != null && mc.player.networkHandler != null && !action.isBlank()) {
-                    mc.player.networkHandler.sendChatMessage(action);
+                } else if (mc.player != null && mc.player.connection != null && !action.isBlank()) {
+                    mc.player.connection.sendChat(action);
                 }
             }
         }

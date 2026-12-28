@@ -39,7 +39,7 @@ public final class SendCord extends Module {
     }
 
     private void sendCoordinates() {
-        if (!isInGame() || mc.player.networkHandler == null) return;
+        if (!isInGame() || mc.player.connection == null) return;
 
         String coords = String.format(
                 "X: %d Y: %d Z: %d",
@@ -49,12 +49,12 @@ public final class SendCord extends Module {
         );
 
         if (mode.is("Глобальный")) {
-            mc.player.networkHandler.sendChatMessage("!" + coords);
+            mc.player.connection.sendChat("!" + coords);
             return;
         }
 
         if (mode.is("Клан")) {
-            mc.player.networkHandler.sendChatCommand("cc " + coords);
+            mc.player.connection.sendCommand("cc " + coords);
             return;
         }
 
@@ -65,7 +65,7 @@ public final class SendCord extends Module {
         }
 
         for (String friend : friends) {
-            mc.player.networkHandler.sendChatCommand("msg " + friend + " " + coords);
+            mc.player.connection.sendCommand("msg " + friend + " " + coords);
         }
     }
 }

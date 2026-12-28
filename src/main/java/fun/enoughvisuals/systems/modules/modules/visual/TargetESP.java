@@ -2,6 +2,13 @@ package fun.enoughvisuals.systems.modules.modules.visual;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -13,24 +20,15 @@ import fun.enoughvisuals.utils.render.CrystalRenderer;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.TargetSoulRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -52,9 +50,9 @@ public class TargetESP extends Module {
     private static final String MODE_SQUARE_2 = "square_2";
     private static final String MODE_CUBE = "cube";
     private static final String MODE_SOULS = "souls";
-    private static final Identifier SQUARE_1 = Identifier.of("enough", "textures/targetesp/target.png");
-    private static final Identifier SQUARE_2 = Identifier.of("enough", "textures/targetesp/target2.png");
-    private static final Identifier BLOOM_TEXTURE = Identifier.of("enough", "textures/bloom.png");
+    private static final ResourceLocation SQUARE_1 = ResourceLocation.fromNamespaceAndPath("enough", "textures/targetesp/target.png");
+    private static final ResourceLocation SQUARE_2 = ResourceLocation.fromNamespaceAndPath("enough", "textures/targetesp/target2.png");
+    private static final ResourceLocation BLOOM_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/bloom.png");
     private static final float CUBE_HALF_SIZE = 0.22f;
     private static final long CUBE_TURN_DURATION_MS = 300L;
     private static final int MAX_PENDING_CUBE_TURNS = 8;
@@ -110,7 +108,7 @@ public class TargetESP extends Module {
     private int pendingHitBaselineHurtTime = 0;
     private long pendingHitUntilMs = 0L;
     private int lastCubeEntityId = -1;
-    private Vec3d lastCubeCenter = null;
+    private Vec3 lastCubeCenter = null;
     private float lastCubeRenderRotationX = 0f;
     private float lastCubeRenderRotationY = 0f;
     private float lastCubeRenderRotationZ = 0f;
@@ -161,7 +159,7 @@ public class TargetESP extends Module {
         confirmPendingHit();
 
         if (logicTarget != null && (!logicTarget.isAlive() || logicTarget.isRemoved() || logicTarget.isInvisible()
-                || mc.player == null || (!throughWalls.get() && !mc.player.canSee(logicTarget)))) {
+                || mc.player == null || (!throughWalls.get() && !mc.player.hasLineOfSight(logicTarget)))) {
             if (style.is(MODE_CUBE)) {
                 spawnCubeShatter(logicTarget);
             }
@@ -208,7 +206,7 @@ public class TargetESP extends Module {
 
     public static void renderInWorld(WorldRenderContext ctx) {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
         INSTANCE.doRender(ctx);
     }
 
@@ -226,7 +224,7 @@ public class TargetESP extends Module {
 
     private void confirmPendingHit() {
         if (pendingHitEntityId == -1) return;
-        if (mc.world == null) {
+        if (mc.level == null) {
             clearPendingHit();
             return;
         }
@@ -237,7 +235,7 @@ public class TargetESP extends Module {
             return;
         }
 
-        Entity entity = mc.world.getEntityById(pendingHitEntityId);
+        Entity entity = mc.level.getEntity(pendingHitEntityId);
         if (!(entity instanceof LivingEntity living) || living.isRemoved() || !living.isAlive()) {
             clearPendingHit();
             return;
@@ -261,7 +259,7 @@ public class TargetESP extends Module {
 
     private void markAttackVisual(LivingEntity living) {
         if (living == null || living.isRemoved() || !living.isAlive() || living.isInvisible()
-                || mc.player == null || (!throughWalls.get() && !mc.player.canSee(living))) return;
+                || mc.player == null || (!throughWalls.get() && !mc.player.hasLineOfSight(living))) return;
         if (living != logicTarget && living != displayTarget) {
             if (displayTarget != null && displayAlpha > 0.01f) {
                 prevTarget = displayTarget;
@@ -281,7 +279,7 @@ public class TargetESP extends Module {
     }
 
     private void doRender(WorldRenderContext ctx) {
-        MatrixStack ms = ctx.matrixStack();
+        PoseStack ms = ctx.matrixStack();
         if (ms == null) return;
 
         float frameDelta = RenderUtil.getFrameDelta();
@@ -295,7 +293,7 @@ public class TargetESP extends Module {
             }
         }
 
-        float tickDelta = mc.getRenderTickCounter().getTickDelta(true);
+        float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float targetFlash = System.currentTimeMillis() < hitFlashUntilMs ? 1f : 0f;
         hitFlash = RenderUtil.animate(hitFlash, targetFlash, 0.22f, frameDelta);
         updateCubeRotation();
@@ -329,7 +327,7 @@ public class TargetESP extends Module {
             }
             renderCubeShards(ctx, cubeColor);
         } else {
-            Identifier texture = style.is(MODE_SQUARE_2) ? SQUARE_2 : SQUARE_1;
+            ResourceLocation texture = style.is(MODE_SQUARE_2) ? SQUARE_2 : SQUARE_1;
             if (isRenderable(prevTarget, prevAlpha)) {
                 renderSquare(ctx, prevTarget, texture, prevAlpha, tickDelta, 0f);
             }
@@ -341,31 +339,31 @@ public class TargetESP extends Module {
 
     private boolean isRenderable(LivingEntity entity, float alpha) {
         return entity != null && alpha > 0.01f && entity.isAlive() && !entity.isRemoved()
-                && !entity.isInvisible() && mc.player != null && (throughWalls.get() || mc.player.canSee(entity));
+                && !entity.isInvisible() && mc.player != null && (throughWalls.get() || mc.player.hasLineOfSight(entity));
     }
 
-    private void renderSquare(WorldRenderContext ctx, LivingEntity entity, Identifier texture,
+    private void renderSquare(WorldRenderContext ctx, LivingEntity entity, ResourceLocation texture,
                               float alpha, float tickDelta, float flash) {
-        MatrixStack matrices = ctx.matrixStack();
+        PoseStack matrices = ctx.matrixStack();
         Camera camera = ctx.camera();
         if (matrices == null || camera == null || alpha <= 0.01f) return;
 
-        Vec3d cameraPos = camera.getPos();
-        double worldX = MathHelper.lerp(tickDelta, entity.prevX, entity.getX());
-        double worldY = MathHelper.lerp(tickDelta, entity.prevY, entity.getY()) + entity.getHeight() * 0.52;
-        double worldZ = MathHelper.lerp(tickDelta, entity.prevZ, entity.getZ());
+        Vec3 cameraPos = camera.getPosition();
+        double worldX = Mth.lerp(tickDelta, entity.xo, entity.getX());
+        double worldY = Mth.lerp(tickDelta, entity.yo, entity.getY()) + entity.getBbHeight() * 0.52;
+        double worldZ = Mth.lerp(tickDelta, entity.zo, entity.getZ());
         double x = worldX - cameraPos.x;
         double y = worldY - cameraPos.y;
         double z = worldZ - cameraPos.z;
 
         if (entity == displayTarget || entity == logicTarget) {
             lastCubeEntityId = entity.getId();
-            lastCubeCenter = new Vec3d(worldX, worldY, worldZ);
+            lastCubeCenter = new Vec3(worldX, worldY, worldZ);
             lastCubeRenderRotationX = cubeRotationX;
             lastCubeRenderRotationY = cubeRotationY;
             lastCubeRenderRotationZ = cubeRotationZ;
         }
-        float size = Math.max(entity.getWidth() * 1.45f, entity.getHeight() * 0.82f) * squareSize.get().floatValue();
+        float size = Math.max(entity.getBbWidth() * 1.45f, entity.getBbHeight() * 0.82f) * squareSize.get().floatValue();
         float half = size * 0.5f;
         float rotation = (System.currentTimeMillis() % 3600L) * 0.10f;
 
@@ -375,9 +373,9 @@ public class TargetESP extends Module {
         float baseG = ((color >> 8) & 0xFF) / 255f;
         float baseB = (color & 0xFF) / 255f;
         float baseA = Math.max(1f / 255f, ((color >> 24) & 0xFF) / 255f);
-        float r = MathHelper.lerp(redMix, baseR, 1f);
-        float g = MathHelper.lerp(redMix, baseG, 0.12f);
-        float b = MathHelper.lerp(redMix, baseB, 0.12f);
+        float r = Mth.lerp(redMix, baseR, 1f);
+        float g = Mth.lerp(redMix, baseG, 0.12f);
+        float b = Mth.lerp(redMix, baseB, 0.12f);
         float a = Math.max(0f, Math.min(1f, alpha)) * 0.92f * baseA;
 
         RenderSystem.enableBlend();
@@ -385,22 +383,22 @@ public class TargetESP extends Module {
         RenderSystem.disableCull();
         applyTargetDepth();
         RenderSystem.depthMask(false);
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, texture);
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(x, y, z);
-        matrices.multiply(camera.getRotation());
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(rotation));
+        matrices.mulPose(camera.rotation());
+        matrices.mulPose(Axis.ZP.rotationDegrees(rotation));
 
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        buffer.vertex(matrix, -half, -half, 0f).texture(0f, 1f).color(r, g, b, a);
-        buffer.vertex(matrix, half, -half, 0f).texture(1f, 1f).color(r, g, b, a);
-        buffer.vertex(matrix, half, half, 0f).texture(1f, 0f).color(r, g, b, a);
-        buffer.vertex(matrix, -half, half, 0f).texture(0f, 0f).color(r, g, b, a);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
-        matrices.pop();
+        Matrix4f matrix = matrices.last().pose();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        buffer.addVertex(matrix, -half, -half, 0f).setUv(0f, 1f).setColor(r, g, b, a);
+        buffer.addVertex(matrix, half, -half, 0f).setUv(1f, 1f).setColor(r, g, b, a);
+        buffer.addVertex(matrix, half, half, 0f).setUv(1f, 0f).setColor(r, g, b, a);
+        buffer.addVertex(matrix, -half, half, 0f).setUv(0f, 0f).setColor(r, g, b, a);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        matrices.popPose();
 
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
@@ -503,11 +501,11 @@ public class TargetESP extends Module {
         }
 
         long elapsed = System.currentTimeMillis() - cubeTurnStartMs;
-        cubeTurnProgress = MathHelper.clamp(elapsed / (float) CUBE_TURN_DURATION_MS, 0f, 1f);
+        cubeTurnProgress = Mth.clamp(elapsed / (float) CUBE_TURN_DURATION_MS, 0f, 1f);
         float eased = cubeTurnCurve(cubeTurnProgress);
-        cubeRotationX = MathHelper.lerp(eased, cubeStartX, cubeTargetX);
-        cubeRotationY = MathHelper.lerp(eased, cubeStartY, cubeTargetY);
-        cubeRotationZ = MathHelper.lerp(eased, cubeStartZ, cubeTargetZ);
+        cubeRotationX = Mth.lerp(eased, cubeStartX, cubeTargetX);
+        cubeRotationY = Mth.lerp(eased, cubeStartY, cubeTargetY);
+        cubeRotationZ = Mth.lerp(eased, cubeStartZ, cubeTargetZ);
 
         if (cubeTurnProgress >= 1f) {
             cubeRotationX = wrapDegrees(cubeTargetX);
@@ -518,7 +516,7 @@ public class TargetESP extends Module {
     }
 
     private float cubeTurnCurve(float progress) {
-        progress = MathHelper.clamp(progress, 0f, 1f);
+        progress = Mth.clamp(progress, 0f, 1f);
         float slowStart = 0.62f;
         float startSpeed = 1.16f;
         float startValue = slowStart * startSpeed;
@@ -541,16 +539,16 @@ public class TargetESP extends Module {
     }
 
     private void renderTargetCube(WorldRenderContext ctx, LivingEntity entity, float alpha, float tickDelta, float flash, int color) {
-        MatrixStack matrices = ctx.matrixStack();
+        PoseStack matrices = ctx.matrixStack();
         Camera camera = ctx.camera();
         if (matrices == null || camera == null || alpha <= 0.01f) return;
 
-        Vec3d cameraPos = camera.getPos();
-        double x = MathHelper.lerp(tickDelta, entity.prevX, entity.getX()) - cameraPos.x;
-        double y = MathHelper.lerp(tickDelta, entity.prevY, entity.getY()) + entity.getHeight() * 0.52 - cameraPos.y;
-        double z = MathHelper.lerp(tickDelta, entity.prevZ, entity.getZ()) - cameraPos.z;
+        Vec3 cameraPos = camera.getPosition();
+        double x = Mth.lerp(tickDelta, entity.xo, entity.getX()) - cameraPos.x;
+        double y = Mth.lerp(tickDelta, entity.yo, entity.getY()) + entity.getBbHeight() * 0.52 - cameraPos.y;
+        double z = Mth.lerp(tickDelta, entity.zo, entity.getZ()) - cameraPos.z;
 
-        float redMix = MathHelper.clamp(flash, 0f, 1f);
+        float redMix = Mth.clamp(flash, 0f, 1f);
         float half = CUBE_HALF_SIZE;
         float corner = half * 0.42f;
         float thickness = Math.max(0.046f, half * 0.13f) * (1.0f + redMix * 0.12f);
@@ -558,10 +556,10 @@ public class TargetESP extends Module {
         float baseG = ((color >> 8) & 0xFF) / 255f;
         float baseB = (color & 0xFF) / 255f;
         float baseA = Math.max(1f / 255f, ((color >> 24) & 0xFF) / 255f);
-        float r = MathHelper.lerp(redMix, MathHelper.lerp(0.34f, baseR, 0.74f), 1f);
-        float g = MathHelper.lerp(redMix, MathHelper.lerp(0.34f, baseG, 0.54f), 0.20f);
-        float b = MathHelper.lerp(redMix, MathHelper.lerp(0.34f, baseB, 1.0f), 0.26f);
-        float a = MathHelper.clamp(alpha, 0f, 1f) * baseA;
+        float r = Mth.lerp(redMix, Mth.lerp(0.34f, baseR, 0.74f), 1f);
+        float g = Mth.lerp(redMix, Mth.lerp(0.34f, baseG, 0.54f), 0.20f);
+        float b = Mth.lerp(redMix, Mth.lerp(0.34f, baseB, 1.0f), 0.26f);
+        float a = Mth.clamp(alpha, 0f, 1f) * baseA;
         float[] edge = new float[]{Math.min(1f, r * 1.55f), Math.min(1f, g * 1.55f), Math.min(1f, b * 1.55f), a * 0.92f};
 
         RenderSystem.enableBlend();
@@ -569,23 +567,23 @@ public class TargetESP extends Module {
         applyTargetDepth();
         RenderSystem.depthMask(false);
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(x, y, z);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(cubeRotationX));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(cubeRotationY));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(cubeRotationZ));
+        matrices.mulPose(Axis.XP.rotationDegrees(cubeRotationX));
+        matrices.mulPose(Axis.YP.rotationDegrees(cubeRotationY));
+        matrices.mulPose(Axis.ZP.rotationDegrees(cubeRotationZ));
 
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        Matrix4f matrix = matrices.last().pose();
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
 
         RenderSystem.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        BufferBuilder bars = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        BufferBuilder bars = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         cubeCornerBars(bars, matrix, -half, -half, -half, half, half, half, corner, thickness, edge);
-        BufferRenderer.drawWithGlobalProgram(bars.end());
+        BufferUploader.drawWithShader(bars.buildOrThrow());
 
-        matrices.pop();
+        matrices.popPose();
 
-        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         renderCubeGlowBars(matrices, camera, x, y, z, half, corner, r, g, b, a, redMix);
 
         RenderSystem.depthMask(true);
@@ -595,16 +593,16 @@ public class TargetESP extends Module {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
-    private void renderCubeGlowBars(MatrixStack matrices, Camera camera,
+    private void renderCubeGlowBars(PoseStack matrices, Camera camera,
                                     double centerX, double centerY, double centerZ,
                                     float half, float length, float r, float g, float b, float alpha, float flash) {
         float size = half * (0.30f + flash * 0.07f);
         float glowAlpha = alpha * (0.23f + flash * 0.11f);
         if (glowAlpha <= 0.004f) return;
 
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, BLOOM_TEXTURE);
-        BufferBuilder glow = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder glow = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (int ix = -1; ix <= 1; ix += 2) {
             float x = ix * half;
             float xInner = x - ix * length;
@@ -623,10 +621,10 @@ public class TargetESP extends Module {
                 }
             }
         }
-        BufferRenderer.drawWithGlobalProgram(glow.end());
+        BufferUploader.drawWithShader(glow.buildOrThrow());
     }
 
-    private void appendBloomSegment(BufferBuilder buffer, MatrixStack matrices, Camera camera,
+    private void appendBloomSegment(BufferBuilder buffer, PoseStack matrices, Camera camera,
                                     double centerX, double centerY, double centerZ,
                                     float x1, float y1, float z1,
                                     float x2, float y2, float z2,
@@ -635,10 +633,10 @@ public class TargetESP extends Module {
         int steps = 4;
         for (int i = 0; i < steps; i++) {
             float t = steps == 1 ? 0f : i / (float) (steps - 1);
-            float lx = MathHelper.lerp(t, x1, x2);
-            float ly = MathHelper.lerp(t, y1, y2);
-            float lz = MathHelper.lerp(t, z1, z2);
-            Vec3d rotated = rotatePoint(lx, ly, lz, rotationX, rotationY, rotationZ);
+            float lx = Mth.lerp(t, x1, x2);
+            float ly = Mth.lerp(t, y1, y2);
+            float lz = Mth.lerp(t, z1, z2);
+            Vec3 rotated = rotatePoint(lx, ly, lz, rotationX, rotationY, rotationZ);
             float endBoost = hotEnds && (i == 0 || i == steps - 1) ? 1.18f : 1.0f;
 
             appendCubeGlowPoint(buffer, matrices, camera, centerX + rotated.x, centerY + rotated.y, centerZ + rotated.z,
@@ -646,7 +644,7 @@ public class TargetESP extends Module {
         }
     }
 
-    private Vec3d rotatePoint(float x, float y, float z, float rotationX, float rotationY, float rotationZ) {
+    private Vec3 rotatePoint(float x, float y, float z, float rotationX, float rotationY, float rotationZ) {
         double rx = Math.toRadians(rotationX);
         double ry = Math.toRadians(rotationY);
         double rz = Math.toRadians(rotationZ);
@@ -667,33 +665,33 @@ public class TargetESP extends Module {
         double py3 = py * cos - pz2 * sin;
         double pz3 = py * sin + pz2 * cos;
 
-        return new Vec3d(px2, py3, pz3);
+        return new Vec3(px2, py3, pz3);
     }
 
-    private void appendCubeGlowPoint(BufferBuilder buffer, MatrixStack matrices, Camera camera, double x, double y, double z,
+    private void appendCubeGlowPoint(BufferBuilder buffer, PoseStack matrices, Camera camera, double x, double y, double z,
                                      float size, float r, float g, float b, float alpha) {
         if (alpha <= 0.004f) return;
 
         float h = size * 0.5f;
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(x, y, z);
-        matrices.multiply(camera.getRotation());
+        matrices.mulPose(camera.rotation());
 
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
-        buffer.vertex(matrix, -h, -h, 0f).texture(0f, 1f).color(r, g, b, alpha);
-        buffer.vertex(matrix, h, -h, 0f).texture(1f, 1f).color(r, g, b, alpha);
-        buffer.vertex(matrix, h, h, 0f).texture(1f, 0f).color(r, g, b, alpha);
-        buffer.vertex(matrix, -h, h, 0f).texture(0f, 0f).color(r, g, b, alpha);
+        Matrix4f matrix = matrices.last().pose();
+        buffer.addVertex(matrix, -h, -h, 0f).setUv(0f, 1f).setColor(r, g, b, alpha);
+        buffer.addVertex(matrix, h, -h, 0f).setUv(1f, 1f).setColor(r, g, b, alpha);
+        buffer.addVertex(matrix, h, h, 0f).setUv(1f, 0f).setColor(r, g, b, alpha);
+        buffer.addVertex(matrix, -h, h, 0f).setUv(0f, 0f).setColor(r, g, b, alpha);
 
-        matrices.pop();
+        matrices.popPose();
     }
 
     private void spawnCubeShatter(LivingEntity entity) {
-        if (entity == null || mc.world == null) return;
+        if (entity == null || mc.level == null) return;
 
-        Vec3d center = lastCubeEntityId == entity.getId() && lastCubeCenter != null
+        Vec3 center = lastCubeEntityId == entity.getId() && lastCubeCenter != null
                 ? lastCubeCenter
-                : new Vec3d(entity.getX(), entity.getY() + entity.getHeight() * 0.52, entity.getZ());
+                : new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.52, entity.getZ());
         float shatterRotationX = lastCubeEntityId == entity.getId() ? lastCubeRenderRotationX : cubeRotationX;
         float shatterRotationY = lastCubeEntityId == entity.getId() ? lastCubeRenderRotationY : cubeRotationY;
         float shatterRotationZ = lastCubeEntityId == entity.getId() ? lastCubeRenderRotationZ : cubeRotationZ;
@@ -714,9 +712,9 @@ public class TargetESP extends Module {
                         if (axis == 1) ly -= iy * length * 0.5f;
                         if (axis == 2) lz -= iz * length * 0.5f;
 
-                        Vec3d local = rotatePoint(lx, ly, lz, shatterRotationX, shatterRotationY, shatterRotationZ);
-                        Vec3d outward = local.lengthSquared() > 1.0E-5 ? local.normalize() : new Vec3d(ix, iy, iz).normalize();
-                        Vec3d velocity = outward.multiply(1.25 + random.nextDouble() * 0.62)
+                        Vec3 local = rotatePoint(lx, ly, lz, shatterRotationX, shatterRotationY, shatterRotationZ);
+                        Vec3 outward = local.lengthSqr() > 1.0E-5 ? local.normalize() : new Vec3(ix, iy, iz).normalize();
+                        Vec3 velocity = outward.scale(1.25 + random.nextDouble() * 0.62)
                                 .add((random.nextDouble() - 0.5) * 0.28, 0.36 + random.nextDouble() * 0.42, (random.nextDouble() - 0.5) * 0.28);
                         cubeShards.add(new CubeShard(
                                 center.add(local),
@@ -746,7 +744,7 @@ public class TargetESP extends Module {
 
     private void updateCubeShards(float frameDelta) {
         if (cubeShards.isEmpty()) return;
-        float dt = MathHelper.clamp(frameDelta, 0.25f, 3.0f) / 60.0f;
+        float dt = Mth.clamp(frameDelta, 0.25f, 3.0f) / 60.0f;
 
         Iterator<CubeShard> iterator = cubeShards.iterator();
         while (iterator.hasNext()) {
@@ -758,7 +756,7 @@ public class TargetESP extends Module {
             }
 
             shard.prevPos = shard.pos;
-            shard.velocity = shard.velocity.add(0.0, -4.1 * dt, 0.0).multiply(Math.pow(0.985, frameDelta));
+            shard.velocity = shard.velocity.add(0.0, -4.1 * dt, 0.0).scale(Math.pow(0.985, frameDelta));
             shard.rotationX = wrapDegrees(shard.rotationX + shard.spinX * dt);
             shard.rotationY = wrapDegrees(shard.rotationY + shard.spinY * dt);
             shard.rotationZ = wrapDegrees(shard.rotationZ + shard.spinZ * dt);
@@ -774,14 +772,14 @@ public class TargetESP extends Module {
 
     private void moveShardAxis(CubeShard shard, double dx, double dy, double dz) {
         if (dx == 0.0 && dy == 0.0 && dz == 0.0) return;
-        Vec3d next = shard.pos.add(dx, dy, dz);
+        Vec3 next = shard.pos.add(dx, dy, dz);
         if (!shardCollides(next)) {
             shard.pos = next;
             return;
         }
 
         if (dx != 0.0) {
-            shard.velocity = new Vec3d(-shard.velocity.x * 0.58, shard.velocity.y * 0.92, shard.velocity.z * 0.82);
+            shard.velocity = new Vec3(-shard.velocity.x * 0.58, shard.velocity.y * 0.92, shard.velocity.z * 0.82);
             dampShardSpin(shard, 0.74f);
         } else if (dy != 0.0) {
             double impact = Math.abs(shard.velocity.y);
@@ -794,10 +792,10 @@ public class TargetESP extends Module {
                 bounce = 0.0;
             }
 
-            shard.velocity = new Vec3d(shard.velocity.x * 0.54, bounce, shard.velocity.z * 0.54);
+            shard.velocity = new Vec3(shard.velocity.x * 0.54, bounce, shard.velocity.z * 0.54);
             dampShardSpin(shard, bounce > 0.0 ? 0.62f : 0.16f);
         } else {
-            shard.velocity = new Vec3d(shard.velocity.x * 0.82, shard.velocity.y * 0.92, -shard.velocity.z * 0.58);
+            shard.velocity = new Vec3(shard.velocity.x * 0.82, shard.velocity.y * 0.92, -shard.velocity.z * 0.58);
             dampShardSpin(shard, 0.74f);
         }
     }
@@ -811,52 +809,52 @@ public class TargetESP extends Module {
         if (Math.abs(shard.spinZ) < 8f) shard.spinZ = 0f;
     }
 
-    private boolean shardCollides(Vec3d pos) {
-        return mc.world != null && !mc.world.getBlockState(BlockPos.ofFloored(pos)).isAir();
+    private boolean shardCollides(Vec3 pos) {
+        return mc.level != null && !mc.level.getBlockState(BlockPos.containing(pos)).isAir();
     }
 
     private void renderCubeShards(WorldRenderContext ctx, int color) {
         if (cubeShards.isEmpty()) return;
-        MatrixStack matrices = ctx.matrixStack();
+        PoseStack matrices = ctx.matrixStack();
         Camera camera = ctx.camera();
         if (matrices == null || camera == null) return;
 
-        Vec3d cam = camera.getPos();
+        Vec3 cam = camera.getPosition();
 
         RenderSystem.enableBlend();
         RenderSystem.disableCull();
         applyTargetDepth();
         RenderSystem.depthMask(false);
 
-        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         renderShardBlooms(matrices, camera, cam);
 
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
         RenderSystem.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         BufferBuilder core = null;
         for (CubeShard shard : cubeShards) {
-            float progress = MathHelper.clamp(shard.age / shard.life, 0f, 1f);
-            float alpha = MathHelper.clamp((1f - progress) / 0.42f, 0f, 1f);
+            float progress = Mth.clamp(shard.age / shard.life, 0f, 1f);
+            float alpha = Mth.clamp((1f - progress) / 0.42f, 0f, 1f);
             if (alpha <= 0.01f) continue;
             if (core == null) {
-                core = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+                core = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             }
             float r = ((shard.rgb >> 16) & 0xFF) / 255f;
             float g = ((shard.rgb >> 8) & 0xFF) / 255f;
             float b = (shard.rgb & 0xFF) / 255f;
             float[] colorCore = new float[]{Math.min(1f, r * 1.55f), Math.min(1f, g * 1.55f), Math.min(1f, b * 1.55f), alpha * 0.92f};
 
-            matrices.push();
-            Vec3d pos = shard.pos.subtract(cam);
+            matrices.pushPose();
+            Vec3 pos = shard.pos.subtract(cam);
             matrices.translate(pos.x, pos.y, pos.z);
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(shard.rotationX));
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(shard.rotationY));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(shard.rotationZ));
-            renderShardBar(core, matrices.peek().getPositionMatrix(), shard, shard.thickness, colorCore);
-            matrices.pop();
+            matrices.mulPose(Axis.XP.rotationDegrees(shard.rotationX));
+            matrices.mulPose(Axis.YP.rotationDegrees(shard.rotationY));
+            matrices.mulPose(Axis.ZP.rotationDegrees(shard.rotationZ));
+            renderShardBar(core, matrices.last().pose(), shard, shard.thickness, colorCore);
+            matrices.popPose();
         }
         if (core != null) {
-            BufferRenderer.drawWithGlobalProgram(core.end());
+            BufferUploader.drawWithShader(core.buildOrThrow());
         }
 
         RenderSystem.depthMask(true);
@@ -866,31 +864,31 @@ public class TargetESP extends Module {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
-    private void renderShardBlooms(MatrixStack matrices, Camera camera, Vec3d cam) {
+    private void renderShardBlooms(PoseStack matrices, Camera camera, Vec3 cam) {
         BufferBuilder glow = null;
         for (CubeShard shard : cubeShards) {
-            float progress = MathHelper.clamp(shard.age / shard.life, 0f, 1f);
-            float alpha = MathHelper.clamp((1f - progress) / 0.42f, 0f, 1f) * 0.18f;
+            float progress = Mth.clamp(shard.age / shard.life, 0f, 1f);
+            float alpha = Mth.clamp((1f - progress) / 0.42f, 0f, 1f) * 0.18f;
             if (alpha <= 0.004f) continue;
             if (glow == null) {
-                RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+                RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
                 RenderSystem.setShaderTexture(0, BLOOM_TEXTURE);
-                glow = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                glow = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             }
 
             float r = ((shard.rgb >> 16) & 0xFF) / 255f;
             float g = ((shard.rgb >> 8) & 0xFF) / 255f;
             float b = (shard.rgb & 0xFF) / 255f;
-            Vec3d pos = shard.pos.subtract(cam);
+            Vec3 pos = shard.pos.subtract(cam);
             appendShardBloom(glow, matrices, camera, pos, shard, r, g, b, alpha);
         }
 
         if (glow != null) {
-            BufferRenderer.drawWithGlobalProgram(glow.end());
+            BufferUploader.drawWithShader(glow.buildOrThrow());
         }
     }
 
-    private void appendShardBloom(BufferBuilder glow, MatrixStack matrices, Camera camera, Vec3d pos, CubeShard shard,
+    private void appendShardBloom(BufferBuilder glow, PoseStack matrices, Camera camera, Vec3 pos, CubeShard shard,
                                   float r, float g, float b, float alpha) {
         float halfLength = shard.length * 0.5f;
         float x1 = shard.axis == 0 ? -halfLength : 0f;
@@ -967,14 +965,14 @@ public class TargetESP extends Module {
                           float x3, float y3, float z3,
                           float x4, float y4, float z4,
                           float[] color) {
-        buffer.vertex(matrix, x1, y1, z1).color(color[0], color[1], color[2], color[3]);
-        buffer.vertex(matrix, x2, y2, z2).color(color[0], color[1], color[2], color[3]);
-        buffer.vertex(matrix, x3, y3, z3).color(color[0], color[1], color[2], color[3]);
-        buffer.vertex(matrix, x4, y4, z4).color(color[0], color[1], color[2], color[3]);
+        buffer.addVertex(matrix, x1, y1, z1).setColor(color[0], color[1], color[2], color[3]);
+        buffer.addVertex(matrix, x2, y2, z2).setColor(color[0], color[1], color[2], color[3]);
+        buffer.addVertex(matrix, x3, y3, z3).setColor(color[0], color[1], color[2], color[3]);
+        buffer.addVertex(matrix, x4, y4, z4).setColor(color[0], color[1], color[2], color[3]);
     }
 
     private LivingEntity findTarget() {
-        if (mc.world == null || mc.player == null) return null;
+        if (mc.level == null || mc.player == null) return null;
         return raycastTarget(effectiveAttackRange());
     }
 
@@ -983,7 +981,7 @@ public class TargetESP extends Module {
         double vanilla = 3.0;
         try {
             if (mc.player != null) {
-                vanilla = mc.player.getEntityInteractionRange();
+                vanilla = mc.player.entityInteractionRange();
             }
         } catch (Throwable ignored) {
         }
@@ -991,22 +989,22 @@ public class TargetESP extends Module {
     }
 
     private LivingEntity raycastTarget(double maxDist) {
-        if (mc.player == null || mc.world == null) return null;
+        if (mc.player == null || mc.level == null) return null;
 
-        if (mc.crosshairTarget instanceof EntityHitResult hit
+        if (mc.hitResult instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity living
                 && living.isAlive() && !living.isRemoved() && !living.isInvisible()
-                && mc.player.canSee(living)
-                && mc.player.getCameraPosVec(1.0F).squaredDistanceTo(hit.getPos()) <= maxDist * maxDist) {
+                && mc.player.hasLineOfSight(living)
+                && mc.player.getEyePosition(1.0F).distanceToSqr(hit.getLocation()) <= maxDist * maxDist) {
             return living;
         }
         return null;
     }
 
     private static final class CubeShard {
-        Vec3d pos;
-        Vec3d prevPos;
-        Vec3d velocity;
+        Vec3 pos;
+        Vec3 prevPos;
+        Vec3 velocity;
         final float life;
         final float length;
         final float thickness;
@@ -1020,7 +1018,7 @@ public class TargetESP extends Module {
         final int rgb;
         float age;
 
-        private CubeShard(Vec3d pos, Vec3d velocity, float life, float length, float thickness, int axis,
+        private CubeShard(Vec3 pos, Vec3 velocity, float life, float length, float thickness, int axis,
                           float rotationX, float rotationY, float rotationZ,
                           float spinX, float spinY, float spinZ, int rgb) {
             this.pos = pos;
