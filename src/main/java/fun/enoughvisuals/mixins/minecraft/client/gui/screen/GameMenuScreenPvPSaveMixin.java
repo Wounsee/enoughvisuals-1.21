@@ -3,7 +3,7 @@ package fun.enoughvisuals.mixins.minecraft.client.gui.screen;
 import fun.enoughvisuals.systems.modules.modules.utils.PvPSave;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
