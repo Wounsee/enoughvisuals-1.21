@@ -54,13 +54,13 @@ public class MouseMixin {
         FreeLook.handleMouseButton(button, action);
 
         WebPanels webPanels = WebPanels.getInstance();
-        if (client.screen == null && webPanels != null
+        if (client.gui.screen() == null && webPanels != null
                 && webPanels.handleBrowserMouseButton(button, action)) {
             ci.cancel();
             return;
         }
         if (webPanels != null && (webPanels.isAddressEditing() || webPanels.isHovering())
-                && client.screen == null) {
+                && client.gui.screen() == null) {
             ci.cancel();
             return;
         }
@@ -76,7 +76,7 @@ public class MouseMixin {
             ci.cancel();
             return;
         }
-        if (action != InputConstants.PRESS || client.screen != null) return;
+        if (action != InputConstants.PRESS || client.gui.screen() != null) return;
 
         if (GpsSystem.getInstance().openGuiIfBound(key, client)) {
             return;

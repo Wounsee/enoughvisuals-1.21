@@ -248,7 +248,7 @@ public final class EventFeedService {
         if (command.isBlank()) return false;
         lastConnectAt = now;
         client.getConnection().sendCommand(command);
-        client.setScreen(null);
+        client.gui.setScreen(null);
         return true;
     }
 
