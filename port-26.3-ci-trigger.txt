@@ -9,3 +9,5 @@ Checkpoint 57223de387ba
 compile checkpoint 2026-12-28T23:05:51.104Z at source HEAD 5f97a46adb3f00d2e54beae61b8291b852a11376
 checkpoint SDL WebPanels + GUI HitParticles port at 26f79e48b79379491b2b247238b86ab23521463c
 checkpoint deferred JumpCube/WorldCubes + HUD HitParticles at a72dc34891486664d6312f6abb76cdee6788ce95
+
+latest full compile checkpoint for source HEAD 62d6f80032c73d387e9dd58d2304289f318def18
