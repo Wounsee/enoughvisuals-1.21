@@ -8,7 +8,6 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.util.Mth;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.Color;
@@ -64,16 +63,16 @@ public final class AtmoDawnFog extends Module {
         matricesReady = true;
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
+    public static void renderInWorld() {
         AtmoDawnFog module = active();
-        if (module == null || !matricesReady || context == null || context.camera() == null
-                || mc.level == null || mc.player == null) return;
+        if (module == null || !matricesReady || mc.level == null || mc.player == null
+                || mc.gameRenderer == null) return;
         module.syncPortedSettings();
-        float tickDelta = context.tickCounter() == null ? 1.0F : context.tickCounter().getGameTimeDeltaPartialTick(true);
+        float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         Matrix4f position = new Matrix4f(WORLD_POSITION);
         Matrix4f projection = new Matrix4f(WORLD_PROJECTION);
         fun.enoughvisuals.port.WorldRenderCapture capture =
-                new fun.enoughvisuals.port.WorldRenderCapture(context.camera(), position, projection);
+                new fun.enoughvisuals.port.WorldRenderCapture(mc.gameRenderer.getMainCamera(), position, projection);
         module.ported.onWorldRenderContext(new fun.enoughvisuals.port.WorldRenderContextEvent(
                 mc, mc.gameRenderer, capture, tickDelta));
     }
