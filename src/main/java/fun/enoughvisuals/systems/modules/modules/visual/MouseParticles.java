@@ -1,36 +1,33 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import org.joml.Quaternionf;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.CoreShaders;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 @Register(name = "Mouse Particles", id = "mouse_particles", description = "Particles behind the cursor", category = Category.VISUAL)
 public class MouseParticles extends Module {
 
-    private static final ResourceLocation BLOOM_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/bloom.png");
-    private static final ResourceLocation STAR1_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/star1.png");
-    private static final ResourceLocation STAR2_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/star2.png");
-    private static final ResourceLocation HEART_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/heart.png");
-    private static final ResourceLocation CROWN_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/crown.png");
-    private static final ResourceLocation LIGHTNING_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/lightning.png");
-    private static final ResourceLocation SNOWFLAKE_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/snowflake.png");
+    private static final Identifier BLOOM_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/bloom.png");
+    private static final Identifier STAR1_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/star1.png");
+    private static final Identifier STAR2_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/star2.png");
+    private static final Identifier HEART_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/heart.png");
+    private static final Identifier CROWN_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/crown.png");
+    private static final Identifier LIGHTNING_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/lightning.png");
+    private static final Identifier SNOWFLAKE_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/snowflake.png");
 
-    private static final ResourceLocation[] ALL_TEXTURES = {
+    private static final Identifier[] ALL_TEXTURES = {
             STAR1_TEXTURE,
             STAR2_TEXTURE,
             HEART_TEXTURE,
@@ -66,17 +63,17 @@ public class MouseParticles extends Module {
         type.visibleWhen(() -> selectionMode.is("Selected"));
     }
 
-    public static void renderScreen(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public static void renderScreen(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         renderScreen(ctx, (float) mouseX, (float) mouseY, delta);
     }
 
-    public static void renderScreen(GuiGraphics ctx, float mouseX, float mouseY, float delta) {
+    public static void renderScreen(GuiGraphicsExtractor ctx, float mouseX, float mouseY, float delta) {
         MouseParticles module = active();
         if (module == null) return;
         module.renderAtCursor(ctx, mouseX, mouseY, true);
     }
 
-    public static void renderHud(GuiGraphics ctx, float delta) {
+    public static void renderHud(GuiGraphicsExtractor ctx, float delta) {
         MouseParticles module = active();
         if (module == null) return;
         if (mc.player == null || mc.level == null) {
@@ -104,18 +101,13 @@ public class MouseParticles extends Module {
         amountRemainder = 0.0f;
     }
 
-    private void renderAtWindowCursor(GuiGraphics ctx) {
+    private void renderAtWindowCursor(GuiGraphicsExtractor ctx) {
         Window window = mc.getWindow();
-        double[] cursorX = new double[1];
-        double[] cursorY = new double[1];
-        GLFW.glfwGetCursorPos(window.getWindow(), cursorX, cursorY);
-
-        float scaleX = window.getGuiScaledWidth() / (float) Math.max(1, window.getWidth());
-        float scaleY = window.getGuiScaledHeight() / (float) Math.max(1, window.getHeight());
-        renderAtCursor(ctx, (float) cursorX[0] * scaleX, (float) cursorY[0] * scaleY, true);
+        renderAtCursor(ctx, (float) mc.mouseHandler.getScaledXPos(window),
+                (float) mc.mouseHandler.getScaledYPos(window), true);
     }
 
-    private void renderAtCursor(GuiGraphics ctx, float x, float y, boolean screenCursor) {
+    private void renderAtCursor(GuiGraphicsExtractor ctx, float x, float y, boolean screenCursor) {
         if (!isInsideScreen(x, y)) {
             if (screenCursor) hasScreenCursor = false;
             updateAndDraw(ctx);
@@ -196,7 +188,7 @@ public class MouseParticles extends Module {
         }
     }
 
-    private ResourceLocation pickTexture() {
+    private Identifier pickTexture() {
         if (selectionMode.is("Random")) {
             return ALL_TEXTURES[random.nextInt(ALL_TEXTURES.length)];
         }
@@ -211,7 +203,7 @@ public class MouseParticles extends Module {
         };
     }
 
-    private void updateAndDraw(GuiGraphics ctx) {
+    private void updateAndDraw(GuiGraphicsExtractor ctx) {
         long now = System.currentTimeMillis();
         updateParticles(now);
         drawParticles(ctx);
@@ -245,11 +237,11 @@ public class MouseParticles extends Module {
         }
     }
 
-    private void drawParticles(GuiGraphics ctx) {
+    private void drawParticles(GuiGraphicsExtractor ctx) {
         if (particles.isEmpty()) return;
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(0.0f, 0.0f, 900.0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(0.0f, 0.0f);
 
         for (MouseParticle particle : particles) {
             float lifeRatio = Mth.clamp(particle.life / particle.maxLife, 0.0f, 1.0f);
@@ -261,10 +253,10 @@ public class MouseParticles extends Module {
             drawTintedImage(ctx, particle.texture, particle.x, particle.y, sizeNow, particle.color, alpha, particle.rotation);
         }
 
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
-    private void drawTintedImage(GuiGraphics ctx, ResourceLocation texture, float centerX, float centerY, float drawSize, int argbColor, float alpha, float rotationDeg) {
+    private void drawTintedImage(GuiGraphicsExtractor ctx, Identifier texture, float centerX, float centerY, float drawSize, int argbColor, float alpha, float rotationDeg) {
         if (alpha <= 0.004f) return;
 
         float half = drawSize * 0.5f;
@@ -274,31 +266,20 @@ public class MouseParticles extends Module {
         float g = ((argbColor >> 8) & 0xFF) / 255.0f;
         float b = (argbColor & 0xFF) / 255.0f;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
-        RenderSystem.setShaderTexture(0, texture);
+        int tint = (Math.max(0, Math.min(255, Math.round(alpha * 255.0f))) << 24)
+                | (argbColor & 0x00FFFFFF);
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(centerX, centerY, 0.0f);
-        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(rotationDeg)));
-        ctx.pose().translate(-centerX, -centerY, 0.0f);
-
-        var matrices = ctx.pose().last().pose();
-        var buffer = com.mojang.blaze3d.vertex.Tesselator.getInstance()
-                .begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
-
-        buffer.addVertex(matrices, x, y, 0.0f).setUv(0.0f, 0.0f).setColor(r, g, b, alpha);
-        buffer.addVertex(matrices, x, y + drawSize, 0.0f).setUv(0.0f, 1.0f).setColor(r, g, b, alpha);
-        buffer.addVertex(matrices, x + drawSize, y + drawSize, 0.0f).setUv(1.0f, 1.0f).setColor(r, g, b, alpha);
-        buffer.addVertex(matrices, x + drawSize, y, 0.0f).setUv(1.0f, 0.0f).setColor(r, g, b, alpha);
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
-
-        ctx.pose().popPose();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+        ctx.pose().pushMatrix();
+        try {
+            ctx.pose().translate(centerX, centerY);
+            ctx.pose().rotate((float) Math.toRadians(rotationDeg));
+            ctx.pose().translate(-centerX, -centerY);
+            ctx.blit(RenderPipelines.GUI_TEXTURED, texture, Mth.floor(x), Mth.floor(y),
+                    0.0f, 0.0f, Math.max(1, Mth.ceil(drawSize)), Math.max(1, Mth.ceil(drawSize)),
+                    1, 1, 1, 1, tint);
+        } finally {
+            ctx.pose().popMatrix();
+        }
     }
 
     private static final class MouseParticle {
@@ -311,11 +292,11 @@ public class MouseParticles extends Module {
         final float maxLife;
         float rotation;
         final float rotationSpeed;
-        final ResourceLocation texture;
+        final Identifier texture;
         final int color;
 
         private MouseParticle(float x, float y, float vx, float vy, float size, float life, float maxLife,
-                              float rotation, float rotationSpeed, ResourceLocation texture, int color) {
+                              float rotation, float rotationSpeed, Identifier texture, int color) {
             this.x = x;
             this.y = y;
             this.vx = vx;
