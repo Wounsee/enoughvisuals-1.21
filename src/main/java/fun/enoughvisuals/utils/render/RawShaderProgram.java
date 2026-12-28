@@ -1,17 +1,14 @@
 package fun.enoughvisuals.utils.render;
 
-import com.mojang.blaze3d.buffers.BufferUsage;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
 
 import java.io.InputStream;
+import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +18,8 @@ import java.util.Map;
  * quad. Uniform locations are cached so per-frame updates do not allocate.
  */
 public final class RawShaderProgram implements AutoCloseable {
-    private static VertexBuffer fullscreenQuad;
+    private static int fullscreenVao;
+    private static int fullscreenVbo;
 
     private final int program;
     private final Map<String, Integer> uniforms = new HashMap<>();
@@ -29,7 +27,7 @@ public final class RawShaderProgram implements AutoCloseable {
     public RawShaderProgram(String vertexPath, String fragmentPath) {
         int vertex = 0;
         int fragment = 0;
-        int created = GlStateManager.glCreateProgram();
+        int created = GL20.glCreateProgram();
         try {
             vertex = compile(GL20.GL_VERTEX_SHADER, read(vertexPath));
             fragment = compile(GL20.GL_FRAGMENT_SHADER, read(fragmentPath));
@@ -52,11 +50,11 @@ public final class RawShaderProgram implements AutoCloseable {
     }
 
     public void bind() {
-        GlStateManager._glUseProgram(program);
+        GL20.glUseProgram(program);
     }
 
     public void unbind() {
-        GlStateManager._glUseProgram(0);
+        GL20.glUseProgram(0);
     }
 
     public void set(String name, int value) {
@@ -73,16 +71,17 @@ public final class RawShaderProgram implements AutoCloseable {
 
     public void setColor(String name, int argb, float alpha) {
         GL20.glUniform4f(location(name),
-                ((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F, alpha);
+                ((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F,
+                (argb & 0xFF) / 255.0F, alpha);
     }
 
-    /** Draws a clip-space quad with this program, then hands VAO state back to vanilla. */
+    /** Draws a clip-space quad and restores the previously bound VAO. */
     public void drawFullscreen() {
-        VertexBuffer quad = quad();
-        quad.bind();
-        quad.draw();
-        VertexBuffer.unbind();
-        BufferUploader.reset();
+        ensureFullscreenQuad();
+        int previousVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        GL30.glBindVertexArray(fullscreenVao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLE_FAN, 0, 4);
+        GL30.glBindVertexArray(previousVao);
     }
 
     @Override
@@ -99,20 +98,31 @@ public final class RawShaderProgram implements AutoCloseable {
         return location;
     }
 
-    private static VertexBuffer quad() {
-        if (fullscreenQuad == null) {
-            RenderSystem.assertOnRenderThread();
-            BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-            builder.addVertex(-1.0F, -1.0F, 0.0F);
-            builder.addVertex(1.0F, -1.0F, 0.0F);
-            builder.addVertex(1.0F, 1.0F, 0.0F);
-            builder.addVertex(-1.0F, 1.0F, 0.0F);
-            fullscreenQuad = new VertexBuffer(BufferUsage.STATIC_WRITE);
-            fullscreenQuad.bind();
-            fullscreenQuad.upload(builder.buildOrThrow());
-            VertexBuffer.unbind();
-        }
-        return fullscreenQuad;
+    private static void ensureFullscreenQuad() {
+        if (fullscreenVao != 0) return;
+        RenderSystem.assertOnRenderThread();
+
+        FloatBuffer vertices = BufferUtils.createFloatBuffer(12);
+        vertices.put(new float[]{
+                -1.0F, -1.0F, 0.0F,
+                 1.0F, -1.0F, 0.0F,
+                 1.0F,  1.0F, 0.0F,
+                -1.0F,  1.0F, 0.0F
+        }).flip();
+
+        int previousVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        fullscreenVao = GL30.glGenVertexArrays();
+        fullscreenVbo = GL15.glGenBuffers();
+
+        GL30.glBindVertexArray(fullscreenVao);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenVbo);
+        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
+        GL20.glEnableVertexAttribArray(0);
+        GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 3 * Float.BYTES, 0L);
+
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+        GL30.glBindVertexArray(previousVao);
     }
 
     private static int compile(int type, String source) {
