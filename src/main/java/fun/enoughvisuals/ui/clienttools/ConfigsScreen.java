@@ -11,7 +11,7 @@ import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.Util;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class ConfigsScreen extends ClientToolScreen {
     public static final String ICON = SolarIcons.FOLDER;
@@ -76,7 +76,7 @@ public class ConfigsScreen extends ClientToolScreen {
     }
 
     @Override
-    protected void renderActions(GuiGraphics ctx, Layout layout, int mx, int my, float alpha) {
+    protected void renderActions(GuiGraphicsExtractor ctx, Layout layout, int mx, int my, float alpha) {
         float s = layout.scale();
         float x = layout.actionX() + 10f * s;
         float y = layout.actionY() + 10f * s;
@@ -214,12 +214,12 @@ public class ConfigsScreen extends ClientToolScreen {
         }
     }
 
-    private void drawSectionTitle(GuiGraphics ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawSectionTitle(GuiGraphicsExtractor ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 7.2f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawFieldLabel(GuiGraphics ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawFieldLabel(GuiGraphicsExtractor ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 5.8f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.9f), FontWeight.REGULAR);
     }
