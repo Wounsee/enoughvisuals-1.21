@@ -11,3 +11,5 @@ checkpoint SDL WebPanels + GUI HitParticles port at 26f79e48b79379491b2b247238b8
 checkpoint deferred JumpCube/WorldCubes + HUD HitParticles at a72dc34891486664d6312f6abb76cdee6788ce95
 
 latest full compile checkpoint for source HEAD 62d6f80032c73d387e9dd58d2304289f318def18
+
+compile after FriendMarker deferred submits at source HEAD 102193d135f4f6a1103ccdc8f9593cccaedab92d
