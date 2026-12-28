@@ -66,8 +66,12 @@ dependencies {
     include funtimeEventsSdk
     implementation discordPresence
     include discordPresence
-    modRuntimeOnly files(
-            "cosmetic-build/fabric/build/libs/cosmetic-0.1.5+1.21.4-fabric-mc.jar")
+    // The optional nested cosmetic artifact is produced by buildEmbeddedCosmetic.
+    // Keep compile/mapping verification independent from that secondary project;
+    // when it already exists, include it on the development runtime classpath.
+    if (embeddedCosmeticJar.exists()) {
+        modRuntimeOnly files(embeddedCosmeticJar)
+    }
     modRuntimeOnly files(pulseCosmeticsRuntimeJar)
     compileOnly files(pulseCosmeticsRuntimeJar)
     modRuntimeOnly files(mcefRuntimeJar)
