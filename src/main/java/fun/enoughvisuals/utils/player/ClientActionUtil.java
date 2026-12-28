@@ -10,9 +10,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -83,7 +83,7 @@ public final class ClientActionUtil {
 
     public static boolean isItemId(ItemStack stack, String id) {
         if (stack == null || stack.isEmpty() || id == null || id.isBlank()) return false;
-        ResourceLocation identifier = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        Identifier identifier = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return identifier != null && identifier.toString().equalsIgnoreCase(id);
     }
 
@@ -108,11 +108,11 @@ public final class ClientActionUtil {
         }
         if (screenSlot < 0) return false;
 
-        mc.gameMode.handleInventoryMouseClick(
+        mc.gameMode.handleContainerInput(
                 mc.player.containerMenu.containerId,
                 screenSlot,
                 hotbarSlot,
-                ClickType.SWAP,
+                ContainerInput.SWAP,
                 mc.player
         );
         return true;
@@ -122,7 +122,7 @@ public final class ClientActionUtil {
         if (!inGame() || mc.gameMode == null) return false;
         int screenSlot = inventoryToScreenSlot(inventorySlot);
         int syncId = mc.player.containerMenu.containerId;
-        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ContainerInput.PICKUP, mc.player);
         mc.gameMode.handleInventoryMouseClick(syncId, 45, 0, ClickType.PICKUP, mc.player);
         mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ClickType.PICKUP, mc.player);
         return true;
