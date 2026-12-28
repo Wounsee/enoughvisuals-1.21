@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,7 +28,7 @@ public class ItemSelectSetting extends Setting<String> {
 
     private static List<ItemOption> buildOptions() {
         List<ItemOption> out = new ArrayList<>();
-        for (ResourceLocation key : BuiltInRegistries.ITEM.keySet()) {
+        for (Identifier key : BuiltInRegistries.ITEM.keySet()) {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
             String id = key.toString();
@@ -52,7 +52,7 @@ public class ItemSelectSetting extends Setting<String> {
     }
 
     public ItemStack getItemStack(String itemId) {
-        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        Identifier id = Identifier.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
         Item item = BuiltInRegistries.ITEM.getValue(id);
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
