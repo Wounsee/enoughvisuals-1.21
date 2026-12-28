@@ -1,11 +1,5 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
@@ -16,12 +10,12 @@ import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SelectSetting;
 import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.CoreShaders;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -45,14 +39,14 @@ public class HitParticles extends Module {
     private static HitParticles INSTANCE;
     private static boolean registered = false;
 
-    private static final ResourceLocation BLOOM_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/bloom.png");
-    private static final ResourceLocation STAR1_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/star1.png");
-    private static final ResourceLocation STAR2_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/star2.png");
-    private static final ResourceLocation HEART_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/heart.png");
-    private static final ResourceLocation CROWN_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/crown.png");
-    private static final ResourceLocation LIGHTNING_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/lightning.png");
-    private static final ResourceLocation SNOWFLAKE_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/snowflake.png");
-    private static final ResourceLocation[] ALL_PARTICLE_TEXTURES = new ResourceLocation[]{
+    private static final Identifier BLOOM_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/bloom.png");
+    private static final Identifier STAR1_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/star1.png");
+    private static final Identifier STAR2_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/star2.png");
+    private static final Identifier HEART_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/heart.png");
+    private static final Identifier CROWN_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/crown.png");
+    private static final Identifier LIGHTNING_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/lightning.png");
+    private static final Identifier SNOWFLAKE_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/snowflake.png");
+    private static final Identifier[] ALL_PARTICLE_TEXTURES = new Identifier[]{
             STAR1_TEXTURE, STAR2_TEXTURE, HEART_TEXTURE, CROWN_TEXTURE, LIGHTNING_TEXTURE, SNOWFLAKE_TEXTURE, BLOOM_TEXTURE
     };
 
@@ -171,7 +165,8 @@ public class HitParticles extends Module {
     @Override
     protected void onEnable() {
         if (!registered) {
-            HudRenderCallback.EVENT.register(this::onRender2D);
+            HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "hit_particles"),
+                    (drawContext, tickCounter) -> onRender2D(drawContext, tickCounter));
             registered = true;
         }
     }
@@ -231,7 +226,7 @@ public class HitParticles extends Module {
             float pSize = baseSize + random.nextFloat() * 10.0f;
             float rotation = random.nextFloat() * 360f;
             float rotationSpeed = (random.nextFloat() - 0.5f) * 24f;
-            ResourceLocation texture = pickTexture();
+            Identifier texture = pickTexture();
             int particleColor = rainbow.get() ? rainbowColor(i * 27f + random.nextFloat() * 45f) : color.get() & 0x00FFFFFF;
 
             particles.add(new HitParticle(
@@ -297,7 +292,7 @@ public class HitParticles extends Module {
         return new ParticleMotion(spawnPos, initialVelocity, launchVelocity, appearDelay);
     }
 
-    private ResourceLocation pickTexture() {
+    private Identifier pickTexture() {
         if (particleTypes != null) {
             Set<String> selected = particleTypes.get();
             if (selected.isEmpty()) return STAR1_TEXTURE;
@@ -338,7 +333,7 @@ public class HitParticles extends Module {
         };
     }
 
-    private void onRender2D(GuiGraphics ctx, DeltaTracker tickCounter) {
+    private void onRender2D(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
         if (!isEnabled() || mc.player == null || mc.level == null) return;
         if (particles.isEmpty()) return;
 
@@ -372,42 +367,33 @@ public class HitParticles extends Module {
         }
     }
 
-    private void drawParticle(GuiGraphics ctx, HitParticle particle, float x, float y, float size, float alpha) {
+    private void drawParticle(GuiGraphicsExtractor ctx, HitParticle particle, float x, float y, float size, float alpha) {
         float bloomSize = size * 1.9f;
         drawTintedImage(ctx, BLOOM_TEXTURE, x, y, bloomSize, particle.rgbColor, alpha * 0.52f, particle.rotation * 0.4f);
         drawTintedImage(ctx, particle.texture, x, y, size, particle.rgbColor, alpha, particle.rotation);
     }
 
-    private void drawTintedImage(GuiGraphics ctx, ResourceLocation texture, float centerX, float centerY, float size, int rgbColor, float alpha, float rotationDeg) {
-        if (alpha <= 0.004f) return;
+    private void drawTintedImage(GuiGraphicsExtractor ctx, Identifier texture, float centerX, float centerY,
+                                 float size, int rgbColor, float alpha, float rotationDeg) {
+        if (alpha <= 0.004f || size <= 0.0f) return;
 
-        float x = centerX - size * 0.5f;
-        float y = centerY - size * 0.5f;
-        float r = ((rgbColor >> 16) & 0xFF) / 255f;
-        float g = ((rgbColor >> 8) & 0xFF) / 255f;
-        float b = (rgbColor & 0xFF) / 255f;
+        int x = Math.round(centerX - size * 0.5f);
+        int y = Math.round(centerY - size * 0.5f);
+        int width = Math.max(1, Math.round(size));
+        int height = width;
+        int r = (rgbColor >> 16) & 0xFF;
+        int g = (rgbColor >> 8) & 0xFF;
+        int b = rgbColor & 0xFF;
+        int a = Mth.clamp(Math.round(alpha * 255.0f), 0, 255);
+        int tint = (a << 24) | (r << 16) | (g << 8) | b;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
-        RenderSystem.setShaderTexture(0, texture);
-
-        ctx.pose().pushPose();
-        ctx.pose().translate(centerX, centerY, 0f);
-        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(rotationDeg)));
-        ctx.pose().translate(-centerX, -centerY, 0f);
-
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        var matrix = ctx.pose().last().pose();
-
-        buffer.addVertex(matrix, x, y, 0f).setUv(0f, 0f).setColor(r, g, b, alpha);
-        buffer.addVertex(matrix, x, y + size, 0f).setUv(0f, 1f).setColor(r, g, b, alpha);
-        buffer.addVertex(matrix, x + size, y + size, 0f).setUv(1f, 1f).setColor(r, g, b, alpha);
-        buffer.addVertex(matrix, x + size, y, 0f).setUv(1f, 0f).setColor(r, g, b, alpha);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
-
-        ctx.pose().popPose();
-        RenderSystem.disableBlend();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(centerX, centerY);
+        ctx.pose().rotate((float) Math.toRadians(rotationDeg));
+        ctx.pose().translate(-centerX, -centerY);
+        ctx.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0f, 0.0f,
+                width, height, width, height, 16, 16, tint);
+        ctx.pose().popMatrix();
     }
 
     private void updateParticles(long now) {
@@ -531,13 +517,13 @@ public class HitParticles extends Module {
         final float baseSize;
         float rotation;
         final float rotationSpeed;
-        final ResourceLocation texture;
+        final Identifier texture;
         final int rgbColor;
         float appearDelay;
         final float maxAppearDelay;
 
         private HitParticle(Vec3 pos, Vec3 velocity, Vec3 launchVelocity, float life, float maxLife, float baseSize,
-                            float rotation, float rotationSpeed, ResourceLocation texture, int rgbColor, float appearDelay) {
+                            float rotation, float rotationSpeed, Identifier texture, int rgbColor, float appearDelay) {
             this.pos = pos;
             this.velocity = velocity;
             this.launchVelocity = launchVelocity;
