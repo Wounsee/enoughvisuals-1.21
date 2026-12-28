@@ -73,8 +73,7 @@ public final class MenuBackgroundPreviewCache {
     private static void register(Minecraft client, MenuBackgroundManager.Entry entry, NativeImage image) {
         try {
             Identifier id = Identifier.fromNamespaceAndPath("enough", "mainmenu/preview_" + entry.id().replace('-', '_'));
-            DynamicTexture texture = new DynamicTexture(image);
-            texture.setFilter(true, true);
+            DynamicTexture texture = new DynamicTexture(() -> "EnoughVisuals menu background preview " + entry.id(), image);
             client.getTextureManager().register(id, texture);
             TEXTURES.put(entry, id);
             RETRY_AFTER.remove(entry);
