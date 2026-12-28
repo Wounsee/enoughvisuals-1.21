@@ -1,6 +1,7 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
 import fun.enoughvisuals.systems.modules.Module;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
@@ -12,6 +13,7 @@ import org.joml.Matrix4f;
 @Register(name = "Attack Effect", id = "attack_effect", description = "Эффект в точке удара", category = Category.VISUAL)
 public final class AttackEffect extends Module {
     private static AttackEffect INSTANCE;
+    private static boolean renderEventRegistered;
     private static final Matrix4f POSITION = new Matrix4f();
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static boolean matricesReady;
@@ -29,6 +31,10 @@ public final class AttackEffect extends Module {
 
     public AttackEffect() {
         INSTANCE = this;
+        if (!renderEventRegistered) {
+            LevelRenderEvents.START_MAIN.register(context -> AttackEffect.renderInWorld());
+            renderEventRegistered = true;
+        }
         waveRadius.visibleWhen(() -> mode.is("Торус"));
         refraction.visibleWhen(() -> mode.is("Торус"));
         duration.visibleWhen(() -> mode.is("Торус"));
