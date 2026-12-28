@@ -16,7 +16,7 @@ import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.util.Arrays;
@@ -27,11 +27,11 @@ public final class PlayerHud extends HudElement {
     private static final float BASE_WIDTH = 207.5f;
     private static final float BASE_HEIGHT = 45f;
     private static final float CONTROL_SIZE = 9.5f;
-    private static final ResourceLocation FALLBACK_ART = ResourceLocation.fromNamespaceAndPath("enough", "logo/icon.png");
+    private static final Identifier FALLBACK_ART = Identifier.fromNamespaceAndPath("enough", "logo/icon.png");
 
     public final SliderSetting scale = addSetting(HudDesign.scaleSetting());
 
-    private ResourceLocation artworkId;
+    private Identifier artworkId;
     private int artworkHash;
     private int artworkCounter;
     private float timelineProgress;
@@ -73,7 +73,7 @@ public final class PlayerHud extends HudElement {
         float radius = 8f * s;
         float outlineWidth = 1.75f * s;
         float imageInset = 1.35f * s;
-        ResourceLocation art = track.active() && artworkId != null ? artworkId : FALLBACK_ART;
+        Identifier art = track.active() && artworkId != null ? artworkId : FALLBACK_ART;
         float previousExponent = RenderUtil.pushSquircleExponent(HudDesign.rounderHudExponent());
         try {
             RenderUtil.drawRoundedTextureShader(ctx, art,
@@ -199,7 +199,7 @@ public final class PlayerHud extends HudElement {
         try {
             NativeImage image = readArtworkImage(artwork);
             if (image == null) return;
-            ResourceLocation next = ResourceLocation.fromNamespaceAndPath("enough", "dynamic/hud_player_" + (++artworkCounter));
+            Identifier next = Identifier.fromNamespaceAndPath("enough", "dynamic/hud_player_" + (++artworkCounter));
             client.getTextureManager().register(next, new DynamicTexture(image));
             if (artworkId != null) client.getTextureManager().release(artworkId);
             artworkId = next;
