@@ -246,7 +246,7 @@ public final class MenuBackgroundManager {
                 imageWidth, imageHeight, 0.35f, -0.35f, 0.035f);
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, -0.35f, -0.35f, 0.035f);
-        context.flush();
+
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         drawBackgroundDim(context, width, height);
