@@ -1,10 +1,10 @@
 package fun.enoughvisuals.systems.cosmetic.pulse;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import java.lang.reflect.Constructor;
 
 /** Starts only the local Pulse renderers. The recovered Pulse network and its extra menu stay disabled. */
@@ -14,8 +14,8 @@ public final class PulseLocalClient implements ClientModInitializer {
     public void onInitializeClient() {
         PulseCosmeticBridge.clear("CAPE");
         PulseCosmeticBridge.clear("GRAFFITI");
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
-            if (!(renderer instanceof PlayerRenderer)) return;
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
+            if (!(renderer instanceof AvatarRenderer)) return;
             try {
                 Class<?> type = Class.forName("dev.pulse.cosmetics.PulseCosmeticsFeatureRenderer");
                 Constructor<?> constructor = type.getConstructor(RenderLayerParent.class);

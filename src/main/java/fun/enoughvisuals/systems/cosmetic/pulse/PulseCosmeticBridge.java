@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.client.renderer.MultiBufferSource;
 
 /** Reflection boundary around the embedded intermediary-mapped Pulse runtime. */
 public final class PulseCosmeticBridge {
@@ -204,19 +203,19 @@ public final class PulseCosmeticBridge {
         return entry == null ? 1 : (int) callUnchecked(entry, "textureHeight");
     }
 
-    public static boolean render(int id, PoseStack matrices, MultiBufferSource providers,
+    public static boolean render(int id, PoseStack matrices, Object providers,
                                  int light, float timeSeconds) {
         return renderWith("render", id, matrices, providers, light,
                 false, false, false, false, timeSeconds);
     }
 
-    public static boolean renderPet(int id, PoseStack matrices, MultiBufferSource providers,
+    public static boolean renderPet(int id, PoseStack matrices, Object providers,
                                     int light, float timeSeconds) {
         return renderWith("renderPet", id, matrices, providers, light,
                 false, false, false, false, timeSeconds);
     }
 
-    public static boolean renderPet(int id, PoseStack matrices, MultiBufferSource providers,
+    public static boolean renderPet(int id, PoseStack matrices, Object providers,
                                     int light, boolean gliding, boolean swimming, boolean sneaking,
                                     boolean moving, float timeSeconds) {
         return renderWith("renderPet", id, matrices, providers, light,
@@ -224,7 +223,7 @@ public final class PulseCosmeticBridge {
     }
 
     private static boolean renderWith(String methodName, int id, PoseStack matrices,
-                                      MultiBufferSource providers, int light, boolean gliding,
+                                      Object providers, int light, boolean gliding,
                                       boolean swimming, boolean sneaking, boolean moving,
                                       float timeSeconds) {
         Object entry = entry(id);
