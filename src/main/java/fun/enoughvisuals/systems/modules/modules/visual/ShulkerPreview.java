@@ -1,6 +1,5 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
@@ -8,10 +7,10 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -23,11 +22,11 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 public final class ShulkerPreview extends Module {
     private static ShulkerPreview INSTANCE;
 
-    private static final ResourceLocation PANEL_SPRITE = ResourceLocation.fromNamespaceAndPath("enough", "shulker_box_tooltip");
+    private static final Identifier PANEL_SPRITE = Identifier.fromNamespaceAndPath("enough", "shulker_box_tooltip");
     private static final int UNCOLORED_SHULKER_RGB = 9922455;
 
-    private static final ResourceLocation SLOT_HIGHLIGHT_BACK = ResourceLocation.withDefaultNamespace("container/slot_highlight_back");
-    private static final ResourceLocation SLOT_HIGHLIGHT_FRONT = ResourceLocation.withDefaultNamespace("container/slot_highlight_front");
+    private static final Identifier SLOT_HIGHLIGHT_BACK = Identifier.withDefaultNamespace("container/slot_highlight_back");
+    private static final Identifier SLOT_HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front");
 
     private static final int SLOT_SIZE = 18;
     private static final int GRID_COLS = 9;
@@ -78,7 +77,7 @@ public final class ShulkerPreview extends Module {
         if (mc == null || mc.getWindow() == null) {
             return false;
         }
-        return InputConstants.isKeyDown(mc.getWindow().getWindow(), key);
+        return InputConstants.isKeyDown(key);
     }
 
     public ItemContainerContents extractContainer(ItemStack stack) {
@@ -115,7 +114,7 @@ public final class ShulkerPreview extends Module {
         return channel < 38 ? 38 : channel;
     }
 
-    public void renderPreview(GuiGraphics context, int mouseX, int mouseY, ItemContainerContents container, ItemStack hoveredStack) {
+    public void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY, ItemContainerContents container, ItemStack hoveredStack) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.screen == null) {
             return;
@@ -132,10 +131,7 @@ public final class ShulkerPreview extends Module {
         if (y < 4) y = 4;
         if (y + PREVIEW_H > screenH - 4) y = screenH - 4 - PREVIEW_H;
 
-        context.flush();
         context.pose().pushPose();
-        context.pose().translate(0.0F, 0.0F, 500.0F);
-
         int tintArgb = -1;
         if (colorByShulker.get()) {
             DyeColor dye = resolveShulkerColor(hoveredStack);
@@ -150,8 +146,7 @@ public final class ShulkerPreview extends Module {
             }
         }
 
-        context.blitSprite(RenderType::guiTextured, PANEL_SPRITE, x, y, PREVIEW_W, PREVIEW_H, tintArgb);
-        context.flush();
+        context.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE, x, y, PREVIEW_W, PREVIEW_H, tintArgb);
 
         int tick = mc.gui != null ? mc.gui.getGuiTicks() : 0;
         if (hoveredStack != lastHoveredStack || container != lastContainer || tick != lastTick) {
@@ -198,20 +193,19 @@ public final class ShulkerPreview extends Module {
             boolean highlighted = i == hoveredSlot;
 
             if (highlighted) {
-                context.blitSprite(RenderType::guiTexturedOverlay, SLOT_HIGHLIGHT_BACK, slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
+                context.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_BACK, slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
             }
 
-            context.renderItem(stack, slotX, slotY);
+            context.item(stack, slotX, slotY);
             if (CACHED_OVERLAYS[i]) {
-                context.renderItemDecorations(mc.font, stack, slotX, slotY);
+                context.itemDecorations(mc.font, stack, slotX, slotY);
             }
 
             if (highlighted) {
-                context.blitSprite(RenderType::guiTextured, SLOT_HIGHLIGHT_FRONT, slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
+                context.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_FRONT, slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
             }
         }
 
-        context.flush();
         context.pose().popPose();
     }
 
