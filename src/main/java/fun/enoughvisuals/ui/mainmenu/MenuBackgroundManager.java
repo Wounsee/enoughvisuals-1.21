@@ -212,11 +212,6 @@ public final class MenuBackgroundManager {
     public static void drawSelectedBackground(GuiGraphicsExtractor context, int width, int height) {
         Minecraft client = Minecraft.getInstance();
         Identifier background = texture;
-        try {
-            AbstractTexture loaded = client.getTextureManager().getTexture(background);
-            if (loaded != null) 
-        } catch (Throwable ignored) {
-        }
 
         int imageWidth = Math.max(1, textureWidth);
         int imageHeight = Math.max(1, textureHeight);
