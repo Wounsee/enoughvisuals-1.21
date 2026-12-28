@@ -16,7 +16,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -76,11 +76,11 @@ public final class LanguagePickerScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         RenderUtil.beginFrame();
         updateVirtualScreen();
         MenuBackgroundManager.drawSelectedBackground(context, width, height);
@@ -116,7 +116,7 @@ public final class LanguagePickerScreen extends Screen {
         }
     }
 
-    private void renderPanel(GuiGraphics context, Layout layout, float alpha) {
+    private void renderPanel(GuiGraphicsExtractor context, Layout layout, float alpha) {
         GlassUtil.drawGlassPanel(context, layout.x, layout.y, layout.w, layout.h,
                 6.5f * layout.scale, 0x151515, 0.72f * alpha, alpha);
 
@@ -172,7 +172,7 @@ public final class LanguagePickerScreen extends Screen {
                 false, closeHover.value(), alpha, layout.scale);
     }
 
-    private void renderSectionLabel(GuiGraphics context, String label, String icon,
+    private void renderSectionLabel(GuiGraphicsExtractor context, String label, String icon,
                                     float x, float y, float scale, float alpha) {
         float size = 5.2f * scale;
         String trimmed = CustomFontRenderer.trimToWidth(label, 112f * scale, size, FontWeight.SEMIBOLD);
@@ -186,7 +186,7 @@ public final class LanguagePickerScreen extends Screen {
                 RenderUtil.withAlpha(MUTED, alpha * 0.62f), FontWeight.SOLAR_ICONS);
     }
 
-    private void renderLanguage(GuiGraphics context, LanguageInfo language, float x, float y,
+    private void renderLanguage(GuiGraphicsExtractor context, LanguageInfo language, float x, float y,
                                 Layout layout, float hoverValue, float alpha) {
         if (alpha <= 0.004f) return;
         String configured = ClientLanguage.selectedLanguageCode();
@@ -237,7 +237,7 @@ public final class LanguagePickerScreen extends Screen {
         context.pose().popPose();
     }
 
-    private void renderFooterButton(GuiGraphics context, float x, float y, float width, float height,
+    private void renderFooterButton(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                     String label, String icon, boolean active, float hover,
                                     float alpha, float scale) {
         float grow = 1f + hover * 0.012f;
@@ -283,7 +283,7 @@ public final class LanguagePickerScreen extends Screen {
                 virtualWidth * screenScale, layout.listH * screenScale);
     }
 
-    private void renderScrollbar(GuiGraphics context, Layout layout, float alpha) {
+    private void renderScrollbar(GuiGraphicsExtractor context, Layout layout, float alpha) {
         float max = maxScroll(layout);
         if (max <= 0.5f) return;
         float contentH = layout.listH + max;
@@ -438,7 +438,7 @@ public final class LanguagePickerScreen extends Screen {
                 cardW, cardH, gap, autoX, autoW, closeX, closeW, buttonY, buttonH, scale);
     }
 
-    private static void renderScaled(GuiGraphics context, float x, float y, float width, float height,
+    private static void renderScaled(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                      float scale, Runnable render) {
         context.pose().pushPose();
         context.pose().translate(x + width * 0.5f, y + height * 0.5f, 0f);
