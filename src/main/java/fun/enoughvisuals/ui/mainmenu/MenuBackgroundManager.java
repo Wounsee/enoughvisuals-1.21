@@ -23,7 +23,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.Identifier;
 import java.util.concurrent.CompletableFuture;
 
 /** Downloads menu backgrounds on demand and keeps them outside the mod jar. */
@@ -246,7 +246,7 @@ public final class MenuBackgroundManager {
                 imageWidth, imageHeight, 0.35f, -0.35f, 0.035f);
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, -0.35f, -0.35f, 0.035f);
-        context;
+        context.flush();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         drawBackgroundDim(context, width, height);
