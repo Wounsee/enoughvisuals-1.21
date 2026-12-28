@@ -29,7 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.PlayerRenderState;
 import net.minecraft.util.Mth;
@@ -263,7 +263,7 @@ public final class EmotionWheelManager {
         active.entrySet().removeIf(entry -> !entry.getValue().local && !received.contains(entry.getKey()));
     }
 
-    public void render(GuiGraphics context) {
+    public void render(GuiGraphicsExtractor context) {
         MenuScreen.syncTheme();
         long now = System.currentTimeMillis();
         float dt = lastFrame == 0 ? 0.016f : Mth.clamp((now - lastFrame) / 1000f, 0.001f, 0.05f);
