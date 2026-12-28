@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
 @Register(name = "ChinaHat", id = "china_hat", description = "Шляпа мелстроя", category = Category.VISUAL)
 public final class ChinaHat extends Module {
@@ -28,7 +28,7 @@ public final class ChinaHat extends Module {
         renderer.enabled = false;
     }
 
-    public static void renderForPlayer(PlayerRenderState state, PlayerModel model,
+    public static void renderForPlayer(AvatarRenderState state, PlayerModel model,
                                        PoseStack matrices, SubmitNodeCollector buffers, int light) {
         fun.enoughvisuals.port.ChinaHat.renderForPlayer(state, model, matrices, buffers, light);
     }
