@@ -2,6 +2,8 @@ package fun.enoughvisuals.systems.modules.modules.utils;
 
 import fun.enoughvisuals.systems.friends.FriendRepo;
 import fun.enoughvisuals.systems.modules.Module;
+import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import com.mojang.blaze3d.platform.InputConstants;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
