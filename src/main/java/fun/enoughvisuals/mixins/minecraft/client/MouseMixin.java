@@ -13,10 +13,10 @@ import fun.enoughvisuals.systems.modules.modules.visual.FreeLook;
 import fun.enoughvisuals.systems.modules.modules.visual.Zoom;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -55,7 +55,7 @@ public class MouseMixin {
             return;
         }
 
-        if (action == GLFW.GLFW_PRESS && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+        if (action == InputConstants.PRESS && button == InputConstants.MOUSE_BUTTON_RIGHT
                 && GraffitiManager.getInstance().deleteLookedAtOwn()) {
             ci.cancel();
             return;
@@ -66,7 +66,7 @@ public class MouseMixin {
             ci.cancel();
             return;
         }
-        if (action != GLFW.GLFW_PRESS || client.screen != null) return;
+        if (action != InputConstants.PRESS || client.screen != null) return;
 
         if (GpsSystem.getInstance().openGuiIfBound(key, client)) {
             return;
@@ -87,8 +87,8 @@ public class MouseMixin {
             ci.cancel();
             return;
         }
-        boolean controlDown = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
-                || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
+        boolean controlDown = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
         if (webPanels != null && webPanels.scroll(vertical, controlDown)) {
             ci.cancel();
             return;
