@@ -127,7 +127,7 @@ public abstract class HandledScreenMixin {
         if (module != null && module.isEnabled()) {
             Minecraft mc = Minecraft.getInstance();
             String text = "§fНажми §eСКМ §fпо слоту, чтобы заблокировать его";
-            context.drawString(mc.font, text, 515, 220, 0xFFFFFFFF);
+            context.text(mc.font, text, 515, 220, 0xFFFFFFFF);
         }
     }
 }
