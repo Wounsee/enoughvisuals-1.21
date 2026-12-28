@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: enoughvisuals-port-26.3-compile
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   compile-26-3:
