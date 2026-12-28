@@ -103,7 +103,7 @@ public final class TargetHud extends HudElement {
         float previousExponent = RenderUtil.pushSquircleExponent(HudDesign.rounderHudExponent());
         try {
             if (displayTarget instanceof AbstractClientPlayer player) {
-                Draw.imagePlayerHeadRounded(ctx, player.getSkin().texture(),
+                Draw.imagePlayerHeadRounded(ctx, player.getSkin().body().texturePath(),
                         imageX, imageY, imageSize, imageRadius, alpha);
             } else {
                 RenderUtil.drawRoundedTextureShader(ctx, MOB_ICON,
@@ -157,7 +157,7 @@ public final class TargetHud extends HudElement {
         slots.add(displayTarget.getMainHandItem());
         slots.add(displayTarget.getOffhandItem());
         List<ItemStack> armor = new ArrayList<>();
-        displayTarget.getArmorSlots().forEach(armor::add);
+        displayTarget.getArmorItems().forEach(armor::add);
         Collections.reverse(armor); // helmet, chestplate, leggings, boots
         while (armor.size() < 4) armor.add(ItemStack.EMPTY);
         slots.addAll(armor.subList(0, 4));
@@ -264,7 +264,7 @@ public final class TargetHud extends HudElement {
             ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo((ScoreHolder) player, objective);
             if (score == null) return null;
             NumberFormat format = objective.numberFormatOrDefault(StyledFormat.NO_STYLE);
-            String raw = ReadOnlyScoreInfo.safeFormatValue(score, format).getString();
+            String raw = score.formatValue(format).getString();
             String digits = raw.replace(',', '.').replaceAll("[^0-9.]", "");
             return digits.isEmpty() ? null : Float.parseFloat(digits);
         } catch (Throwable ignored) {
