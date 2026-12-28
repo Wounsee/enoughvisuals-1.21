@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.animations.AnimatedFloat;
 import fun.enoughvisuals.systems.animations.Easing;
 import fun.enoughvisuals.ui.mainmenu.MainMenuAnimation;
@@ -402,9 +401,6 @@ public final class CustomMainMenuScreen extends Screen {
             sourceX = (backgroundWidth - sourceW) * 0.5f;
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         drawBackgroundPass(ctx, background, backgroundWidth, backgroundHeight, sourceX, sourceY, sourceW, sourceH, 0.0f, 0.0f, 1.0f);
         if (soften) {
             drawBackgroundPass(ctx, background, backgroundWidth, backgroundHeight, sourceX, sourceY, sourceW, sourceH, 0.45f, 0.0f, 0.055f);
@@ -417,18 +413,16 @@ public final class CustomMainMenuScreen extends Screen {
             drawBackgroundPass(ctx, background, backgroundWidth, backgroundHeight, sourceX, sourceY, sourceW, sourceH, -0.35f, -0.35f, 0.035f);
         }
 
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        RenderSystem.disableBlend();
     }
 
     private void drawBackgroundPass(GuiGraphicsExtractor ctx, Identifier background, int backgroundWidth, int backgroundHeight,
                                     float sourceX, float sourceY, int sourceW, int sourceH,
                                     float offsetX, float offsetY, float alpha) {
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, alpha);
+        int tint = (Math.max(0, Math.min(255, Math.round(alpha * 255f))) << 24) | 0x00FFFFFF;
         ctx.pose().pushMatrix();
         ctx.pose().translate(offsetX, offsetY);
         ctx.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
-                width, height, sourceW, sourceH, backgroundWidth, backgroundHeight);
+                width, height, sourceW, sourceH, backgroundWidth, backgroundHeight, tint);
         ctx.pose().popMatrix();
     }
 
