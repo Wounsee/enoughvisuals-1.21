@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -51,7 +51,7 @@ public class ItemLight extends Module {
         INSTANCE = this;
     }
 
-    public static void renderOverlay(GuiGraphics ctx, float tickDelta) {
+    public static void renderOverlay(GuiGraphicsExtractor ctx, float tickDelta) {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
         if (mc.level == null || mc.player == null) return;
 
@@ -133,7 +133,7 @@ public class ItemLight extends Module {
         }
     }
 
-    private void drawItemLabel(GuiGraphics ctx, ItemStack stack, float x, float y, float scale) {
+    private void drawItemLabel(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y, float scale) {
         String name = stack.getHoverName().getString();
         String count = "x" + stack.getCount();
 
@@ -161,18 +161,18 @@ public class ItemLight extends Module {
         float startX = -(totalWidth / 2f);
         float startY = -(height / 2f);
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 0);
-        ctx.pose().scale(scale, scale, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(scale, scale);
 
         float textOffsetY = -0.5f;
 
         float iconY = startY + (height - iconSize) / 2f - 0.5f;
-        ctx.pose().pushPose();
-        ctx.pose().translate(startX, iconY, 0);
-        ctx.pose().scale(iconSize / 16f, iconSize / 16f, 1f);
-        ctx.renderItem(stack, 0, 0);
-        ctx.pose().popPose();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(startX, iconY);
+        ctx.pose().scale(iconSize / 16f, iconSize / 16f);
+        ctx.item(stack, 0, 0);
+        ctx.pose().popMatrix();
 
         float textY = startY + (height - nameSize) / 2f + textOffsetY;
         float textX = startX + iconSize + gap;
@@ -182,7 +182,7 @@ public class ItemLight extends Module {
         float countX = textX + nameWidth + gap;
         CustomFontRenderer.drawText(ctx, count, countX, countY, countSize, 0xFFAAAAAA, FontWeight.SEMIBOLD);
 
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
