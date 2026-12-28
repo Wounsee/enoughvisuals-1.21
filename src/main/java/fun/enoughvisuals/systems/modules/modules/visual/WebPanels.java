@@ -32,20 +32,21 @@ import fun.enoughvisuals.utils.font.SolarIcons;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.render.WebPanelShaders;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
+import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -104,7 +105,7 @@ public class WebPanels extends Module {
     private final StringSetting defaultUrl = add(new StringSetting(
             "Стартовый сайт", "default_url", "URL открываемый при создании окна", "https://www.google.com"));
     private final BindSetting createBind = add(new BindSetting(
-            "Создать окно", "create_bind", "Клавиша для создания нового окна", GLFW.GLFW_KEY_UNKNOWN));
+            "Создать окно", "create_bind", "Клавиша для создания нового окна", BindKeyUtil.NONE));
     private final SliderSetting curveSetting = add(new SliderSetting(
             "Изгиб", "curve", "Мягкий цилиндрический изгиб окна", 0.11f, 0.0f, 0.22f, 0.01f));
     private final BooleanSetting streamGui = add(new BooleanSetting(
@@ -193,14 +194,14 @@ public class WebPanels extends Module {
 
     /** Keeps exact GLFW press/release edges instead of relying only on render-frame polling. */
     public boolean handleBrowserMouseButton(int button, int action) {
-        if (!isEnabled() || (button != GLFW.GLFW_MOUSE_BUTTON_LEFT
-                && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT)) return false;
-        if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_RELEASE) return false;
+        if (!isEnabled() || (button != InputConstants.MOUSE_BUTTON_LEFT
+                && button != InputConstants.MOUSE_BUTTON_RIGHT)) return false;
+        if (action != InputConstants.PRESS && action != InputConstants.RELEASE) return false;
         if (!hovering && pressedPanel == null) return false;
-        queuedMouseButton = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? 0 : 1;
+        queuedMouseButton = button == InputConstants.MOUSE_BUTTON_LEFT ? 0 : 1;
         queuedMouseAction = action;
-        if (queuedMouseButton == 0) browserLeftHeld = action == GLFW.GLFW_PRESS;
-        else browserRightHeld = action == GLFW.GLFW_PRESS;
+        if (queuedMouseButton == 0) browserLeftHeld = action == InputConstants.PRESS;
+        else browserRightHeld = action == InputConstants.PRESS;
         return true;
     }
 
@@ -227,10 +228,10 @@ public class WebPanels extends Module {
     }
 
     public boolean handleRotationKey(int key) {
-        if (!isEnabled() || key != GLFW.GLFW_KEY_R || mc.getWindow() == null) return false;
+        if (!isEnabled() || key != InputConstants.KEY_R || mc.getWindow() == null) return false;
         long window = mc.getWindow().getWindow();
-        boolean mouseDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS
-                || GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        boolean mouseDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT)
+                || MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         return rotatingPanel != null || mouseDown && rotationCandidate() != null;
     }
 
@@ -238,9 +239,9 @@ public class WebPanels extends Module {
     public boolean rotateWithMouse(double yawDelta, double pitchDelta) {
         if (!isEnabled() || mc.getWindow() == null) return false;
         long window = mc.getWindow().getWindow();
-        boolean left = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        boolean right = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
-        boolean rHeld = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
+        boolean left = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
+        boolean right = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean rHeld = InputConstants.isKeyDown(InputConstants.KEY_R);
         if (!rHeld || (!left && !right)) {
             rotatingPanel = null;
             rotateButton = -1;
@@ -278,7 +279,7 @@ public class WebPanels extends Module {
 
     private boolean ensureRotationGesture(boolean left, boolean right) {
         if (rotatingPanel != null) {
-            boolean held = rotateButton == GLFW.GLFW_MOUSE_BUTTON_LEFT ? left : right;
+            boolean held = rotateButton == InputConstants.MOUSE_BUTTON_LEFT ? left : right;
             if (held && !rotatingPanel.closing) return true;
             rotatingPanel = null;
             rotateButton = -1;
@@ -286,7 +287,7 @@ public class WebPanels extends Module {
         Panel candidate = rotationCandidate();
         if (candidate == null) return false;
         rotatingPanel = candidate;
-        rotateButton = left ? GLFW.GLFW_MOUSE_BUTTON_LEFT : GLFW.GLFW_MOUSE_BUTTON_RIGHT;
+        rotateButton = left ? InputConstants.MOUSE_BUTTON_LEFT : InputConstants.MOUSE_BUTTON_RIGHT;
         if (pressedPanel != null && pressedPanel.browser != null) {
             WebBrowserBridge.mouseRelease(pressedPanel.browser,
                     pressedMouseX, pressedMouseY, pressedMouseButton);
@@ -513,7 +514,7 @@ public class WebPanels extends Module {
             image.close();
             return;
         }
-        ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath("enough", "webpanels/remote_"
+        Identifier textureId = Identifier.fromNamespaceAndPath("enough", "webpanels/remote_"
                 + Integer.toUnsignedString(key.hashCode(), 36));
         if (panel.remoteTexture != null) client.getTextureManager().release(panel.remoteTexture);
         DynamicTexture texture = new DynamicTexture(image);
@@ -573,11 +574,11 @@ public class WebPanels extends Module {
             return forwardAddressKey(focusedPanel, key, mods, action);
         }
         if (focusedPanel.browser == null) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE && action == GLFW.GLFW_PRESS) {
+        if (key == InputConstants.KEY_ESCAPE && action == InputConstants.PRESS) {
             exitFocus();
             return true;
         }
-        if (action == GLFW.GLFW_RELEASE) {
+        if (action == InputConstants.RELEASE) {
             if (capturedKeys.remove(key)) {
                 WebBrowserBridge.keyRelease(focusedPanel.browser, key, scancode, mods);
                 return true;
@@ -617,20 +618,20 @@ public class WebPanels extends Module {
     private boolean forwardAddressKey(Panel p, int key, int mods, int action) {
         // Inline URL editing owns the keyboard completely: movement and module
         // binds cannot leak into gameplay while the field is active.
-        if (action == GLFW.GLFW_RELEASE) return true;
-        if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_REPEAT) return true;
+        if (action == InputConstants.RELEASE) return true;
+        if (action != InputConstants.PRESS && action != InputConstants.REPEAT) return true;
 
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             cancelAddressEdit(p);
-        } else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             submitAddressEdit(p);
-        } else if (key == GLFW.GLFW_KEY_A && (mods & GLFW.GLFW_MOD_CONTROL) != 0) {
+        } else if (key == InputConstants.KEY_A && (mods & InputConstants.MOD_CONTROL) != 0) {
             p.addressSelectAll = true;
             p.addressCursor = p.addressDraft.length();
-        } else if (key == GLFW.GLFW_KEY_V && (mods & GLFW.GLFW_MOD_CONTROL) != 0) {
+        } else if (key == InputConstants.KEY_V && (mods & InputConstants.MOD_CONTROL) != 0) {
             String clipboard = mc.keyboardHandler.getClipboard();
             if (clipboard != null && !clipboard.isEmpty()) insertAddressText(p, clipboard);
-        } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
+        } else if (key == InputConstants.KEY_BACKSPACE) {
             if (p.addressSelectAll) {
                 p.addressDraft = "";
                 p.addressCursor = 0;
@@ -641,7 +642,7 @@ public class WebPanels extends Module {
                         + p.addressDraft.substring(p.addressCursor);
                 p.addressCursor = previous;
             }
-        } else if (key == GLFW.GLFW_KEY_DELETE) {
+        } else if (key == InputConstants.KEY_DELETE) {
             if (p.addressSelectAll) {
                 p.addressDraft = "";
                 p.addressCursor = 0;
@@ -651,18 +652,18 @@ public class WebPanels extends Module {
                 p.addressDraft = p.addressDraft.substring(0, p.addressCursor)
                         + p.addressDraft.substring(next);
             }
-        } else if (key == GLFW.GLFW_KEY_LEFT) {
+        } else if (key == InputConstants.KEY_LEFT) {
             p.addressSelectAll = false;
             if (p.addressCursor > 0) p.addressCursor = p.addressDraft.offsetByCodePoints(p.addressCursor, -1);
-        } else if (key == GLFW.GLFW_KEY_RIGHT) {
+        } else if (key == InputConstants.KEY_RIGHT) {
             p.addressSelectAll = false;
             if (p.addressCursor < p.addressDraft.length()) {
                 p.addressCursor = p.addressDraft.offsetByCodePoints(p.addressCursor, 1);
             }
-        } else if (key == GLFW.GLFW_KEY_HOME) {
+        } else if (key == InputConstants.KEY_HOME) {
             p.addressSelectAll = false;
             p.addressCursor = 0;
-        } else if (key == GLFW.GLFW_KEY_END) {
+        } else if (key == InputConstants.KEY_END) {
             p.addressSelectAll = false;
             p.addressCursor = p.addressDraft.length();
         }
@@ -1494,11 +1495,11 @@ public class WebPanels extends Module {
 
     private void handleInput(Vec3 eye, Vec3 look) {
         long win = mc.getWindow().getWindow();
-        boolean left = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        boolean right = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
-        boolean rHeld = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
-        boolean queuedPress = queuedMouseAction == GLFW.GLFW_PRESS;
-        boolean queuedRelease = queuedMouseAction == GLFW.GLFW_RELEASE;
+        boolean left = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
+        boolean right = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean rHeld = InputConstants.isKeyDown(InputConstants.KEY_R);
+        boolean queuedPress = queuedMouseAction == InputConstants.PRESS;
+        boolean queuedRelease = queuedMouseAction == InputConstants.RELEASE;
         boolean leftPress = queuedPress ? queuedMouseButton == 0 : left && !prevLeft;
         boolean rightPress = queuedPress ? queuedMouseButton == 1 : right && !prevRight;
         if (leftPress) browserLeftHeld = true;
@@ -2405,9 +2406,9 @@ public class WebPanels extends Module {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
         long window = mc.getWindow().getWindow();
         if (bind >= 1000) {
-            return GLFW.glfwGetMouseButton(window, bind - 1000) == GLFW.GLFW_PRESS;
+            return MouseMixin.enough$isMouseButtonDown(bind - 1000);
         }
-        return GLFW.glfwGetKey(window, bind) == GLFW.GLFW_PRESS;
+        return InputConstants.isKeyDown(bind);
     }
 
     private static final class Panel {
@@ -2443,7 +2444,7 @@ public class WebPanels extends Module {
         boolean remote;
         String remoteKey = "";
         String ownerName = "";
-        ResourceLocation remoteTexture;
+        Identifier remoteTexture;
         long remoteFrameRevision;
         long lastRemoteSeenMs;
         double remoteCurve;
