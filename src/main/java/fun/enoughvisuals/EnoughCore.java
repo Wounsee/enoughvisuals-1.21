@@ -196,10 +196,10 @@ public final class EnoughCore {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
             Prediction.renderOverlay2D(drawContext, tickCounter.getGameTimeDeltaPartialTick(true));
             ModuleManager.getInstance().onRender(tickCounter.getGameTimeDeltaPartialTick(true));
-            if (!(Minecraft.getInstance().screen instanceof EmotionWheelScreen)) {
+            if (!(Minecraft.getInstance().gui.screen() instanceof EmotionWheelScreen)) {
                 EmotionWheelManager.getInstance().render(drawContext);
             }
-            if (!(Minecraft.getInstance().screen instanceof GraffitiWheelScreen)) {
+            if (!(Minecraft.getInstance().gui.screen() instanceof GraffitiWheelScreen)) {
                 GraffitiManager.getInstance().renderWheel(drawContext);
             }
         });
@@ -310,10 +310,6 @@ public final class EnoughCore {
         try {
             client.options.guiScale().set(2);
             client.options.fullscreen().set(true);
-            if (!client.getWindow().isFullscreen()) {
-                client.getWindow().toggleFullScreen();
-            }
-            client.resizeDisplay();
             client.options.save();
             Files.createDirectories(stateDir);
             Files.writeString(marker, "guiScale=2\nfullscreen=true\n");
@@ -341,11 +337,11 @@ public final class EnoughCore {
 
         boolean gated = RemoteConfig.getInstance().isGated();
 
-        if (client.screen instanceof GateScreen) {
+        if (client.gui.screen() instanceof GateScreen) {
 
             if (!gated) {
 
-                client.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+                client.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             }
 
             return;
@@ -355,9 +351,9 @@ public final class EnoughCore {
 
         // but the player can never proceed past the menu to join while gated.
 
-        if (gated && client.level == null && client.screen != null) {
+        if (gated && client.level == null && client.gui.screen() != null) {
 
-            client.setScreen(new GateScreen());
+            client.gui.setScreen(new GateScreen());
         }
     }
 
