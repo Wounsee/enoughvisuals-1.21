@@ -13,7 +13,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Immutable resource-backed catalog produced by {@code scripts/import_graffiti.py}. */
 public final class GraffitiCatalog {
@@ -36,7 +36,7 @@ public final class GraffitiCatalog {
                 Entry entry = new Entry(
                         id,
                         item.get("title").getAsString(),
-                        ResourceLocation.fromNamespaceAndPath("enough", texturePath),
+                        Identifier.fromNamespaceAndPath("enough", texturePath),
                         Math.max(1, item.get("frames").getAsInt()),
                         Math.max(0f, item.get("fps").getAsFloat()),
                         Math.max(1, item.get("columns").getAsInt()),
@@ -63,7 +63,7 @@ public final class GraffitiCatalog {
         return id == null ? null : BY_ID.get(id);
     }
 
-    public record Entry(String id, String title, ResourceLocation texture, int frames, float fps,
+    public record Entry(String id, String title, Identifier texture, int frames, float fps,
                         int columns, int rows, float aspect) {
         public boolean animated() {
             return frames > 1 && fps > 0f;
