@@ -53,19 +53,9 @@ def cosmeticRuntimeDir = file("cosmetic-build")
 def embeddedCosmeticJar = file(
         "cosmetic-build/fabric/build/libs/cosmetic-0.1.5+1.21.4-fabric-mc.jar")
 
-if (!embeddedCosmeticJar.isFile()) {
-    // Loom checksums this jar while the project is still being configured, so on
-    // a clean checkout it must exist before any task (and buildEmbeddedCosmetic) runs.
-    def windows = System.getProperty("os.name").toLowerCase().contains("windows")
-    logger.lifecycle("Embedded cosmetic jar is missing, building it first...")
-    providers.exec {
-        workingDir cosmeticRuntimeDir
-        environment "JAVA_HOME", System.getProperty("java.home")
-        commandLine(windows
-                ? [new File(cosmeticRuntimeDir, "gradlew.bat").absolutePath, ":fabric:remapJar", "--no-daemon"]
-                : [new File(cosmeticRuntimeDir, "gradlew").absolutePath, ":fabric:remapJar", "--no-daemon"])
-    }.result.get()
-}
+// Do not launch the nested cosmetic build during Gradle configuration.
+// Compile-only and migration tasks must not need the optional embedded runtime jar.
+// Tasks that package resources or launch the client depend on buildEmbeddedCosmetic below.
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
