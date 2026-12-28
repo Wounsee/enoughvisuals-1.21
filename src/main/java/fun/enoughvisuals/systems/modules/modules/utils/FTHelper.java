@@ -1,12 +1,5 @@
 package fun.enoughvisuals.systems.modules.modules.utils;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
@@ -17,13 +10,12 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.VertexConsumer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -34,7 +26,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
@@ -72,8 +63,7 @@ public class FTHelper extends Module {
     @Override
     protected void onEnable() {
         if (!registered) {
-            WorldRenderEvents.LAST.register(this::onRender3D);
-            HudRenderCallback.EVENT.register(this::onRender2D);
+            LevelRenderEvents.COLLECT_SUBMITS.register(this::onRender3D);
             registered = true;
         }
     }
@@ -86,71 +76,66 @@ public class FTHelper extends Module {
     protected void onDisable() {
     }
 
-    // === 2D РЕНДЕР ===
-    private void onRender2D(GuiGraphics ctx, net.minecraft.client.DeltaTracker tickCounter) {
-    }
-
     // === 3D РЕНДЕР (ФОРМЫ И СНЕЖОК) ===
-    private void onRender3D(WorldRenderContext context) {
-        if (!isEnabled() || !isInGame()) return;
+    private void onRender3D(LevelRenderContext context) {
+        if (!isEnabled() || !isInGame() || context == null || mc.player == null || mc.level == null) return;
 
-        PoseStack stack = context.matrixStack();
-        Camera camera = context.camera();
-        Vec3 camPos = camera.getPosition();
+        SubmitNodeCollector collector = context.submitNodeCollector();
+        if (collector == null || context.poseStack() == null) return;
 
+        Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
         ItemStack handStack = mc.player.getMainHandItem();
         Item heldItem = handStack.getItem();
         String itemName = handStack.getHoverName().getString().toLowerCase();
         BlockPos playerPos = mc.player.blockPosition();
-        float tickDelta = context.tickCounter() == null ? 1.0f : context.tickCounter().getGameTimeDeltaPartialTick(true);
+        float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         Vec3 playerRenderPos = interpolatedPos(mc.player, tickDelta);
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-        RenderSystem.lineWidth(2.0f);
-        RenderSystem.setShader(CoreShaders.POSITION_COLOR);
+        List<ColoredVertex> quads = new ArrayList<>();
+        List<ColoredVertex> lines = new ArrayList<>();
 
-        stack.pushPose();
-        stack.translate(-camPos.x, -camPos.y, -camPos.z);
-
-        // 2. Превью Пласта
         if (plastEnabled.get() && heldItem == Items.DRIED_KELP) {
-            drawPlast(stack, playerPos, tickDelta);
+            drawPlast(quads, lines, camPos, playerPos, tickDelta);
         }
-
-        // 3. Статичные Круги
         if (dustEnabled.get() && heldItem == Items.SUGAR && itemName.contains("пыль")) {
             Vec3 center = playerRenderPos;
-            drawCircle(stack, center, 10, chooseAreaColor(dustColor.get(), hasPlayerInRadius(center, 10)));
+            drawCircle(quads, lines, camPos, center, 10, chooseAreaColor(dustColor.get(), hasPlayerInRadius(center, 10)));
         }
-
         if (disorientEnabled.get() && heldItem == Items.ENDER_EYE && itemName.contains("дезориентация")) {
             Vec3 center = playerRenderPos;
-            drawCircle(stack, center, 10, chooseAreaColor(disorientColor.get(), hasPlayerInRadius(center, 10)));
+            drawCircle(quads, lines, camPos, center, 10, chooseAreaColor(disorientColor.get(), hasPlayerInRadius(center, 10)));
         }
-
         if (godAuraEnabled.get() && heldItem == Items.PHANTOM_MEMBRANE && itemName.contains("божья аура")) {
             Vec3 center = playerRenderPos;
-            drawCircle(stack, center, 2, chooseAreaColor(godAuraColor.get(), hasPlayerInRadius(center, 2)));
+            drawCircle(quads, lines, camPos, center, 2, chooseAreaColor(godAuraColor.get(), hasPlayerInRadius(center, 2)));
         }
-
-        // 4. Снежок заморозки (Только точка падения!)
         if (freezeEnabled.get() && heldItem == Items.SNOWBALL && itemName.contains("заморозк")) {
             Vec3 hitPos = calculateSnowballHitPos(mc.player);
             if (hitPos != null) {
-                drawCircle(stack, hitPos, 7.0, chooseAreaColor(freezeColor.get(), hasPlayerInRadius(hitPos, 7.0)));
+                drawCircle(quads, lines, camPos, hitPos, 7.0,
+                        chooseAreaColor(freezeColor.get(), hasPlayerInRadius(hitPos, 7.0)));
             }
         }
 
-        stack.popPose();
+        if (!quads.isEmpty()) {
+            collector.submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
+                    (pose, consumer) -> emit(consumer, pose.pose(), quads));
+        }
+        if (!lines.isEmpty()) {
+            collector.submitCustomGeometry(context.poseStack(), RenderTypes.linesTranslucentNoDepthWrite(),
+                    (pose, consumer) -> emit(consumer, pose.pose(), lines));
+        }
+    }
 
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+    private static void emit(VertexConsumer consumer, org.joml.Matrix4f matrix, List<ColoredVertex> vertices) {
+        for (ColoredVertex vertex : vertices) {
+            consumer.addVertex(matrix, vertex.x, vertex.y, vertex.z)
+                    .setColor(vertex.red, vertex.green, vertex.blue, vertex.alpha);
+        }
+    }
+
+    private record ColoredVertex(float x, float y, float z,
+                                 float red, float green, float blue, float alpha) {
     }
 
     // === ПРЕДИКТ ПОЛЕТА СНЕЖКА ===
@@ -190,86 +175,67 @@ public class FTHelper extends Module {
     }
 
     // === МЕТОДЫ ОТРИСОВКИ ФОРМ ===
-    private void drawBox(PoseStack stack, BlockPos min, BlockPos max, int color) {
-        drawFilledBox(stack, min, max, toFillColor(color));
-        drawWireBox(stack, min, max, color);
+    private void drawBox(List<ColoredVertex> quads, List<ColoredVertex> lines, Vec3 camera,
+                         BlockPos min, BlockPos max, int color) {
+        drawFilledBox(quads, camera, min, max, toFillColor(color));
+        drawWireBox(lines, camera, min, max, color);
     }
 
-    private void drawFilledBox(PoseStack stack, BlockPos min, BlockPos max, int color) {
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        Matrix4f m = stack.last().pose();
+    private void drawFilledBox(List<ColoredVertex> out, Vec3 camera,
+                               BlockPos min, BlockPos max, int color) {
+        float a = alpha(color), r = red(color), g = green(color), b = blue(color);
+        float x1 = min.getX(), y1 = min.getY(), z1 = min.getZ();
+        float x2 = max.getX(), y2 = max.getY(), z2 = max.getZ();
 
-        float a = alpha(color);
-        float r = red(color);
-        float g = green(color);
-        float b = blue(color);
-
-        float x1 = min.getX(); float y1 = min.getY(); float z1 = min.getZ();
-        float x2 = max.getX(); float y2 = max.getY(); float z2 = max.getZ();
-
-        addQuad(buf, m, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2, r, g, b, a);
-        addQuad(buf, m, x1, y2, z1, x1, y2, z2, x2, y2, z2, x2, y2, z1, r, g, b, a);
-        addQuad(buf, m, x1, y1, z1, x1, y2, z1, x2, y2, z1, x2, y1, z1, r, g, b, a);
-        addQuad(buf, m, x2, y1, z1, x2, y2, z1, x2, y2, z2, x2, y1, z2, r, g, b, a);
-        addQuad(buf, m, x2, y1, z2, x2, y2, z2, x1, y2, z2, x1, y1, z2, r, g, b, a);
-        addQuad(buf, m, x1, y1, z2, x1, y2, z2, x1, y2, z1, x1, y1, z1, r, g, b, a);
-
-        BufferUploader.drawWithShader(buf.buildOrThrow());
+        addQuad(out, camera, x1,y1,z1, x2,y1,z1, x2,y1,z2, x1,y1,z2, r,g,b,a);
+        addQuad(out, camera, x1,y2,z1, x1,y2,z2, x2,y2,z2, x2,y2,z1, r,g,b,a);
+        addQuad(out, camera, x1,y1,z1, x1,y2,z1, x2,y2,z1, x2,y1,z1, r,g,b,a);
+        addQuad(out, camera, x2,y1,z1, x2,y2,z1, x2,y2,z2, x2,y1,z2, r,g,b,a);
+        addQuad(out, camera, x2,y1,z2, x2,y2,z2, x1,y2,z2, x1,y1,z2, r,g,b,a);
+        addQuad(out, camera, x1,y1,z2, x1,y2,z2, x1,y2,z1, x1,y1,z1, r,g,b,a);
     }
 
-    private void drawWireBox(PoseStack stack, BlockPos min, BlockPos max, int color) {
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-        Matrix4f m = stack.last().pose();
+    private void drawWireBox(List<ColoredVertex> out, Vec3 camera,
+                             BlockPos min, BlockPos max, int color) {
+        float a = alpha(color), r = red(color), g = green(color), b = blue(color);
+        float x1 = min.getX(), y1 = min.getY(), z1 = min.getZ();
+        float x2 = max.getX(), y2 = max.getY(), z2 = max.getZ();
 
-        float a = alpha(color);
-        float r = red(color);
-        float g = green(color);
-        float b = blue(color);
-
-        float x1 = min.getX(); float y1 = min.getY(); float z1 = min.getZ();
-        float x2 = max.getX(); float y2 = max.getY(); float z2 = max.getZ();
-
-        addLine(buf, m, x1, y1, z1, x2, y1, z1, r, g, b, a);
-        addLine(buf, m, x2, y1, z1, x2, y1, z2, r, g, b, a);
-        addLine(buf, m, x2, y1, z2, x1, y1, z2, r, g, b, a);
-        addLine(buf, m, x1, y1, z2, x1, y1, z1, r, g, b, a);
-
-        addLine(buf, m, x1, y2, z1, x2, y2, z1, r, g, b, a);
-        addLine(buf, m, x2, y2, z1, x2, y2, z2, r, g, b, a);
-        addLine(buf, m, x2, y2, z2, x1, y2, z2, r, g, b, a);
-        addLine(buf, m, x1, y2, z2, x1, y2, z1, r, g, b, a);
-
-        addLine(buf, m, x1, y1, z1, x1, y2, z1, r, g, b, a);
-        addLine(buf, m, x2, y1, z1, x2, y2, z1, r, g, b, a);
-        addLine(buf, m, x2, y1, z2, x2, y2, z2, r, g, b, a);
-        addLine(buf, m, x1, y1, z2, x1, y2, z2, r, g, b, a);
-
-        BufferUploader.drawWithShader(buf.buildOrThrow());
+        addLine(out, camera, x1,y1,z1, x2,y1,z1, r,g,b,a);
+        addLine(out, camera, x2,y1,z1, x2,y1,z2, r,g,b,a);
+        addLine(out, camera, x2,y1,z2, x1,y1,z2, r,g,b,a);
+        addLine(out, camera, x1,y1,z2, x1,y1,z1, r,g,b,a);
+        addLine(out, camera, x1,y2,z1, x2,y2,z1, r,g,b,a);
+        addLine(out, camera, x2,y2,z1, x2,y2,z2, r,g,b,a);
+        addLine(out, camera, x2,y2,z2, x1,y2,z2, r,g,b,a);
+        addLine(out, camera, x1,y2,z2, x1,y2,z1, r,g,b,a);
+        addLine(out, camera, x1,y1,z1, x1,y2,z1, r,g,b,a);
+        addLine(out, camera, x2,y1,z1, x2,y2,z1, r,g,b,a);
+        addLine(out, camera, x2,y1,z2, x2,y2,z2, r,g,b,a);
+        addLine(out, camera, x1,y1,z2, x1,y2,z2, r,g,b,a);
     }
 
-    private void addQuad(BufferBuilder buf, Matrix4f m,
-                         float x1, float y1, float z1,
-                         float x2, float y2, float z2,
-                         float x3, float y3, float z3,
-                         float x4, float y4, float z4,
-                         float r, float g, float b, float a) {
-        buf.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        buf.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
-        buf.addVertex(m, x3, y3, z3).setColor(r, g, b, a);
-        buf.addVertex(m, x4, y4, z4).setColor(r, g, b, a);
+    private void addQuad(List<ColoredVertex> out, Vec3 camera,
+                         float x1,float y1,float z1, float x2,float y2,float z2,
+                         float x3,float y3,float z3, float x4,float y4,float z4,
+                         float r,float g,float b,float a) {
+        out.add(new ColoredVertex(x1-(float)camera.x,y1-(float)camera.y,z1-(float)camera.z,r,g,b,a));
+        out.add(new ColoredVertex(x2-(float)camera.x,y2-(float)camera.y,z2-(float)camera.z,r,g,b,a));
+        out.add(new ColoredVertex(x3-(float)camera.x,y3-(float)camera.y,z3-(float)camera.z,r,g,b,a));
+        out.add(new ColoredVertex(x4-(float)camera.x,y4-(float)camera.y,z4-(float)camera.z,r,g,b,a));
     }
 
-    private void addLine(BufferBuilder buf, Matrix4f m, float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
-        buf.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        buf.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
+    private void addLine(List<ColoredVertex> out, Vec3 camera,
+                         float x1,float y1,float z1,float x2,float y2,float z2,
+                         float r,float g,float b,float a) {
+        out.add(new ColoredVertex(x1-(float)camera.x,y1-(float)camera.y,z1-(float)camera.z,r,g,b,a));
+        out.add(new ColoredVertex(x2-(float)camera.x,y2-(float)camera.y,z2-(float)camera.z,r,g,b,a));
     }
 
-    private void drawPlast(PoseStack stack, BlockPos playerPos, float tickDelta) {
+    private void drawPlast(List<ColoredVertex> quads, List<ColoredVertex> lines, Vec3 camera, BlockPos playerPos, float tickDelta) {
         if (isDiagonalPlastYaw(tickDelta)) {
             Vec3 look = interpolatedLookVector(tickDelta);
-            drawDiagonalPlast(stack, playerPos, look.x >= 0.0 ? 1 : -1, look.z >= 0.0 ? 1 : -1);
+            drawDiagonalPlast(quads, lines, camera, playerPos, look.x >= 0.0 ? 1 : -1, look.z >= 0.0 ? 1 : -1);
             return;
         }
 
@@ -287,11 +253,11 @@ public class FTHelper extends Module {
         }
 
         if (min != null) {
-            drawBox(stack, min, max, chooseAreaColor(plastColor.get(), hasPlayerInBox(min, max)));
+            drawBox(quads, lines, camera, min, max, chooseAreaColor(plastColor.get(), hasPlayerInBox(min, max)));
         }
     }
 
-    private void drawDiagonalPlast(PoseStack stack, BlockPos origin, int sx, int sz) {
+    private void drawDiagonalPlast(List<ColoredVertex> quads, List<ColoredVertex> lines, Vec3 camera, BlockPos origin, int sx, int sz) {
         List<BlockPos> cells = new ArrayList<>();
         double invSqrt2 = 1.0 / Math.sqrt(2.0);
 
@@ -318,26 +284,20 @@ public class FTHelper extends Module {
 
         int color = chooseAreaColor(plastColor.get(), hasPlayerInside);
         for (BlockPos cell : cells) {
-            drawBox(stack, cell, cell.offset(1, 4, 1), color);
+            drawBox(quads, lines, camera, cell, cell.offset(1, 4, 1), color);
         }
     }
 
-    private void drawCircle(PoseStack stack, Vec3 center, double radius, int color) {
-        drawFilledCircle(stack, center, radius, toFillColor(color));
-        drawWireCircle(stack, center, radius, color);
+    private void drawCircle(List<ColoredVertex> quads, List<ColoredVertex> lines,
+                             Vec3 camera, Vec3 center, double radius, int color) {
+        drawFilledCircle(quads, camera, center, radius, toFillColor(color));
+        drawWireCircle(lines, camera, center, radius, color);
     }
 
-    private void drawFilledCircle(PoseStack stack, Vec3 center, double radius, int color) {
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        Matrix4f m = stack.last().pose();
-
-        float r = red(color);
-        float g = green(color);
-        float b = blue(color);
-        float a = alpha(color);
+    private void drawFilledCircle(List<ColoredVertex> out, Vec3 camera, Vec3 center,
+                                  double radius, int color) {
+        float r = red(color), g = green(color), b = blue(color), a = alpha(color);
         float y = (float) center.y + 0.1f;
-
         for (int i = 0; i < 48; i++) {
             double angle1 = (i * Math.PI * 2) / 48;
             double angle2 = ((i + 1) * Math.PI * 2) / 48;
@@ -345,32 +305,26 @@ public class FTHelper extends Module {
             float z1 = (float) (center.z + Math.sin(angle1) * radius);
             float x2 = (float) (center.x + Math.cos(angle2) * radius);
             float z2 = (float) (center.z + Math.sin(angle2) * radius);
-
-            buf.addVertex(m, (float) center.x, y, (float) center.z).setColor(r, g, b, a);
-            buf.addVertex(m, x1, y, z1).setColor(r, g, b, a);
-            buf.addVertex(m, x2, y, z2).setColor(r, g, b, a);
+            // A degenerate fourth vertex lets the fan triangle use the standard quad pipeline.
+            addQuad(out, camera,
+                    (float) center.x,y,(float) center.z,
+                    x1,y,z1, x2,y,z2, x2,y,z2, r,g,b,a);
         }
-
-        BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 
-    private void drawWireCircle(PoseStack stack, Vec3 center, double radius, int color) {
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-        Matrix4f m = stack.last().pose();
-
-        float r = red(color);
-        float g = green(color);
-        float b = blue(color);
-        float a = alpha(color);
-
-        for (int i = 0; i <= 48; i++) {
-            double angle = (i * Math.PI * 2) / 48;
-            double x = center.x + Math.cos(angle) * radius;
-            double z = center.z + Math.sin(angle) * radius;
-            buf.addVertex(m, (float)x, (float)center.y + 0.1f, (float)z).setColor(r, g, b, a);
+    private void drawWireCircle(List<ColoredVertex> out, Vec3 camera, Vec3 center,
+                                double radius, int color) {
+        float r = red(color), g = green(color), b = blue(color), a = alpha(color);
+        float y = (float) center.y + 0.1f;
+        for (int i = 0; i < 48; i++) {
+            double angle1 = (i * Math.PI * 2) / 48;
+            double angle2 = ((i + 1) * Math.PI * 2) / 48;
+            float x1 = (float) (center.x + Math.cos(angle1) * radius);
+            float z1 = (float) (center.z + Math.sin(angle1) * radius);
+            float x2 = (float) (center.x + Math.cos(angle2) * radius);
+            float z2 = (float) (center.z + Math.sin(angle2) * radius);
+            addLine(out, camera, x1,y,z1, x2,y,z2, r,g,b,a);
         }
-        BufferUploader.drawWithShader(buf.buildOrThrow());
     }
 
     private int chooseAreaColor(int normalColor, boolean hasPlayerInside) {
