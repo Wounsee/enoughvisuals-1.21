@@ -103,10 +103,10 @@ public final class BindsHud extends HudElement {
 
             float rowScale = 0.94f + 0.06f * row.visibility();
             float centerY = rowY + 11f * u;
-            ctx.pose().pushPose();
-            ctx.pose().translate(x + w * 0.5f, centerY, 0f);
-            ctx.pose().scale(rowScale, rowScale, 1f);
-            ctx.pose().translate(-(x + w * 0.5f), -centerY, 0f);
+            ctx.pose().pushMatrix();
+            ctx.pose().translate(x + w * 0.5f, centerY);
+            ctx.pose().scale(rowScale, rowScale);
+            ctx.pose().translate(-(x + w * 0.5f), -centerY);
 
             float rightEdge = x + w - 13f * u;
             float textWidth = CustomFontRenderer.getTextWidth(line.key(), 14f * u, FontWeight.MEDIUM);
@@ -124,7 +124,7 @@ public final class BindsHud extends HudElement {
             CustomFontRenderer.drawCenteredText(ctx, line.key(), capX + capW * 0.5f,
                     rowY + 2f * u, 14f * u,
                     RenderUtil.withAlpha(HudDesign.accent(), rowAlpha), FontWeight.MEDIUM);
-            ctx.pose().popPose();
+            ctx.pose().popMatrix();
         }
         RenderUtil.disableScissor();
     }
