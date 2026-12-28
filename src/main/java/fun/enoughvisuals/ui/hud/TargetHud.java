@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.hud.HudDesign;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.modules.utils.NameProtect;
@@ -21,7 +20,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.numbers.NumberFormat;
 import net.minecraft.network.chat.numbers.StyledFormat;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -36,7 +35,7 @@ import net.minecraft.world.scores.Scoreboard;
 
 /** Figma Main/Target HUD. The six cells are main hand, offhand and four armor slots. */
 public final class TargetHud extends HudElement {
-    private static final ResourceLocation MOB_ICON = ResourceLocation.fromNamespaceAndPath("enough", "icons/hud/whodark.png");
+    private static final Identifier MOB_ICON = Identifier.fromNamespaceAndPath("enough", "icons/hud/whodark.png");
     private static final float BASE_WIDTH = 148f;
     private static final float BASE_HEIGHT = 37f;
 
@@ -183,12 +182,7 @@ public final class TargetHud extends HudElement {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x, y);
         ctx.pose().scale(size / 16f, size / 16f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.renderItem(stack, 0, 0);
-        ctx.flush();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        ctx.item(stack, 0, 0);
         ctx.pose().popMatrix();
     }
 
