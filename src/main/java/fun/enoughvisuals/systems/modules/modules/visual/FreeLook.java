@@ -23,6 +23,7 @@ public final class FreeLook extends Module {
             "Клавиша", "activation_bind", "", InputConstants.KEY_LALT));
 
     private boolean active;
+    private static boolean mouseActivationHeld;
     private float cameraYaw;
     private float cameraPitch;
     private CameraType previousPerspective = CameraType.FIRST_PERSON;
@@ -68,7 +69,17 @@ public final class FreeLook extends Module {
 
     @Override
     protected void onDisable() {
+        mouseActivationHeld = false;
         deactivateCamera();
+    }
+
+    public static void handleMouseButton(int button, int action) {
+        FreeLook module = instance;
+        if (module == null) return;
+        int bind = module.activationBind.get();
+        if (bind >= 1000 && bind - 1000 == button) {
+            mouseActivationHeld = action == InputConstants.PRESS;
+        }
     }
 
     private void activateCamera() {
