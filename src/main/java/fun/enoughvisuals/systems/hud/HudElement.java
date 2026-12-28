@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public abstract class HudElement {
 
@@ -24,7 +24,7 @@ public abstract class HudElement {
 
     private String typeId;
     private String displayName;
-    private ResourceLocation icon;
+    private Identifier icon;
 
     private float x;
     private float y;
@@ -56,7 +56,7 @@ public abstract class HudElement {
         this.spawnTime = System.currentTimeMillis();
     }
 
-    public final void render(GuiGraphics ctx, float delta) {
+    public final void render(GuiGraphicsExtractor ctx, float delta) {
         float frameDelta = RenderUtil.getFrameDelta();
         update(delta);
 
@@ -142,7 +142,7 @@ public abstract class HudElement {
         }
     }
 
-    private void renderSplitAppearance(GuiGraphics ctx, float delta, float frameDelta) {
+    private void renderSplitAppearance(GuiGraphicsExtractor ctx, float delta, float frameDelta) {
         long now = System.currentTimeMillis();
         float appearProgress = clamp01((now - spawnTime) / (float) APPEAR_MS);
         float closeProgress = removeTime < 0L
@@ -211,10 +211,10 @@ public abstract class HudElement {
     protected void update(float delta) {
     }
 
-    protected abstract void renderContent(GuiGraphics ctx, float x, float y,
+    protected abstract void renderContent(GuiGraphicsExtractor ctx, float x, float y,
                                           float w, float h, float delta, float alpha);
 
-    protected final void drawMenuStyleBackground(GuiGraphics ctx, float x, float y, float w, float h,
+    protected final void drawMenuStyleBackground(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                                  float radius, float alpha) {
         HudDesign.drawPanel(ctx, x, y, w, h, radius, alpha);
     }
@@ -439,11 +439,11 @@ public abstract class HudElement {
         this.displayName = displayName;
     }
 
-    public ResourceLocation getIcon() {
+    public Identifier getIcon() {
         return icon;
     }
 
-    public void setIcon(ResourceLocation icon) {
+    public void setIcon(Identifier icon) {
         this.icon = icon;
     }
 
