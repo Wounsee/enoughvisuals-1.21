@@ -142,7 +142,7 @@ public class AttackEffect extends Module {
          if (!this.items.isEmpty() || !this.items2.isEmpty()) {
             Camera camera = worldRenderContextEvent.getWorldRenderCapture().getCamera();
             if (camera != null) {
-               Vec3 vec3d7 = camera.getPosition();
+               Vec3 vec3d7 = camera.position();
                Matrix4f matrix4f = worldRenderContextEvent.resolve2();
                Matrix4f matrix4f2 = worldRenderContextEvent.resolve3();
                float floatValue2 = (float)(longValue2 % 100000L) / 1000.0F;
