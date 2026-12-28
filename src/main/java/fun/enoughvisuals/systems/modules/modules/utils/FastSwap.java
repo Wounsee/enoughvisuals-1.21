@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -79,7 +79,7 @@ public class FastSwap extends Module {
             if (!keySetting.isKey(key)) continue;
             String itemId = itemSetting.get();
             if (itemId == null || itemId.isBlank()) continue;
-            ResourceLocation id = ResourceLocation.tryParse(itemId);
+            Identifier id = Identifier.tryParse(itemId);
             if (id == null) continue;
             Item item = BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == Items.AIR) continue;
