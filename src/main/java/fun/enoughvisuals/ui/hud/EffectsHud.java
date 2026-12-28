@@ -19,7 +19,8 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -50,13 +51,13 @@ public final class EffectsHud extends HudElement {
         float frameDelta = RenderUtil.getFrameDelta();
         float s = HudDesign.scale(scale, 0.90f);
         float u = s / FIGMA_TO_HUD;
-        boolean editing = client.screen instanceof ChatScreen;
+        boolean editing = client.gui.screen() instanceof ChatScreen;
 
         List<MobEffectInstance> active = new ArrayList<>(client.player.getActiveEffectsMap().values());
         active.sort(Comparator.comparingInt(EffectsHud::sortDuration).reversed());
         if (active.isEmpty() && editing) {
-            active.add(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 91 * 20, 0));
-            active.add(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 14 * 20, 1));
+            active.add(new MobEffectInstance(MobEffects.STRENGTH, 91 * 20, 0));
+            active.add(new MobEffectInstance(MobEffects.SPEED, 14 * 20, 1));
             active.add(new MobEffectInstance(MobEffects.BLINDNESS, 4 * 20, 0));
         }
 
@@ -123,12 +124,15 @@ public final class EffectsHud extends HudElement {
             if (line.donate()) {
                 drawItem(ctx, line.stack(), x + 18f * u, rowY + 1f * u, 20f * u, rowAlpha);
             } else {
-                TextureAtlasSprite sprite = client.getMobEffectTextures().get(line.effect().getEffect());
-                if (sprite != null) {
-                    ctx.blitSprite(net.minecraft.client.renderer.RenderType::guiTextured,
-                            sprite, Math.round(x + 18f * u), Math.round(rowY + 1f * u),
-                            Math.round(20f * u), Math.round(20f * u),
-                            RenderUtil.withAlpha(0xFFFFFF, rowAlpha));
+                Identifier effectId = BuiltInRegistries.MOB_EFFECT.getKey(line.effect().getEffect().value());
+                if (effectId != null) {
+                    Identifier icon = Identifier.fromNamespaceAndPath(effectId.getNamespace(),
+                            "textures/mob_effect/" + effectId.getPath() + ".png");
+                    int iconX = Math.round(x + 18f * u);
+                    int iconY = Math.round(rowY + 1f * u);
+                    int iconSize = Math.round(20f * u);
+                    ctx.blit(RenderPipelines.GUI_TEXTURED, icon, iconX, iconY, 0.0f, 0.0f,
+                            iconSize, iconSize, 18, 18, RenderUtil.withAlpha(0xFFFFFF, rowAlpha));
                 }
             }
 
