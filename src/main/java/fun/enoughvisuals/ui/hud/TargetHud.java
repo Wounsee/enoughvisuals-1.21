@@ -16,7 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.numbers.NumberFormat;
@@ -84,7 +84,7 @@ public final class TargetHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         if (displayTarget == null) return;
         float s = HudDesign.scale(scale, 0.90f);
@@ -126,7 +126,7 @@ public final class TargetHud extends HudElement {
         drawEquipment(ctx, x + (102.5f + nameWidth - 36f) * s, y + 10.5f * s, s, alpha);
     }
 
-    private void drawIdentity(GuiGraphics ctx, float x, float panelY, float s, float alpha) {
+    private void drawIdentity(GuiGraphicsExtractor ctx, float x, float panelY, float s, float alpha) {
         float iconSize = 8f * s;
         float textSize = 7f * s;
         int dim = RenderUtil.withAlpha(HudDesign.TEXT_DIM, alpha);
@@ -153,7 +153,7 @@ public final class TargetHud extends HudElement {
                 textSize, RenderUtil.withAlpha(HudDesign.accent(), alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawEquipment(GuiGraphics ctx, float x, float y, float s, float alpha) {
+    private void drawEquipment(GuiGraphicsExtractor ctx, float x, float y, float s, float alpha) {
         List<ItemStack> slots = new ArrayList<>(6);
         slots.add(displayTarget.getMainHandItem());
         slots.add(displayTarget.getOffhandItem());
@@ -178,21 +178,21 @@ public final class TargetHud extends HudElement {
         }
     }
 
-    private static void drawItem(GuiGraphics ctx, ItemStack stack, float x, float y,
+    private static void drawItem(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y,
                                  float size, float alpha) {
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 70f);
-        ctx.pose().scale(size / 16f, size / 16f, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(size / 16f, size / 16f);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
         ctx.renderItem(stack, 0, 0);
         ctx.flush();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
-    private static void drawVerticalDivider(GuiGraphics ctx, float x, float y, float height, float alpha) {
+    private static void drawVerticalDivider(GuiGraphicsExtractor ctx, float x, float y, float height, float alpha) {
         RenderUtil.drawRoundedRect(ctx, x, y, 1f, height, 0.5f,
                 RenderUtil.withAlpha(HudDesign.DIVIDER, alpha));
     }
