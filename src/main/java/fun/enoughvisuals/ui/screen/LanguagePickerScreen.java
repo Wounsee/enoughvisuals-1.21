@@ -99,16 +99,16 @@ public final class LanguagePickerScreen extends Screen {
         updateScroll(layout);
         updateHover(layout, mouseVirtualX, mouseVirtualY);
 
-        context.pose().pushPose();
-        context.pose().scale(screenScale, screenScale, 1f);
-        context.pose().pushPose();
+        context.pose().pushMatrix();
+        context.pose().scale(screenScale, screenScale);
+        context.pose().pushMatrix();
         float contentScale = 0.985f + reveal * 0.015f;
-        context.pose().translate(virtualWidth * 0.5f, virtualHeight * 0.5f, 0f);
-        context.pose().scale(contentScale, contentScale, 1f);
-        context.pose().translate(-virtualWidth * 0.5f, -virtualHeight * 0.5f, 0f);
+        context.pose().translate(virtualWidth * 0.5f, virtualHeight * 0.5f);
+        context.pose().scale(contentScale, contentScale);
+        context.pose().translate(-virtualWidth * 0.5f, -virtualHeight * 0.5f);
         renderPanel(context, layout, reveal);
-        context.pose().popPose();
-        context.pose().popPose();
+        context.pose().popMatrix();
+        context.pose().popMatrix();
 
         if (!closing && reopenAfterNanos != 0L && System.nanoTime() >= reopenAfterNanos) {
             reopenAfterNanos = 0L;
@@ -193,10 +193,10 @@ public final class LanguagePickerScreen extends Screen {
         boolean selected = language.code().equals(configured)
                 || ("auto".equals(configured) && language.code().equals(ClientLanguage.activeLanguageCode()));
         float grow = 1f + hoverValue * 0.008f;
-        context.pose().pushPose();
-        context.pose().translate(x + layout.cardW * 0.5f, y + layout.cardH * 0.5f, 0f);
-        context.pose().scale(grow, grow, 1f);
-        context.pose().translate(-(x + layout.cardW * 0.5f), -(y + layout.cardH * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + layout.cardW * 0.5f, y + layout.cardH * 0.5f);
+        context.pose().scale(grow, grow);
+        context.pose().translate(-(x + layout.cardW * 0.5f), -(y + layout.cardH * 0.5f));
 
         int background = RenderUtil.lerpColor(CARD, CARD_HOVER, hoverValue);
         RenderUtil.drawRoundedRect(context, x, y, layout.cardW, layout.cardH, 6f * layout.scale,
@@ -234,17 +234,17 @@ public final class LanguagePickerScreen extends Screen {
                     4.6f * layout.scale, RenderUtil.withAlpha(ACCENT, alpha),
                     FontWeight.SOLAR_ICONS);
         }
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private void renderFooterButton(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                     String label, String icon, boolean active, float hover,
                                     float alpha, float scale) {
         float grow = 1f + hover * 0.012f;
-        context.pose().pushPose();
-        context.pose().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        context.pose().scale(grow, grow, 1f);
-        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        context.pose().scale(grow, grow);
+        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
         int base = active ? ACCENT : CARD;
         int hoverColor = active ? RenderUtil.lighten(ACCENT, 0.08f) : CARD_HOVER;
         RenderUtil.drawRoundedRect(context, x, y, width, height, 5f * scale,
@@ -259,7 +259,7 @@ public final class LanguagePickerScreen extends Screen {
         CustomFontRenderer.drawRightText(context, icon, x + width - 4f * scale,
                 iconY, iconSize,
                 RenderUtil.withAlpha(TEXT, alpha), FontWeight.SOLAR_ICONS);
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private void updateHover(Layout layout, float mouseX, float mouseY) {
@@ -440,12 +440,12 @@ public final class LanguagePickerScreen extends Screen {
 
     private static void renderScaled(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                      float scale, Runnable render) {
-        context.pose().pushPose();
-        context.pose().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        context.pose().scale(scale, scale, 1f);
-        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        context.pose().scale(scale, scale);
+        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
         render.run();
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private static boolean inside(double mouseX, double mouseY, float x, float y, float width, float height) {
