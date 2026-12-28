@@ -85,7 +85,7 @@ public final class PvPSave extends Module {
                         module.exitBypass = true;
                         exitAction.run();
                     } else {
-                        client.setScreen(returnScreen);
+                        client.gui.setScreen(returnScreen);
                     }
                 },
                 Component.literal(ClientLanguage.text("ui.pvp_save.exit_title", "Выйти во время PvP?")),
