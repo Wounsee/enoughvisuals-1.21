@@ -253,17 +253,17 @@ public final class CustomMainMenuScreen extends Screen {
 
     void resumeFromBackgroundPicker() {
         suppressNextIntro = true;
-        if (minecraft != null) minecraft.setScreen(this);
+        if (minecraft != null) minecraft.gui.setScreen(this);
     }
 
     void resumeFromLanguagePicker() {
         suppressNextIntro = true;
-        if (minecraft != null) minecraft.setScreen(this);
+        if (minecraft != null) minecraft.gui.setScreen(this);
     }
 
     void resumeFromAccountManager() {
         suppressNextIntro = false;
-        if (minecraft != null) minecraft.setScreen(this);
+        if (minecraft != null) minecraft.gui.setScreen(this);
     }
 
     void renderBackgroundPickerBackdrop(GuiGraphicsExtractor ctx) {
@@ -453,19 +453,19 @@ public final class CustomMainMenuScreen extends Screen {
     private void openMultiplayer() {
         if (minecraft == null) return;
         EnoughSoundPlayer.playScroll();
-        minecraft.setScreen(new JoinMultiplayerScreen(this));
+        minecraft.gui.setScreen(new JoinMultiplayerScreen(this));
     }
 
     private void openSingleplayer() {
         if (minecraft == null) return;
         EnoughSoundPlayer.playScroll();
-        minecraft.setScreen(new SelectWorldScreen(this));
+        minecraft.gui.setScreen(new SelectWorldScreen(this));
     }
 
     private void openOptions() {
         if (minecraft == null) return;
         EnoughSoundPlayer.playScroll();
-        minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+        minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
     }
 
     private void quitGame() {
@@ -477,7 +477,7 @@ public final class CustomMainMenuScreen extends Screen {
     private void openAccountManager() {
         if (minecraft == null) return;
         EnoughSoundPlayer.playScroll();
-        minecraft.setScreen(new AccountSwitcherScreen(this));
+        minecraft.gui.setScreen(new AccountSwitcherScreen(this));
     }
 
     @Override
@@ -496,7 +496,7 @@ public final class CustomMainMenuScreen extends Screen {
             if (virtualMouseX >= pickerX && virtualMouseX <= pickerX + pickerW
                     && virtualMouseY >= pickerY && virtualMouseY <= pickerY + pickerH) {
                 EnoughSoundPlayer.playScroll();
-                minecraft.setScreen(new BackgroundPickerScreen(this));
+                minecraft.gui.setScreen(new BackgroundPickerScreen(this));
                 return true;
             }
             float socialSize = 18f * scale;
@@ -519,7 +519,7 @@ public final class CustomMainMenuScreen extends Screen {
                 float languageX = socialX + (socialSize + socialGap) * 2f;
                 if (virtualMouseX >= languageX && virtualMouseX <= languageX + socialSize) {
                     EnoughSoundPlayer.playScroll();
-                    minecraft.setScreen(new LanguagePickerScreen(this));
+                    minecraft.gui.setScreen(new LanguagePickerScreen(this));
                     return true;
                 }
             }
