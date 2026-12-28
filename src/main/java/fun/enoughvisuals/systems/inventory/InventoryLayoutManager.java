@@ -190,7 +190,7 @@ public final class InventoryLayoutManager {
         if (now < nextClickAt || client.gameMode == null) return;
 
         ClickAction action = actions.removeFirst();
-        client.gameMode.handleInventoryMouseClick(loadingSyncId, action.slotId, action.button, action.type, player);
+        client.gameMode.handleContainerInput(loadingSyncId, action.slotId, action.button, action.type, player);
         completedActions++;
         nextClickAt = now + CLICK_DELAY_MS;
         if (actions.isEmpty()) {
