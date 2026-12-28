@@ -1,6 +1,5 @@
 package fun.enoughvisuals.systems.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.modules.client.HUD;
 import fun.enoughvisuals.ui.hud.HotbarHud;
@@ -11,12 +10,11 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.opengl.GL11;
 
 /** Inventory-HUD styled replacement for the vanilla hotbar. */
 public final class CustomHotbarRenderer {
@@ -47,7 +45,7 @@ public final class CustomHotbarRenderer {
                 && layout() != null;
     }
 
-    public static void render(GuiGraphics context, DeltaTracker tickCounter) {
+    public static void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
         Minecraft client = Minecraft.getInstance();
         Player player = client.player;
         if (player == null) return;
@@ -71,26 +69,21 @@ public final class CustomHotbarRenderer {
         float baseY = layout.getVisualY();
         float scale = layout.renderScale();
 
-        context.pose().pushPose();
+        context.pose().pushMatrix();
         try {
-            context.pose().translate(baseX, baseY, 200f);
-            context.pose().scale(scale, scale, 1f);
+            context.pose().translate(baseX, baseY);
+            context.pose().scale(scale, scale);
             baseX = 0f;
             baseY = 0f;
 
-            boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-            RenderSystem.disableDepthTest();
-            try {
-                for (int slot = 0; slot < 9; slot++) {
-                    drawSlot(context, baseX + slot * STEP, baseY, 1f);
-                }
-
-                float selectionX = baseX + selectedPosition * STEP;
-                HudDesign.drawRounderRect(context, selectionX, baseY, SLOT, SLOT, RADIUS,
-                        RenderUtil.withAlpha(HudDesign.accent(), 0.18f));
-            } finally {
-                if (depthTest) RenderSystem.enableDepthTest();
+            for (int slot = 0; slot < 9; slot++) {
+                drawSlot(context, baseX + slot * STEP, baseY, 1f);
             }
+
+            float selectionX = baseX + selectedPosition * STEP;
+            HudDesign.drawRounderRect(context, selectionX, baseY, SLOT, SLOT, RADIUS,
+                    RenderUtil.withAlpha(HudDesign.accent(), 0.18f));
+            context.nextStratum();
 
             for (int slot = 0; slot < 9; slot++) {
                 float slotX = baseX + slot * STEP;
@@ -116,11 +109,8 @@ public final class CustomHotbarRenderer {
                 }
             }
 
-            // Flush while the hotbar transform is still active; later HUD layers must not
-            // inherit queued item/text vertices or our +200 Z transform.
-            context.flush();
         } finally {
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
     }
 
@@ -129,11 +119,11 @@ public final class CustomHotbarRenderer {
         return element instanceof HotbarHud hotbar ? hotbar : null;
     }
 
-    private static void drawSlot(GuiGraphics context, float x, float y, float alpha) {
+    private static void drawSlot(GuiGraphicsExtractor context, float x, float y, float alpha) {
         HudDesign.drawItemSlot(context, x, y, SLOT, alpha, false);
     }
 
-    private static void drawItem(GuiGraphics context, DeltaTracker tickCounter,
+    private static void drawItem(GuiGraphicsExtractor context, DeltaTracker tickCounter,
                                  Player player, ItemStack stack,
                                  float slotX, float slotY, int seed, float selectionPop) {
         if (stack == null || stack.isEmpty()) return;
@@ -143,21 +133,21 @@ public final class CustomHotbarRenderer {
         float pop = Math.max(selectionPop, vanillaPop);
         float itemScale = 1f + 0.14f * RenderUtil.easeOutCubic(pop);
 
-        context.pose().pushPose();
+        context.pose().pushMatrix();
         try {
-            context.pose().translate(slotX + SLOT * 0.5f, slotY + SLOT * 0.5f, 30f);
+            context.pose().translate(slotX + SLOT * 0.5f, slotY + SLOT * 0.5f);
             context.pose().scale(itemScale, itemScale, 1f);
-            context.pose().translate(-8f, -8f, 0f);
-            context.renderItem(player, stack, 0, 0, seed + 1);
+            context.pose().translate(-8f, -8f);
+            context.item(player, stack, 0, 0, seed + 1);
         } finally {
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
 
-        context.renderItemDecorations(Minecraft.getInstance().font, stack,
+        context.itemDecorations(Minecraft.getInstance().font, stack,
                 Math.round(slotX + 1f), Math.round(slotY + 1f));
     }
 
-    private static void drawModuleOverlays(GuiGraphics context, ItemStack stack, int slot,
+    private static void drawModuleOverlays(GuiGraphicsExtractor context, ItemStack stack, int slot,
                                            float slotX, float slotY) {
         if (stack == null || stack.isEmpty()) return;
         LockSlot lockSlot = LockSlot.getInstance();
@@ -179,12 +169,12 @@ public final class CustomHotbarRenderer {
         }
     }
 
-    private static void drawColoredOverlay(GuiGraphics context, float slotX, float slotY, int color) {
+    private static void drawColoredOverlay(GuiGraphicsExtractor context, float slotX, float slotY, int color) {
         HudDesign.drawRounderRect(context, slotX + 1f, slotY + 1f,
                 SLOT - 2f, SLOT - 2f, RADIUS - 1f, color);
     }
 
-    private static void drawAttackIndicator(GuiGraphics context, float x, float y, float progress) {
+    private static void drawAttackIndicator(GuiGraphicsExtractor context, float x, float y, float progress) {
         drawSlot(context, x, y, 1f);
         RenderUtil.drawCrispSquircleProgressOutline(context, x + 1.25f, y + 1.25f,
                 SLOT - 2.5f, SLOT - 2.5f, RADIUS - 0.75f,
