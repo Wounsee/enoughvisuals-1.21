@@ -44,7 +44,7 @@ public abstract class KeyInputMixin {
                 return;
             }
         }
-        if (key != GLFW.GLFW_KEY_UNKNOWN && key >= 0 && EmotionWheelManager.getInstance().onKey(key, action)) {
+        if (key != InputConstants.UNKNOWN && key >= 0 && EmotionWheelManager.getInstance().onKey(key, action)) {
             ci.cancel();
             return;
         }
@@ -52,14 +52,14 @@ public abstract class KeyInputMixin {
             ci.cancel();
             return;
         }
-        if (action != GLFW.GLFW_PRESS) return;
+        if (action != InputConstants.PRESS) return;
         if (key == GLFW.GLFW_KEY_UNKNOWN || key < 0) return;
 
-        if (key == GLFW.GLFW_KEY_F11) {
+        if (key == InputConstants.KEY_F11) {
             enough$forceCurrentFullscreenMode();
         }
 
-        if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+        if (key == InputConstants.KEY_RIGHT_SHIFT) {
             if (minecraft.screen == null) {
                 EnoughSoundPlayer.playMenuOpen();
                 minecraft.setScreen(new MenuScreen());
