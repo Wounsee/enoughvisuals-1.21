@@ -8,7 +8,7 @@ import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.Util;
+import com.mojang.blaze3d.platform.Blaze3D;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
@@ -215,7 +215,7 @@ public final class GateScreen extends Screen {
 
     private void openLink() {
         try {
-            Util.getPlatform().openUri(URI.create(buttonUrl));
+            Blaze3D.openUri(URI.create(buttonUrl));
         } catch (Throwable ignored) {
         }
     }
