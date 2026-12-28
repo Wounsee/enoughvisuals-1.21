@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -256,8 +256,7 @@ public abstract class ClientToolScreen extends Screen {
             }
             y += ROW_H * l.scale;
         }
-        ctx.flush();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
     }
 
     private void drawEmptyState(GuiGraphicsExtractor ctx, Layout l, float alpha) {
@@ -579,36 +578,36 @@ public abstract class ClientToolScreen extends Screen {
         private boolean keyPressed(int keyCode) {
             cursor = Math.max(0, Math.min(cursor, text.length()));
             switch (keyCode) {
-                case GLFW.GLFW_KEY_BACKSPACE -> {
+                case InputConstants.KEY_BACKSPACE -> {
                     if (cursor > 0) {
                         text = text.substring(0, cursor - 1) + text.substring(cursor);
                         cursor--;
                     }
                     return true;
                 }
-                case GLFW.GLFW_KEY_DELETE -> {
+                case InputConstants.KEY_DELETE -> {
                     if (cursor < text.length()) {
                         text = text.substring(0, cursor) + text.substring(cursor + 1);
                     }
                     return true;
                 }
-                case GLFW.GLFW_KEY_LEFT -> {
+                case InputConstants.KEY_LEFT -> {
                     cursor = Math.max(0, cursor - 1);
                     return true;
                 }
-                case GLFW.GLFW_KEY_RIGHT -> {
+                case InputConstants.KEY_RIGHT -> {
                     cursor = Math.min(text.length(), cursor + 1);
                     return true;
                 }
-                case GLFW.GLFW_KEY_HOME -> {
+                case InputConstants.KEY_HOME -> {
                     cursor = 0;
                     return true;
                 }
-                case GLFW.GLFW_KEY_END -> {
+                case InputConstants.KEY_END -> {
                     cursor = text.length();
                     return true;
                 }
-                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+                case InputConstants.KEY_RETURN, InputConstants.KEY_RETURN -> {
                     return true;
                 }
                 default -> {
