@@ -21,3 +21,4 @@ Compile checkpoint: current branch after SDL utilities, BlockOverlay and deferre
 checkpoint Prediction deferred world pass + HUD adapter at 02327cf3b96043df8adde836187fe794f034ed30
 
 compile latest branch head 2717efce5c59486acbdd8fef94945ea95a5a4094
+checkpoint screen input, resize, skin and HUD effect migrations at 5b07186759133673a03c847441b59ffae0bac013
