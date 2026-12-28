@@ -14,7 +14,7 @@ import org.joml.Quaternionf;
 
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import java.awt.image.BufferedImage;
@@ -60,7 +60,7 @@ public final class PlayerHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         NowPlayingService.TrackInfo track = NowPlayingService.getNowPlaying();
         float s = HudDesign.scale(scale);
@@ -113,32 +113,32 @@ public final class PlayerHud extends HudElement {
                 CONTROL_SIZE * s, alpha);
     }
 
-    private static void drawVerticalDivider(GuiGraphics ctx, float x, float y,
+    private static void drawVerticalDivider(GuiGraphicsExtractor ctx, float x, float y,
                                             float height, float s, float alpha) {
         HudDesign.drawRounderRect(ctx, x, y, 0.75f * s, height, 0.375f * s,
                 RenderUtil.withAlpha(HudDesign.ROW_MARK, alpha * 0.82f));
     }
 
-    private static void drawControl(GuiGraphics ctx, String icon, float x, float y, float size, float alpha) {
+    private static void drawControl(GuiGraphicsExtractor ctx, String icon, float x, float y, float size, float alpha) {
         float s = size / CONTROL_SIZE;
         float iconSize = size - 0.45f * s;
         CustomFontRenderer.drawText(ctx, icon, x + 0.2f * s, y + 0.1f * s, iconSize,
                 RenderUtil.withAlpha(HudDesign.TEXT_DIM, alpha), FontWeight.HUD_ICONS);
     }
 
-    private static void drawRotatedControl(GuiGraphics ctx, String icon, float x, float y,
+    private static void drawRotatedControl(GuiGraphicsExtractor ctx, String icon, float x, float y,
                                            float size, float alpha) {
         float centerX = x + size * 0.5f;
         float centerY = y + size * 0.5f;
-        ctx.pose().pushPose();
-        ctx.pose().translate(centerX, centerY, 0f);
-        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.PI));
-        ctx.pose().translate(-centerX, -centerY, 0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(centerX, centerY);
+        ctx.pose().rotate((float) Math.PI);
+        ctx.pose().translate(-centerX, -centerY);
         drawControl(ctx, icon, x, y, size, alpha);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
-    private static void drawMarquee(GuiGraphics ctx, String value, float x, float y, float width,
+    private static void drawMarquee(GuiGraphicsExtractor ctx, String value, float x, float y, float width,
                                     float size, int color, FontWeight weight) {
         String text = value == null || value.isBlank() ? "Unknown" : value;
         if (CustomFontRenderer.getTextWidth(text, size, weight) > width) {
