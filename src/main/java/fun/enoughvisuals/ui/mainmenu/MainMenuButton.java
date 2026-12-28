@@ -53,11 +53,11 @@ public final class MainMenuButton {
         float grow = 1.0f + hoverValue * 0.025f;
         float rise = MainMenuAnimation.rise(appear, MainMenuAnimation.ITEM_RISE, scale);
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(0f, rise, 0f);
-        ctx.pose().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        ctx.pose().scale(grow, grow, 1f);
-        ctx.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(0f, rise);
+        ctx.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        ctx.pose().scale(grow, grow);
+        ctx.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
 
         RenderUtil.drawRoundedRect(ctx, x, y, width, height, radius, bg);
 
@@ -70,7 +70,7 @@ public final class MainMenuButton {
         float iconY = y + (height - CustomFontRenderer.getTextHeight(iconSize, FontWeight.MENU)) * 0.5f - 0.4f * scale;
         CustomFontRenderer.drawRightText(ctx, icon, x + width - 7.2f * scale, iconY, iconSize,
                 RenderUtil.withAlpha(TEXT, alpha), FontWeight.MENU);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     public boolean click(double mouseX, double mouseY) {
