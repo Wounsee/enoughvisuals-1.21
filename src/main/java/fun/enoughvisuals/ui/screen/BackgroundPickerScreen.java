@@ -18,7 +18,7 @@ import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 public final class BackgroundPickerScreen extends Screen {
@@ -89,7 +89,7 @@ public final class BackgroundPickerScreen extends Screen {
         }
         renderHeader(ctx, l, mouseX, mouseY, panelAlpha);
 
-        ctx;
+        ctx.flush();
         ctx.enableScissor(Math.round(l.listX), Math.round(l.listY),
                 Math.round(l.listX + l.listW), Math.round(l.listY + l.listH));
         List<Entry> entries = MenuBackgroundManager.ENTRIES;
@@ -112,7 +112,7 @@ public final class BackgroundPickerScreen extends Screen {
                     hover.get(entry).value(), stagger * panelAlpha);
         }
         renderFooter(ctx, l, scroll, panelAlpha);
-        ctx;
+        ctx.flush();
         ctx.disableScissor();
         renderScrollbar(ctx, l, scroll, panelAlpha);
     }
