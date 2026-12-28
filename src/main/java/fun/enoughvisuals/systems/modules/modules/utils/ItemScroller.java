@@ -1,6 +1,8 @@
 package fun.enoughvisuals.systems.modules.modules.utils;
 
 import fun.enoughvisuals.mixins.accessors.HandledScreenAccessor;
+import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import com.mojang.blaze3d.platform.InputConstants;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
