@@ -144,7 +144,7 @@ public final class ChinaHat extends Module {
       matrixStack.translate(modelPart.x * 0.0625F, modelPart.y * 0.0625F, modelPart.z * 0.0625F);
       if (modelPart.xRot != 0.0F || modelPart.yRot != 0.0F || modelPart.zRot != 0.0F) {
          this.quaternionf.rotationZYX(modelPart.zRot, modelPart.yRot, modelPart.xRot);
-         matrixStack.mulPose(this.quaternionf);
+         matrixStack.mulPose(new Matrix4f().rotation(this.quaternionf));
       }
 
       if (modelPart.xScale != 1.0F || modelPart.yScale != 1.0F || modelPart.zScale != 1.0F) {
