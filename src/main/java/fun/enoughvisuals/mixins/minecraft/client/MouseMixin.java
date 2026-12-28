@@ -51,6 +51,8 @@ public class MouseMixin {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 
+        FreeLook.handleMouseButton(button, action);
+
         WebPanels webPanels = WebPanels.getInstance();
         if (client.screen == null && webPanels != null
                 && webPanels.handleBrowserMouseButton(button, action)) {
