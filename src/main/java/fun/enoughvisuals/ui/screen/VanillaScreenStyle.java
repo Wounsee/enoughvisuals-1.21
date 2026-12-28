@@ -9,7 +9,6 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.EditServerScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -39,7 +38,7 @@ public final class VanillaScreenStyle {
 
         Screen screen = Minecraft.getInstance().screen;
         if (!(screen instanceof SelectWorldScreen || screen instanceof JoinMultiplayerScreen
-                || screen instanceof CreateWorldScreen || screen instanceof EditServerScreen)) {
+                || screen instanceof CreateWorldScreen)) {
             return false;
         }
         if (widget.getY() < screen.height - 55) return false;
