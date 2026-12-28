@@ -1,28 +1,30 @@
 package fun.enoughvisuals.utils.render;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.systems.modules.modules.visual.HitRange;
-import org.joml.Matrix4f;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 public final class HitRangeCircleRenderer {
-    private static final RenderType.CompositeRenderType DEBUG_LINES = makeLayer(VertexFormat.Mode.DEBUG_LINES);
-    private static final RenderType.CompositeRenderType DEBUG_QUADS = makeLayer(VertexFormat.Mode.QUADS);
-    private static final RenderType.CompositeRenderType TRIANGLES = makeLayer(VertexFormat.Mode.TRIANGLES);
+    private static final RenderType QUADS = RenderType.create(
+            "enough_hitrange_quads",
+            RenderSetup.builder(RenderPipelines.DEBUG_QUADS).createRenderSetup()
+    );
+    private static final RenderType TRIANGLE_FAN = RenderType.create(
+            "enough_hitrange_filled",
+            RenderSetup.builder(RenderPipelines.DEBUG_TRIANGLE_FAN).createRenderSetup()
+    );
 
     private static final List<Angle> angles = new ArrayList<>();
 
@@ -33,9 +35,9 @@ public final class HitRangeCircleRenderer {
     private HitRangeCircleRenderer() {
     }
 
-    public static void drawCircle(PoseStack matrices, MultiBufferSource vertexConsumers, PlayerRenderState state) {
+    public static void drawCircle(PoseStack poseStack, SubmitNodeCollector collector, AvatarRenderState state) {
         HitRange config = HitRange.getInstance();
-        if (config == null || !config.isEnabled()) {
+        if (config == null || !config.isEnabled() || state == null) {
             return;
         }
         LocalPlayer player = Minecraft.getInstance().player;
@@ -44,75 +46,80 @@ public final class HitRangeCircleRenderer {
         }
 
         Vec3 entityPos = new Vec3(state.x, state.y, state.z);
-
         int color = config.color.get();
         if (config.randomColors.get()) {
-            color = state.name.hashCode() | 0xFF000000;
-        } else if (
-                config.colorWhenInRange.get()
-                        && state.id != player.getId()
-                        && entityPos.closerThan(player.position(), config.radius.get())
-        ) {
+            color = (state.name == null ? 0 : state.name.hashCode()) | 0xFF000000;
+        } else if (config.colorWhenInRange.get()
+                && state.id != player.getId()
+                && entityPos.closerThan(player.position(), config.radius.get())) {
             color = config.inRangeColor.get();
         }
 
-        float dy = (state.isDiscrete ? 0.125f : 0.0f) + config.height.get().floatValue();
-
+        float y = (state.isDiscrete ? 0.125f : 0.0f) + config.height.get().floatValue();
         HitRange.Mode mode = config.mode();
-        RenderType layer = switch (mode) {
-            case LINE -> DEBUG_LINES;
-            case THICK -> DEBUG_QUADS;
-            case FILLED -> TRIANGLES;
-        };
 
-        VertexConsumer vertices = vertexConsumers.getBuffer(layer);
-
-        matrices.pushPose();
-        switch (mode) {
-            case LINE -> drawCircleLines(matrices, vertices, dy, color);
-            case THICK -> drawCircleQuad(matrices, vertices, dy, color);
-            case FILLED -> drawCircleTriangles(matrices, vertices, dy, color);
+        poseStack.pushPose();
+        try {
+            if (mode == HitRange.Mode.FILLED) {
+                collector.submitCustomGeometry(poseStack, TRIANGLE_FAN,
+                        (pose, vertices) -> drawCircleTriangles(pose.pose(), vertices, y, color));
+            } else if (mode == HitRange.Mode.THICK) {
+                collector.submitCustomGeometry(poseStack, QUADS,
+                        (pose, vertices) -> drawCircleQuad(pose.pose(), vertices, y, color));
+            } else {
+                collector.submitCustomGeometry(poseStack, QUADS,
+                        (pose, vertices) -> drawCircleLines(pose.pose(), vertices, y, color));
+            }
+        } finally {
+            poseStack.popPose();
         }
-        matrices.popPose();
     }
 
-    private static void drawCircleLines(PoseStack matrices, VertexConsumer vertices, float dy, int argb) {
-        Matrix4f positionMatrix = matrices.last().pose();
-
+    private static void drawCircleLines(Matrix4f matrix, VertexConsumer vertices, float y, int argb) {
+        final float halfWidth = 0.006F;
         int n = angles.size();
         for (int i = 0; i < n; i++) {
             Angle a = angles.get(i);
             Angle b = angles.get((i + 1) % n);
-            vertices.addVertex(positionMatrix, a.dx, dy, a.dz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
-            vertices.addVertex(positionMatrix, b.dx, dy, b.dz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
+            float dx = b.dx - a.dx;
+            float dz = b.dz - a.dz;
+            float length = (float) Math.sqrt(dx * dx + dz * dz);
+            if (length < 1.0E-6F) continue;
+            float nx = -dz / length * halfWidth;
+            float nz = dx / length * halfWidth;
+
+            vertex(vertices, matrix, a.dx + nx, y, a.dz + nz, argb);
+            vertex(vertices, matrix, a.dx - nx, y, a.dz - nz, argb);
+            vertex(vertices, matrix, b.dx - nx, y, b.dz - nz, argb);
+            vertex(vertices, matrix, b.dx + nx, y, b.dz + nz, argb);
         }
     }
 
-    private static void drawCircleQuad(PoseStack matrices, VertexConsumer vertices, float dy, int argb) {
-        Matrix4f positionMatrix = matrices.last().pose();
-
+    private static void drawCircleQuad(Matrix4f matrix, VertexConsumer vertices, float y, int argb) {
         for (int i = 1; i < angles.size() + 1; i++) {
-            Angle angle = angles.get(i % angles.size());
-            Angle prevAngle = angles.get(i - 1);
-
-            vertices.addVertex(positionMatrix, prevAngle.dx, dy, prevAngle.dz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
-            vertices.addVertex(positionMatrix, prevAngle.farDx, dy, prevAngle.farDz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
-            vertices.addVertex(positionMatrix, angle.farDx, dy, angle.farDz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
-            vertices.addVertex(positionMatrix, angle.dx, dy, angle.dz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
+            Angle current = angles.get(i % angles.size());
+            Angle previous = angles.get(i - 1);
+            vertex(vertices, matrix, previous.dx, y, previous.dz, argb);
+            vertex(vertices, matrix, previous.farDx, y, previous.farDz, argb);
+            vertex(vertices, matrix, current.farDx, y, current.farDz, argb);
+            vertex(vertices, matrix, current.dx, y, current.dz, argb);
         }
     }
 
-    private static void drawCircleTriangles(PoseStack matrices, VertexConsumer vertices, float dy, int argb) {
-        Matrix4f positionMatrix = matrices.last().pose();
-
+    private static void drawCircleTriangles(Matrix4f matrix, VertexConsumer vertices, float y, int argb) {
         int n = angles.size();
         for (int i = 0; i < n; i++) {
             Angle a = angles.get(i);
             Angle b = angles.get((i + 1) % n);
-            vertices.addVertex(positionMatrix, 0.0f, dy, 0.0f).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
-            vertices.addVertex(positionMatrix, a.dx, dy, a.dz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
-            vertices.addVertex(positionMatrix, b.dx, dy, b.dz).setColor(argb).setNormal(matrices.last(), 0.0f, 0.0f, 0.0f);
+            vertex(vertices, matrix, 0.0F, y, 0.0F, argb);
+            vertex(vertices, matrix, a.dx, y, a.dz, argb);
+            vertex(vertices, matrix, b.dx, y, b.dz, argb);
         }
+    }
+
+    private static void vertex(VertexConsumer vertices, Matrix4f matrix,
+                               float x, float y, float z, int argb) {
+        vertices.addVertex(matrix, x, y, z).setColor(argb);
     }
 
     public static void computeAngles() {
@@ -130,47 +137,16 @@ public final class HitRangeCircleRenderer {
                 float angle = 2.0f * Mth.PI * ((float) i / segments);
                 float inner = radius - (thickness / 2.0f);
                 float outer = inner + thickness;
-
-                float dx = inner * Mth.sin(angle);
-                float dz = inner * Mth.cos(angle);
-
-                float farDx = outer * Mth.sin(angle);
-                float farDz = outer * Mth.cos(angle);
-
-                angles.add(new Angle(dx, dz, farDx, farDz));
+                angles.add(new Angle(
+                        inner * Mth.sin(angle), inner * Mth.cos(angle),
+                        outer * Mth.sin(angle), outer * Mth.cos(angle)));
             }
         } else {
             for (int i = 0; i < segments; i++) {
                 float angle = 2.0f * Mth.PI * ((float) i / segments);
-                float dx = radius * Mth.sin(angle);
-                float dz = radius * Mth.cos(angle);
-
-                angles.add(new Angle(dx, dz));
+                angles.add(new Angle(radius * Mth.sin(angle), radius * Mth.cos(angle)));
             }
         }
-    }
-
-    private static RenderType.CompositeRenderType makeLayer(VertexFormat.Mode mode) {
-        String name = "enough_hitrange_" + mode.name().toLowerCase(Locale.ROOT);
-
-        return RenderType.create(
-                name,
-                DefaultVertexFormat.POSITION_COLOR,
-                mode,
-                1536,
-                false,
-                true,
-                RenderType.CompositeState.builder()
-                        .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
-                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                        .setCullState(RenderStateShard.CULL)
-                        .setLightmapState(RenderStateShard.LIGHTMAP)
-                        .setOverlayState(RenderStateShard.OVERLAY)
-                        .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                        .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
-                        .setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
-                        .createCompositeState(false)
-        );
     }
 
     private record Angle(float dx, float dz, float farDx, float farDz) {
