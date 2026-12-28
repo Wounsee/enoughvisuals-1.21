@@ -30,7 +30,7 @@ import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -366,7 +366,7 @@ public final class EmotionWheelManager {
     }
 
     /** Returns the sampled clip data used by the skinned player renderer. */
-    public RenderEmotion getRenderEmotion(PlayerRenderState state) {
+    public RenderEmotion getRenderEmotion(AvatarRenderState state) {
         if (mc.level == null || state.isSpectator || state.deathTime > 0.0f || state.bedOrientation != null
                 || state.isPassenger || state.isFallFlying || state.isAutoSpinAttack) return null;
         Entity entity = mc.level.getEntity(state.id);
@@ -394,7 +394,7 @@ public final class EmotionWheelManager {
      * Mirrors the upper Pulse bones onto vanilla parts so armor, held items and
      * body-attached cosmetics stay reasonably aligned with the skinned body.
      */
-    public BobjRig.Pose apply(PlayerRenderState state, ModelPart head, ModelPart hat, ModelPart body,
+    public BobjRig.Pose apply(AvatarRenderState state, ModelPart head, ModelPart hat, ModelPart body,
                               ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg) {
         RenderEmotion render = getRenderEmotion(state);
         if (render == null) return null;
