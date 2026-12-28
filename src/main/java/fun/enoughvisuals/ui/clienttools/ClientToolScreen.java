@@ -13,6 +13,8 @@ import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.CharacterEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -80,7 +82,7 @@ public abstract class ClientToolScreen extends Screen {
     protected ClientToolScreen(String title) {
         super(Component.literal(title));
         Minecraft client = Minecraft.getInstance();
-        parentScreen = client == null ? null : client.screen;
+        parentScreen = client == null ? null : client.gui.screen();
     }
 
     @Override
@@ -135,8 +137,8 @@ public abstract class ClientToolScreen extends Screen {
         long now = System.currentTimeMillis();
         float progress = getProgress(now);
         if (closing && progress <= 0.001f) {
-            if (minecraft != null && minecraft.screen == this) {
-                minecraft.setScreen(parentScreen == this ? null : parentScreen);
+            if (minecraft != null && minecraft.gui.screen() == this) {
+                minecraft.gui.setScreen(parentScreen == this ? null : parentScreen);
             }
             return;
         }
@@ -395,7 +397,10 @@ public abstract class ClientToolScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button != 0 || closing) {
             return true;
         }
@@ -459,7 +464,8 @@ public abstract class ClientToolScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
+        char chr = (char) event.codepoint();
         if (focusedBox != null && !Character.isISOControl(chr)) {
             focusedBox.insert(chr);
             return true;
@@ -607,7 +613,7 @@ public abstract class ClientToolScreen extends Screen {
                     cursor = text.length();
                     return true;
                 }
-                case InputConstants.KEY_RETURN, InputConstants.KEY_RETURN -> {
+                case InputConstants.KEY_RETURN -> {
                     return true;
                 }
                 default -> {
