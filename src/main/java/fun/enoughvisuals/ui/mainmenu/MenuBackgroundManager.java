@@ -19,16 +19,16 @@ import java.util.Properties;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier
 import java.util.concurrent.CompletableFuture;
 
 /** Downloads menu backgrounds on demand and keeps them outside the mod jar. */
 public final class MenuBackgroundManager {
-    public static final ResourceLocation DEFAULT_TEXTURE = ResourceLocation.fromNamespaceAndPath("enough", "textures/mainmenu/bg.png");
+    public static final Identifier DEFAULT_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/mainmenu/bg.png");
     public static final Entry DEFAULT = new Entry("default", "Текущий фон", null);
     public static final List<Entry> ENTRIES = List.of(
             DEFAULT,
@@ -53,7 +53,7 @@ public final class MenuBackgroundManager {
     private static final Map<String, Boolean> CACHED = new ConcurrentHashMap<>();
 
     private static Entry selected = DEFAULT;
-    private static ResourceLocation texture = DEFAULT_TEXTURE;
+    private static Identifier texture = DEFAULT_TEXTURE;
     private static int textureWidth = 1920;
     private static int textureHeight = 1080;
     private static volatile float progress;
@@ -133,7 +133,7 @@ public final class MenuBackgroundManager {
 
     private static void register(Minecraft client, Entry entry, NativeImage image) {
         try {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("enough", "mainmenu/remote_" + entry.id().replace('-', '_'));
+            Identifier id = Identifier.fromNamespaceAndPath("enough", "mainmenu/remote_" + entry.id().replace('-', '_'));
             DynamicTexture backed = new DynamicTexture(image);
             backed.setFilter(true, true);
             client.getTextureManager().register(id, backed);
@@ -192,7 +192,7 @@ public final class MenuBackgroundManager {
     }
 
     public static Entry selected() { return selected; }
-    public static ResourceLocation texture() { return texture; }
+    public static Identifier texture() { return texture; }
     public static int textureWidth() { return textureWidth; }
     public static int textureHeight() { return textureHeight; }
     public static boolean loading() { return loading; }
@@ -201,9 +201,9 @@ public final class MenuBackgroundManager {
     public static String error() { return error; }
 
     /** Draws the same selected gallery image as the main menu, cropped to cover the screen. */
-    public static void drawSelectedBackground(GuiGraphics context, int width, int height) {
+    public static void drawSelectedBackground(GuiGraphicsExtractor context, int width, int height) {
         Minecraft client = Minecraft.getInstance();
-        ResourceLocation background = texture;
+        Identifier background = texture;
         try {
             AbstractTexture loaded = client.getTextureManager().getTexture(background);
             if (loaded != null) loaded.setFilter(true, true);
@@ -246,13 +246,13 @@ public final class MenuBackgroundManager {
                 imageWidth, imageHeight, 0.35f, -0.35f, 0.035f);
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, -0.35f, -0.35f, 0.035f);
-        context.flush();
+        context;
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         drawBackgroundDim(context, width, height);
     }
 
-    public static void drawBackgroundDim(GuiGraphics context, int width, int height) {
+    public static void drawBackgroundDim(GuiGraphicsExtractor context, int width, int height) {
         RenderUtil.drawRect(context, 0f, 0f, width, height, 0x4A000000);
         RenderUtil.drawGradientRect(context, 0f, 0f, width, height * 0.30f,
                 0x5C000000, 0x00000000);
@@ -260,13 +260,13 @@ public final class MenuBackgroundManager {
                 0x00000000, 0x6A000000);
     }
 
-    private static void drawBackgroundPass(GuiGraphics context, ResourceLocation background, int width, int height,
+    private static void drawBackgroundPass(GuiGraphicsExtractor context, Identifier background, int width, int height,
                                            float sourceX, float sourceY, int sourceWidth, int sourceHeight,
                                            int imageWidth, int imageHeight, float offsetX, float offsetY, float alpha) {
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
         context.pose().pushPose();
         context.pose().translate(offsetX, offsetY, 0f);
-        context.blit(RenderType::guiTextured, background, 0, 0, sourceX, sourceY,
+        context.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
                 width, height, sourceWidth, sourceHeight, imageWidth, imageHeight);
         context.pose().popPose();
     }
