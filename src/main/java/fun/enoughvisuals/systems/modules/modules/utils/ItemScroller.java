@@ -10,8 +10,6 @@ import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
-import com.mojang.blaze3d.platform.InputConstants;
-import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
 import net.minecraft.world.inventory.Slot;
 
 @Register(name = "Item Scroller", id = "item_scroller", description = "Быстро переносит предметы при зажатом Shift + ЛКМ", category = Category.UTILS)
