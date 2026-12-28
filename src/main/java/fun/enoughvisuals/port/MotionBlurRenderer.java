@@ -8,7 +8,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
@@ -407,7 +406,7 @@ public final class MotionBlurRenderer implements AutoCloseable {
    }
 
    private static boolean check5() {
-      return RenderSystem.isOnRenderThread() && GLFW.glfwGetCurrentContext() != 0L;
+      return RenderSystem.isOnRenderThread();
    }
 
    private static float measure2(float f) {
