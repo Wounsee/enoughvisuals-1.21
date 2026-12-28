@@ -48,12 +48,12 @@ public abstract class KeyInputMixin {
             ci.cancel();
             return;
         }
-        if (key != GLFW.GLFW_KEY_UNKNOWN && key >= 0 && GraffitiManager.getInstance().onKey(key, action)) {
+        if (key >= 0 && GraffitiManager.getInstance().onKey(key, action)) {
             ci.cancel();
             return;
         }
         if (action != InputConstants.PRESS) return;
-        if (key == GLFW.GLFW_KEY_UNKNOWN || key < 0) return;
+        if (key < 0) return;
 
         if (key == InputConstants.KEY_F11) {
             enough$forceCurrentFullscreenMode();
