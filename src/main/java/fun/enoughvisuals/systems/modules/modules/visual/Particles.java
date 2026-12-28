@@ -13,6 +13,7 @@ import java.awt.Color;
 @Register(name = "Particles", id = "particles", description = "Частицы в мире", category = Category.VISUAL)
 public final class Particles extends Module {
     private static Particles INSTANCE;
+    private static boolean renderEventRegistered;
     private final fun.enoughvisuals.port.Particles ported = new fun.enoughvisuals.port.Particles();
 
     public final ModeSetting type = add(new ModeSetting("Тип частиц", "type", "", "Bloom",
@@ -27,6 +28,10 @@ public final class Particles extends Module {
 
     public Particles() {
         INSTANCE = this;
+        if (!renderEventRegistered) {
+            LevelRenderEvents.COLLECT_SUBMITS.register(context -> Particles.renderInWorld(context));
+            renderEventRegistered = true;
+        }
         customColor.visibleWhen(() -> colorMode.getIndex() == 1);
     }
 
