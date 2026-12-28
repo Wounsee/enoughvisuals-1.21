@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -93,7 +94,7 @@ public abstract class ChatHudMixin {
         MutableComponent stacked = current.content().copy()
                 .append(Component.literal(" (x" + count + ")").withStyle(ChatFormatting.GRAY));
 
-        allMessages.set(0, new GuiMessage(current.addedTime(), stacked, null, current.tag()));
+        allMessages.set(0, new GuiMessage(current.addedTime(), stacked, null, current.source(), current.tag()));
         allMessages.remove(1);
         refreshTrimmedMessages();
     }
@@ -133,9 +134,9 @@ public abstract class ChatHudMixin {
         double backgroundOpacity = minecraft.options.textBackgroundOpacity().get();
         int renderedLines = 0;
 
-        context.pose().pushPose();
-        context.pose().scale((float) scale, (float) scale, 1.0F);
-        context.pose().translate(4.0F, 0.0F, 0.0F);
+        context.pose().pushMatrix();
+        context.pose().scale((float) scale, (float) scale);
+        context.pose().translate(4.0F, 0.0F);
 
         for (int lineIndex = 0; lineIndex + chatScrollbarPos < trimmedMessages.size() && lineIndex < visibleLineCount; lineIndex++) {
             int visibleIndex = lineIndex + chatScrollbarPos;
@@ -159,12 +160,12 @@ public abstract class ChatHudMixin {
             bgAlpha = (int) (bgAlpha * messageAnimation[3]);
             if (textAlpha <= 3) continue;
 
-            context.pose().pushPose();
-            context.pose().translate(messageAnimation[0], messageAnimation[1], 0.0F);
+            context.pose().pushMatrix();
+            context.pose().translate(messageAnimation[0], messageAnimation[1]);
             if (messageAnimation[2] != 1f) {
-                context.pose().translate(0f, textY + 4f, 0f);
-                context.pose().scale(messageAnimation[2], messageAnimation[2], 1f);
-                context.pose().translate(0f, -(textY + 4f), 0f);
+                context.pose().translate(0f, textY + 4f);
+                context.pose().scale(messageAnimation[2], messageAnimation[2]);
+                context.pose().translate(0f, -(textY + 4f));
             }
 
             context.fill(-4, y - lineHeight, width + 8, y, bgAlpha << 24);
@@ -180,12 +181,12 @@ public abstract class ChatHudMixin {
                 }
             }
 
-            context.pose().pushPose();
-            context.pose().translate(0.0F, 0.0F, 50.0F);
-            context.drawString(textRenderer, line.content(), 0, textY, (textAlpha << 24) | 0xFFFFFF);
+            context.pose().pushMatrix();
+            context.pose().translate(0.0F, 0.0F);
+            context.text(textRenderer, line.content(), 0, textY, (textAlpha << 24) | 0xFFFFFF);
             enough$renderGlobalsChatLogo(context, textRenderer, line.content(), textY, textAlpha);
-            context.pose().popPose();
-            context.pose().popPose();
+            context.pose().popMatrix();
+            context.pose().popMatrix();
         }
 
         if (focused) {
@@ -197,12 +198,12 @@ public abstract class ChatHudMixin {
                 int alpha = scrollbarY > 0 ? 170 : 96;
                 int color = newMessageSinceScroll ? 0xCC3333 : 0x3333AA;
                 int x = width + 4;
-                context.fill(x, -scrollbarY, x + 2, -scrollbarY - scrollbarH, 100, color + (alpha << 24));
-                context.fill(x + 2, -scrollbarY, x + 1, -scrollbarY - scrollbarH, 100, 0xCCCCCC + (alpha << 24));
+                context.fill(x, -scrollbarY, x + 2, -scrollbarY - scrollbarH, color + (alpha << 24));
+                context.fill(x + 2, -scrollbarY, x + 1, -scrollbarY - scrollbarH, 0xCCCCCC + (alpha << 24));
             }
         }
 
-        context.pose().popPose();
+        context.pose().popMatrix();
         StencilUtil.resetRenderState();
     }
 
@@ -297,7 +298,7 @@ public abstract class ChatHudMixin {
         float iconX = Math.max(0f, beforeWidth - iconSize - 1.5f);
         int color = RenderUtil.withAlpha(Globals.LOGO_COLOR, textAlpha / 255f);
         // Flush vanilla text first: the logo uses its own MTSDF atlas/shader.
-        context.flush();
+        
         CustomFontRenderer.drawText(context, Globals.LOGO_ICON, iconX, textY - 1.1f,
                 iconSize, color, FontWeight.LOGO);
     }
