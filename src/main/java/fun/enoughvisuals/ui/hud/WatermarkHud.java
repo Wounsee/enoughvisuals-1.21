@@ -16,7 +16,7 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.images.Draw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Exact implementation of Main / HUD / Watermark (Figma node 159:330). */
 public final class WatermarkHud extends HudElement {
@@ -28,7 +28,7 @@ public final class WatermarkHud extends HudElement {
     private static final float LOWER_Y = 26.5f;
     private static final float FONT_SIZE = 7f;
     private static final String HIDDEN_COORDINATES = "x: •••  y: •••  z: •••";
-    private static final ResourceLocation COORDINATE_BLUR = ResourceLocation.fromNamespaceAndPath(
+    private static final Identifier COORDINATE_BLUR = Identifier.fromNamespaceAndPath(
             "enough", "textures/hud/coordinate_blur.png");
 
     public final SliderSetting scale = addSetting(HudDesign.scaleSetting());
