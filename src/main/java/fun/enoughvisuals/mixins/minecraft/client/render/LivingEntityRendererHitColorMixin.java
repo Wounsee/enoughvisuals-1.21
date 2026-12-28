@@ -1,67 +1,59 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.systems.modules.modules.visual.HitColor;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/** Applies the configured hurt flash at the deferred model-submit point used by Minecraft 26.3. */
 @Mixin(LivingEntityRenderer.class)
-public class LivingEntityRendererHitColorMixin {
-
+public abstract class LivingEntityRendererHitColorMixin {
     @Unique
-    private static final ResourceLocation WHITE_TEXTURE = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/misc/white.png");
+    private boolean enough$hitColorHurt;
 
-    @Unique
-    private boolean enough$hitColorHurt = false;
-
-    @Unique
-    private MultiBufferSource enough$hitColorVcp = null;
-
-    @Inject(
-            method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At("HEAD")
-    )
-    private void enough$hitColorCaptureState(LivingEntityRenderState state, PoseStack matrices, MultiBufferSource vertexConsumers, int light, CallbackInfo ci) {
+    @Inject(method = "submit", at = @At("HEAD"))
+    private void enough$hitColorCaptureState(
+            LivingEntityRenderState state,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            CameraRenderState camera,
+            CallbackInfo ci
+    ) {
         enough$hitColorHurt = state.hasRedOverlay;
-        enough$hitColorVcp = vertexConsumers;
         HitColor.setEntityHurt(state.hasRedOverlay);
     }
 
-    @Inject(
-            method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At("RETURN")
-    )
-    private void enough$hitColorClearState(LivingEntityRenderState state, PoseStack matrices, MultiBufferSource vertexConsumers, int light, CallbackInfo ci) {
+    @Inject(method = "submit", at = @At("RETURN"))
+    private void enough$hitColorClearState(
+            LivingEntityRenderState state,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            CameraRenderState camera,
+            CallbackInfo ci
+    ) {
         enough$hitColorHurt = false;
-        enough$hitColorVcp = null;
         HitColor.setEntityHurt(false);
     }
 
-    @WrapOperation(
-            method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+    @ModifyArg(
+            method = "submit",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/model/EntityModel;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"
-            )
+                    target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V"
+            ),
+            index = 6
     )
-    private void enough$hitColorWrapModelRender(EntityModel<?> model, PoseStack matrices, VertexConsumer vertexConsumer, int light, int overlay, int color, Operation<Void> original) {
+    private int enough$hitColorTint(int tintedColor) {
         HitColor module = HitColor.active();
-        if (module != null && module.shouldColorBody() && enough$hitColorHurt && enough$hitColorVcp != null) {
-            vertexConsumer = enough$hitColorVcp.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEXTURE));
-            color = module.getHitColor();
-        }
-        original.call(model, matrices, vertexConsumer, light, overlay, color);
+        return module != null && module.shouldColorBody() && enough$hitColorHurt
+                ? module.getHitColor() : tintedColor;
     }
 }
