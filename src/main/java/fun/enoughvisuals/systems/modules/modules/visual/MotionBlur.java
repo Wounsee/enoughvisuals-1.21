@@ -42,31 +42,6 @@ public final class MotionBlur extends Module {
     }
 
     public static void renderExact() {
-        MotionBlur module = active();
-        Minecraft client = Minecraft.getInstance();
-        if (module == null || !matricesReady || client.screen != null || client.level == null
-                || client.player == null || client.gameRenderer == null || client.gameRenderer.getMainCamera() == null) return;
-        long now = System.nanoTime();
-        float frameMs = lastFrameNanos == 0L ? 16.7F : (now - lastFrameNanos) / 1_000_000.0F;
-        lastFrameNanos = now;
-        int fps = client.getFps();
-        if (frameMs > 42.0F || fps > 0 && fps < 28) {
-            fun.enoughvisuals.port.MotionBlurRenderer.getINSTANCE().invoke3();
-            return;
-        }
-        module.ported.enabled = true;
-        module.ported.plavnost.invoke(module.smoothness());
-        fun.enoughvisuals.port.MotionBlurRenderer.MotionBlurRendererState2 state = module.ported.resolve();
-        float performance = Math.max(0.35F, Math.min(1.0F, (fps - 24.0F) / 50.0F));
-        state.floatValue *= performance * 1.32F;
-        state.floatValue2 *= 1.15F;
-        state.floatValue3 = Math.min(state.floatValue3 * 1.18F, 58.0F * performance + 12.0F);
-        state.intValue = fps < 45 ? 4 : fps < 75 ? 6 : 8;
-        fun.enoughvisuals.port.MotionBlurRenderer.getINSTANCE().invoke(
-                client,
-                client.gameRenderer.getMainCamera(),
-                new Matrix4f(LAST_POSITION),
-                new Matrix4f(LAST_PROJECTION),
-                state);
+        // The 1.21 raw-GL framebuffer pass is inactive until reimplemented as a 26.3 render-graph node.
     }
 }
