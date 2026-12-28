@@ -19,3 +19,5 @@ compile checkpoint 2026-12-28T23:15:31.521Z at source HEAD ed4959f7643e68c599f34
 checkpoint after Block Overlay and Shulker Preview migration: 9718714f9f55fd25049af575dbc675d3fe735838
 Compile checkpoint: current branch after SDL utilities, BlockOverlay and deferred FTHelper.
 checkpoint Prediction deferred world pass + HUD adapter at 02327cf3b96043df8adde836187fe794f034ed30
+
+compile latest branch head 2717efce5c59486acbdd8fef94945ea95a5a4094
