@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.clickgui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.Info;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.Module;
@@ -26,7 +25,8 @@ import fun.enoughvisuals.utils.render.images.Draw;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.input.KeyEvent;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -272,7 +272,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     private void updateLayout() {
@@ -352,7 +352,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         if (minecraft == null || minecraft.level == null) RenderUtil.beginFrame();
         StencilUtil.resetRenderState();
         syncTheme();
@@ -362,16 +362,11 @@ public class MenuScreen extends Screen {
 
         GlassUtil.BLUR_OFFSET = CustomTheme.clickGuiBlurLevel();
         if (CustomTheme.clickGuiBlurEnabled()) GlassUtil.beginFrame(); else GlassUtil.skipFrame();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
         long now = System.currentTimeMillis();
         if (closing && now - closeStart >= CLOSE_MS + 35L) {
             StencilUtil.resetRenderState();
             if (minecraft != null && minecraft.screen == this) minecraft.setScreen(null);
-            RenderSystem.depthMask(true);
             StencilUtil.resetRenderState();
             return;
         }
@@ -391,8 +386,8 @@ public class MenuScreen extends Screen {
         scrollbarAlpha = RenderUtil.animate(scrollbarAlpha, scrolling || maxScroll > 0.5f ? 1f : 0f, 0.18f, frame);
         hoverDescription = null;
 
-        context.pose().pushPose();
-        context.pose().scale(fixedScreenScale, fixedScreenScale, 1f);
+        context.pose().pushMatrix();
+        context.pose().scale(fixedScreenScale, fixedScreenScale);
         float previousScissorScale = HudElement.setActiveScissorScale(fixedScreenScale);
         float centerX = windowX + windowW * 0.5f;
         float centerY = windowY + windowH * 0.5f;
@@ -401,12 +396,12 @@ public class MenuScreen extends Screen {
             try {
                 context.pose().pushPose();
                 try {
-                    context.pose().translate(centerX, centerY, 0f);
-                    context.pose().scale(windowScale, windowScale, 1f);
-                    context.pose().translate(-centerX, -centerY, 0f);
+                    context.pose().translate(centerX, centerY);
+                    context.pose().scale(windowScale, windowScale);
+                    context.pose().translate(-centerX, -centerY);
                     renderWindow(context, mx, my, alpha, now);
                 } finally {
-                    context.pose().popPose();
+                    context.pose().popMatrix();
                 }
             } finally {
                 StencilUtil.restoreLocalScissorTransform(previousScissorTransform);
@@ -422,12 +417,11 @@ public class MenuScreen extends Screen {
             context.pose().popPose();
         }
 
-        RenderSystem.depthMask(true);
         StencilUtil.resetRenderState();
         MouseParticles.renderScreen(context, mouseX, mouseY, delta);
     }
 
-    private void renderWindow(GuiGraphics context, int mx, int my, float alpha, long now) {
+    private void renderWindow(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         RenderUtil.drawShadow(context, windowX, windowY, windowW, windowH, WINDOW_RADIUS * scale, 15f * scale,
                 RenderUtil.withAlpha(0x050309, 0.50f * alpha));
         GlassUtil.drawGlassPanel(context, windowX, windowY, windowW, windowH, WINDOW_RADIUS * scale,
@@ -448,12 +442,12 @@ public class MenuScreen extends Screen {
             transitionOffset = (1f - RenderUtil.easeOutQuart(p)) * 11f * scale * contentTransitionDirection;
         }
         context.pose().pushPose();
-        context.pose().translate(transitionOffset, 0f, 0f);
+        context.pose().translate(transitionOffset, 0f);
         renderContent(context, mx, my, alpha * transitionAlpha, now);
         context.pose().popPose();
     }
 
-    private void renderSidebar(GuiGraphics context, int mx, int my, float alpha, long now) {
+    private void renderSidebar(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         float sw = SIDEBAR_W * scale;
         StencilUtil.enableScissor(windowX, windowY, sw, windowH);
         GlassUtil.drawGlassPanel(context, windowX, windowY + 0.5f * scale, sw + WINDOW_RADIUS * scale, windowH - scale,
@@ -520,7 +514,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void renderSidebarAction(GuiGraphics context, int mx, int my, int hoverIndex, float y,
+    private void renderSidebarAction(GuiGraphicsExtractor context, int mx, int my, int hoverIndex, float y,
                                      String icon, String name, FontWeight iconWeight, boolean active, float alpha) {
         float rowH = NAV_TOOL_ROW_H * scale;
         float sw = SIDEBAR_W * scale;
@@ -536,7 +530,7 @@ public class MenuScreen extends Screen {
                         RenderUtil.withAlpha(TEXT_WHITE, alpha), Math.max(navHover[hoverIndex], active ? 1f : 0f)), FontWeight.SEMIBOLD);
     }
 
-    private void renderHeader(GuiGraphics context, int mx, int my, float alpha, long now) {
+    private void renderHeader(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         float x = mainX();
         float w = mainW();
         float h = HEADER_H * scale;
@@ -605,7 +599,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void renderContent(GuiGraphics context, int mx, int my, float alpha, long now) {
+    private void renderContent(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         float x = contentX();
         float y = contentY();
         float w = contentW();
@@ -654,7 +648,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void renderHint(GuiGraphics context, float alpha, long now) {
+    private void renderHint(GuiGraphicsExtractor context, float alpha, long now) {
         String desired = null;
         boolean binding = bindingModule != null || bindingSetting != null;
         if (binding) {
@@ -911,7 +905,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         if (bindingModule != null) {
             bindingModule.setKeyBind(isUnbindKey(key) ? BindKeyUtil.NONE : key);
             bindingModule = null;
@@ -924,7 +918,8 @@ public class MenuScreen extends Screen {
             EnoughSoundPlayer.playScroll();
             return true;
         }
-        if (hasControlDown() && key == GLFW.GLFW_KEY_F) {
+        int key = event.key();
+        if (event.hasControlDown() && key == InputConstants.KEY_F) {
             searchActive = true;
             return true;
         }
@@ -961,7 +956,7 @@ public class MenuScreen extends Screen {
             startClosing();
             return true;
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
