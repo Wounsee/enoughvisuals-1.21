@@ -34,7 +34,7 @@ public abstract class KeyInputMixin {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void enough$onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
         WebPanels webPanels = WebPanels.getInstance();
-        if (webPanels != null && minecraft.screen == null && webPanels.handleRotationKey(key)) {
+        if (webPanels != null && minecraft.gui.screen() == null && webPanels.handleRotationKey(key)) {
             ci.cancel();
             return;
         }
@@ -59,10 +59,10 @@ public abstract class KeyInputMixin {
             enough$forceCurrentFullscreenMode();
         }
 
-        if (key == InputConstants.KEY_RIGHT_SHIFT) {
+        if (key == InputConstants.KEY_RSHIFT) {
             if (minecraft.screen == null) {
                 EnoughSoundPlayer.playMenuOpen();
-                minecraft.setScreen(new MenuScreen());
+                minecraft.gui.setScreen(new MenuScreen());
             }
             return;
         }
