@@ -22,3 +22,5 @@ checkpoint Prediction deferred world pass + HUD adapter at 02327cf3b96043df8adde
 
 compile latest branch head 2717efce5c59486acbdd8fef94945ea95a5a4094
 checkpoint screen input, resize, skin and HUD effect migrations at 5b07186759133673a03c847441b59ffae0bac013
+
+compile branch after syntax fix ff679ce3b4ec235bc8dff58fba715f44356cccac
