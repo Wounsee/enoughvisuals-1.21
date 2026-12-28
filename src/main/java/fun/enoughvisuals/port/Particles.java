@@ -251,7 +251,7 @@ public class Particles extends Module {
       matrixStack.pushPose();
       try {
          RenderManager.invoke76(matrixStack, x, y, z);
-         matrixStack.mulPose(CLIENT.gameRenderer.mainCamera().rotation());
+         matrixStack.mulPose(new Matrix4f().rotation(CLIENT.gameRenderer.mainCamera().rotation()));
          RenderType renderLayer = ParticlesRenderLayer.resolve(particlesState4.getParticlesState2().getIdentifier());
          boolean bloom = particlesState4.particlesState2 == Particles.ParticlesState2.BLOOM;
          collector.submitCustomGeometry(matrixStack, renderLayer, (pose, vertexConsumer) -> {
