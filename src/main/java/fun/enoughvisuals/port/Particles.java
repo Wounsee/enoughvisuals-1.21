@@ -195,7 +195,7 @@ public class Particles extends Module {
       SubmitNodeCollector collector = render3DEvent.getSubmitNodeCollector();
       if (matrices == null || collector == null) return;
 
-      Vec3 cameraPosition = CLIENT.gameRenderer.getMainCamera().getPosition();
+      Vec3 cameraPosition = CLIENT.gameRenderer.mainCamera().position();
       long now = System.nanoTime();
       double frameSeconds = (now - this.timestamp) / 1.0E9;
       this.timestamp = now;
