@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.client.Graffiti;
 import fun.enoughvisuals.systems.network.RemoteConfig;
 import fun.enoughvisuals.ui.clickgui.MenuScreen;
@@ -91,7 +90,7 @@ public final class GraffitiManager {
             return true;
         }
         if (key != module.wheelKey()) return false;
-        if (action == GLFW.GLFW_PRESS && mc.player != null && mc.level != null && mc.screen == null) {
+        if (action == InputConstants.PRESS && mc.player != null && mc.level != null && mc.screen == null) {
             open = true;
             page = 0;
             hoveredSlot = -1;
@@ -105,7 +104,7 @@ public final class GraffitiManager {
             GraffitiCatalog.Entry selected = selectedEntry();
             open = false;
             hoveredSlot = -1;
-            if (mc.screen instanceof GraffitiWheelScreen) mc.setScreen(null);
+            if (mc.screen instanceof GraffitiWheelScreen) mc.gui.setScreen(null);
             if (selected != null) place(selected);
             return true;
         }
@@ -115,7 +114,7 @@ public final class GraffitiManager {
     public void cancelWheel() {
         open = false;
         hoveredSlot = -1;
-        if (mc.screen instanceof GraffitiWheelScreen) mc.setScreen(null);
+        if (mc.screen instanceof GraffitiWheelScreen) mc.gui.setScreen(null);
     }
 
     public void tick() {
@@ -354,7 +353,7 @@ public final class GraffitiManager {
             GuiRenderUtil26.drawCircle(context, x, dotsY, i == page ? 2.2f : 1.5f,
                     withAlpha(i == page ? MenuScreen.ACCENT_LIGHT : 0xFF74747B, alpha));
         }
-        RenderUtil.drawCrispCircle(context, cx + (float) cursorX, cy + (float) cursorY, 3.1f,
+        GuiRenderUtil26.drawCircle(context, cx + (float) cursorX, cy + (float) cursorY, 3.1f,
                 withAlpha(0xFFFFFFFF, alpha));
     }
 
