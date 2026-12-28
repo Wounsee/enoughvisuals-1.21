@@ -14,8 +14,8 @@ public abstract class MinecraftClientPvPSaveMixin {
     @Inject(method = "stop", at = @At("HEAD"), cancellable = true)
     private void enough$confirmScheduledStop(CallbackInfo ci) {
         Minecraft client = (Minecraft) (Object) this;
-        Screen previous = client.screen;
-        if (PvPSave.requestExit(previous, client::stop)) {
+        Screen previous = client.gui.screen();
+        if (PvPSave.requestExit(previous, () -> client.stop())) {
             ci.cancel();
         }
     }
@@ -24,7 +24,7 @@ public abstract class MinecraftClientPvPSaveMixin {
     private void enough$confirmDisconnect(CallbackInfo ci) {
         Minecraft client = (Minecraft) (Object) this;
         Screen previous = client.screen;
-        if (PvPSave.requestExit(previous, client::disconnect)) {
+        if (PvPSave.requestExit(previous, () -> client.disconnect())) {
             ci.cancel();
         }
     }
