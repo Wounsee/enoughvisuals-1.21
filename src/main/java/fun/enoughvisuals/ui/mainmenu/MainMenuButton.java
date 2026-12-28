@@ -5,7 +5,7 @@ import fun.enoughvisuals.systems.animations.Easing;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class MainMenuButton {
     private static final int NORMAL = 0xFF151515;
@@ -42,7 +42,7 @@ public final class MainMenuButton {
         hoverAnim.setTarget(contains(mouseX, mouseY) ? 1.0f : 0.0f);
     }
 
-    public void render(GuiGraphics ctx, float scale, float alpha, float appear) {
+    public void render(GuiGraphicsExtractor ctx, float scale, float alpha, float appear) {
         if (alpha <= 0.003f) return;
 
         float hoverValue = hoverAnim.value();
