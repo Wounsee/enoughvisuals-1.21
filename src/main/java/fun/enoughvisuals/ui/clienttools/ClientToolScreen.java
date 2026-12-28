@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.clienttools;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.visual.MouseParticles;
 import fun.enoughvisuals.ui.clickgui.MenuScreen;
@@ -12,7 +11,8 @@ import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.input.KeyEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -110,7 +110,7 @@ public abstract class ClientToolScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
     }
 
     @Override
@@ -119,7 +119,7 @@ public abstract class ClientToolScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         if (minecraft == null || minecraft.level == null) {
             RenderUtil.beginFrame();
         }
@@ -131,10 +131,6 @@ public abstract class ClientToolScreen extends Screen {
             GlassUtil.skipFrame();
         }
 
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
         long now = System.currentTimeMillis();
         float progress = getProgress(now);
@@ -142,7 +138,6 @@ public abstract class ClientToolScreen extends Screen {
             if (minecraft != null && minecraft.screen == this) {
                 minecraft.setScreen(parentScreen == this ? null : parentScreen);
             }
-            RenderSystem.depthMask(true);
             return;
         }
 
@@ -155,7 +150,6 @@ public abstract class ClientToolScreen extends Screen {
         ensureSelection(rows);
 
         drawPanel(ctx, layout, rows, mouseX, mouseY, alpha, scale);
-        RenderSystem.depthMask(true);
         StencilUtil.resetRenderState();
         MouseParticles.renderScreen(ctx, mouseX, mouseY, delta);
     }
@@ -192,7 +186,7 @@ public abstract class ClientToolScreen extends Screen {
         return new Layout(x, y, w, h, pad, headerH, listX, listY, listW, listH, actionX, actionY, actionW, actionH, scale);
     }
 
-    private void drawPanel(GuiGraphics ctx, Layout l, List<ToolRow> rows, int mx, int my, float alpha, float scale) {
+    private void drawPanel(GuiGraphicsExtractor ctx, Layout l, List<ToolRow> rows, int mx, int my, float alpha, float scale) {
         GlassUtil.drawGlassPanel(ctx, l.x, l.y, l.w, l.h, RADIUS * scale, 0x000000, alpha * 0.68f, alpha);
         RenderUtil.drawRoundedRect(ctx, l.x, l.y, l.w, l.h, RADIUS * scale, PANEL_BG);
         RenderUtil.drawRoundedRect(ctx, l.x, l.y, l.w, l.headerH, RADIUS * scale, RADIUS * scale, 0f, 0f, HEADER_BG);
@@ -201,7 +195,7 @@ public abstract class ClientToolScreen extends Screen {
         drawActionPanel(ctx, l, mx, my, alpha);
     }
 
-    private void drawHeader(GuiGraphics ctx, Layout l, int count, int mx, int my, float alpha) {
+    private void drawHeader(GuiGraphicsExtractor ctx, Layout l, int count, int mx, int my, float alpha) {
         float iconSize = 20f * l.scale;
         float iconX = l.x + l.pad;
         float iconY = l.y + 12f * l.scale;
@@ -241,7 +235,7 @@ public abstract class ClientToolScreen extends Screen {
         return notice;
     }
 
-    private void drawList(GuiGraphics ctx, Layout l, List<ToolRow> rows, int mx, int my, float alpha) {
+    private void drawList(GuiGraphicsExtractor ctx, Layout l, List<ToolRow> rows, int mx, int my, float alpha) {
         RenderUtil.drawRoundedRect(ctx, l.listX, l.listY, l.listW, l.listH, 8f * l.scale, LIST_BG);
 
         float frameDelta = RenderUtil.getFrameDelta();
@@ -254,7 +248,6 @@ public abstract class ClientToolScreen extends Screen {
             return;
         }
 
-        ctx.flush();
         StencilUtil.enableScissor(l.listX, l.listY + 4f * l.scale, l.listW, l.listH - 8f * l.scale);
         float y = l.listY + 4f * l.scale + scrollOffset;
         for (ToolRow row : rows) {
@@ -267,7 +260,7 @@ public abstract class ClientToolScreen extends Screen {
         StencilUtil.disableScissor();
     }
 
-    private void drawEmptyState(GuiGraphics ctx, Layout l, float alpha) {
+    private void drawEmptyState(GuiGraphicsExtractor ctx, Layout l, float alpha) {
         String text = emptyText();
         float textW = CustomFontRenderer.getTextWidth(text, 7.2f * l.scale, FontWeight.REGULAR);
         CustomFontRenderer.drawText(ctx, text, l.listX + (l.listW - textW) * 0.5f,
@@ -275,7 +268,7 @@ public abstract class ClientToolScreen extends Screen {
                 RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.82f), FontWeight.REGULAR);
     }
 
-    private void drawRow(GuiGraphics ctx, Layout l, ToolRow row, float x, float y, float w, float h, int mx, int my, float alpha) {
+    private void drawRow(GuiGraphicsExtractor ctx, Layout l, ToolRow row, float x, float y, float w, float h, int mx, int my, float alpha) {
         boolean hovered = mx >= x && mx <= x + w && my >= y && my <= y + h;
         boolean selected = row.id().equals(selectedId);
         float frameDelta = RenderUtil.getFrameDelta();
@@ -297,7 +290,7 @@ public abstract class ClientToolScreen extends Screen {
                 RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.88f), FontWeight.REGULAR);
     }
 
-    protected void drawRowIcon(GuiGraphics ctx, Layout l, ToolRow row, float x, float y,
+    protected void drawRowIcon(GuiGraphicsExtractor ctx, Layout l, ToolRow row, float x, float y,
                                boolean selected, float hover, float alpha) {
         String rowIcon = row.icon() == null ? icon() : row.icon();
         int iconColor = selected ? MenuScreen.ACCENT_LIGHT : MenuScreen.TEXT_DIM;
@@ -310,12 +303,12 @@ public abstract class ClientToolScreen extends Screen {
         return 26f * l.scale;
     }
 
-    private void drawActionPanel(GuiGraphics ctx, Layout l, int mx, int my, float alpha) {
+    private void drawActionPanel(GuiGraphicsExtractor ctx, Layout l, int mx, int my, float alpha) {
         RenderUtil.drawRoundedRect(ctx, l.actionX, l.actionY, l.actionW, l.actionH, 8f * l.scale, ACTION_BG);
         renderActions(ctx, l, mx, my, alpha);
     }
 
-    protected void drawTextBox(GuiGraphics ctx, TextBox box, float x, float y, float w, float h,
+    protected void drawTextBox(GuiGraphicsExtractor ctx, TextBox box, float x, float y, float w, float h,
                                float alpha, int mx, int my, boolean label) {
         if (label && !box.label.isBlank()) {
             CustomFontRenderer.drawText(ctx, box.label, x, y, 6f * currentScale(), RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha), FontWeight.REGULAR);
@@ -346,7 +339,7 @@ public abstract class ClientToolScreen extends Screen {
         }
     }
 
-    protected boolean drawButton(GuiGraphics ctx, String id, String label, String icon,
+    protected boolean drawButton(GuiGraphicsExtractor ctx, String id, String label, String icon,
                                  float x, float y, float w, float h, boolean enabled,
                                  int mx, int my, float alpha) {
         boolean hovered = enabled && mx >= x && mx <= x + w && my >= y && my <= y + h;
@@ -454,8 +447,9 @@ public abstract class ClientToolScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
+        if (keyCode == InputConstants.KEY_ESCAPE) {
             startClosing();
             return true;
         }
@@ -523,7 +517,7 @@ public abstract class ClientToolScreen extends Screen {
     protected abstract String statusText(int visibleRows);
     protected abstract String emptyText();
     protected abstract List<ToolRow> rows();
-    protected abstract void renderActions(GuiGraphics ctx, Layout layout, int mx, int my, float alpha);
+    protected abstract void renderActions(GuiGraphicsExtractor ctx, Layout layout, int mx, int my, float alpha);
     protected abstract boolean handleActionClick(float mx, float my, Layout layout);
 
     protected void onRowSelected(ToolRow row) {
