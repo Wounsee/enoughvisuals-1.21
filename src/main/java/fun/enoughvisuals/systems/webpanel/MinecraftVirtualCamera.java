@@ -2,7 +2,6 @@ package fun.enoughvisuals.systems.webpanel;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
 import org.lwjgl.opengl.GL11;
@@ -75,8 +74,8 @@ public final class MinecraftVirtualCamera {
         int oldPackAlignment = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
         try {
             ensureFramebuffer();
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, captureFramebuffer.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, captureFramebuffer.frameBufferId);
             GL30.glBlitFramebuffer(
                     0, 0, source.width, source.height,
                     0, 0, WIDTH, HEIGHT,
@@ -84,7 +83,7 @@ public final class MinecraftVirtualCamera {
 
             ByteBuffer pixels = MemoryUtil.memAlloc(WIDTH * HEIGHT * 3);
             try {
-                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, captureFramebuffer.frameBufferId);
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, captureFramebuffer.frameBufferId);
                 GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
                 GL11.glReadPixels(0, 0, WIDTH, HEIGHT, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, pixels);
 
@@ -100,8 +99,8 @@ public final class MinecraftVirtualCamera {
             ENCODING.set(false);
         } finally {
             GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, oldPackAlignment);
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFbo);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFbo);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFbo);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFbo);
         }
     }
 
