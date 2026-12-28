@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.CoreShaders;
 
 /**
@@ -46,7 +46,7 @@ public final class GuiAlphaLayer {
     private GuiAlphaLayer() {
     }
 
-    public static void render(GuiGraphics context, float alpha, Runnable renderer) {
+    public static void render(GuiGraphicsExtractor context, float alpha, Runnable renderer) {
         float opacity = Math.max(0f, Math.min(1f, alpha));
         if (opacity <= MIN_ALPHA) return;
         if (opacity >= DIRECT_ALPHA) {
