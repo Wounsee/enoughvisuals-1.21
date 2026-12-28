@@ -1,11 +1,10 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.widget;
 
-import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.modules.visual.Animations;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.util.Mth;
@@ -37,8 +36,8 @@ public abstract class TextFieldWidgetAnimationMixin {
     @Unique private int enough$removedIndex = -1;
     @Unique private long enough$removedStartMs = 0L;
 
-    @Inject(method = "renderWidget", at = @At("HEAD"), cancellable = true)
-    private void enough$renderAnimatedChatInput(GuiGraphics ctx, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "extractWidgetRenderState", at = @At("HEAD"), cancellable = true)
+    private void enough$renderAnimatedChatInput(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         if (!(client.screen instanceof ChatScreen) || Animations.active() == null) {
             enough$lastText = value == null ? "" : value;
@@ -103,12 +102,12 @@ public abstract class TextFieldWidgetAnimationMixin {
     }
 
     @Unique
-    private void enough$drawVanillaAnimatedInput(GuiGraphics ctx, Font textRenderer, String text,
+    private void enough$drawVanillaAnimatedInput(GuiGraphicsExtractor ctx, Font textRenderer, String text,
                                                  int x, int y, int color, int typedIndex, long typedStartMs) {
         if (text == null || text.isEmpty()) return;
 
         if (typedIndex < 0 || typedIndex >= text.length()) {
-            ctx.drawString(textRenderer, text, x, y, color);
+            ctx.text(textRenderer, text, x, y, color);
             return;
         }
 
@@ -120,7 +119,7 @@ public abstract class TextFieldWidgetAnimationMixin {
         int symbolX = x + prefixW;
 
         if (!prefix.isEmpty()) {
-            ctx.drawString(textRenderer, prefix, x, y, color);
+            ctx.text(textRenderer, prefix, x, y, color);
         }
 
         float progress = typedStartMs <= 0L ? 1f
@@ -129,20 +128,20 @@ public abstract class TextFieldWidgetAnimationMixin {
         float scale = 0.1f + 0.9f * eased;
         int symbolColor = RenderUtil.withAlpha(color, RenderUtil.getAlpha(color) * (0.7f + 0.3f * Math.min(1f, eased)));
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(symbolX + symbolW * 0.5f, y + 4.5f, 0f);
-        ctx.pose().mulPose(Axis.ZP.rotationDegrees(-50f * (1f - Math.min(1f, eased))));
-        ctx.pose().scale(scale, scale, 1f);
-        ctx.drawString(textRenderer, symbol, (int) (-symbolW * 0.5f), -4, symbolColor);
-        ctx.pose().popPose();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(symbolX + symbolW * 0.5f, y + 4.5f);
+        ctx.pose().rotate((float) Math.toRadians(-50f * (1f - Math.min(1f, eased))));
+        ctx.pose().scale(scale, scale);
+        ctx.text(textRenderer, symbol, (int) (-symbolW * 0.5f), -4, symbolColor);
+        ctx.pose().popMatrix();
 
         if (!suffix.isEmpty()) {
-            ctx.drawString(textRenderer, suffix, symbolX + symbolW, y, color);
+            ctx.text(textRenderer, suffix, symbolX + symbolW, y, color);
         }
     }
 
     @Unique
-    private void enough$drawRemovedChar(GuiGraphics ctx, Font textRenderer, String clipped,
+    private void enough$drawRemovedChar(GuiGraphicsExtractor ctx, Font textRenderer, String clipped,
                                         int x, int y, int color, int first) {
         if (enough$removedChar.isEmpty() || enough$removedStartMs <= 0L) return;
         int removedVisibleIndex = enough$removedIndex - first;
@@ -155,24 +154,24 @@ public abstract class TextFieldWidgetAnimationMixin {
         int symbolX = x + textRenderer.width(prefix);
         float scale = 1f - 0.72f * eased;
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(symbolX + symbolW * 0.5f, y + 4.5f, 0f);
-        ctx.pose().mulPose(Axis.ZP.rotationDegrees(-50f * eased));
-        ctx.pose().scale(scale, scale, 1f);
-        ctx.drawString(textRenderer, enough$removedChar, (int) (-symbolW * 0.5f), -4,
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(symbolX + symbolW * 0.5f, y + 4.5f);
+        ctx.pose().rotate((float) Math.toRadians(-50f * eased));
+        ctx.pose().scale(scale, scale);
+        ctx.text(textRenderer, enough$removedChar, (int) (-symbolW * 0.5f), -4,
                 RenderUtil.withAlpha(color, RenderUtil.getAlpha(color) * (1f - eased)));
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     @Unique
-    private void enough$drawSuggestion(GuiGraphics ctx, Font textRenderer, String clipped, int x, int y) {
+    private void enough$drawSuggestion(GuiGraphicsExtractor ctx, Font textRenderer, String clipped, int x, int y) {
         if (suggestion == null || suggestion.isEmpty()) return;
         int textW = textRenderer.width(clipped);
-        ctx.drawString(textRenderer, suggestion, x + textW, y, 0xFF808080);
+        ctx.text(textRenderer, suggestion, x + textW, y, 0xFF808080);
     }
 
     @Unique
-    private void enough$drawCursor(GuiGraphics ctx, Font textRenderer, EditBox self,
+    private void enough$drawCursor(GuiGraphicsExtractor ctx, Font textRenderer, EditBox self,
                                    String value, String clipped, int x, int y, int color, int first) {
         if (!self.isFocused() || (System.currentTimeMillis() / 300L) % 2L == 0L) return;
         int cursor = Math.max(0, Math.min(cursorPos, value.length())) - first;
