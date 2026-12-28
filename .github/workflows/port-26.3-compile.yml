@@ -41,7 +41,7 @@ jobs:
 
       - name: Confirm the Minecraft 26.3 target
         run: |
-          grep -q '^minecraft_version=26.3
+          grep -q '^minecraft_version=26.3$' gradle.properties
           grep -q 'officialMojangMappings' build.gradle
           if grep -R -nE '^import net\.minecraft\.(client\.render|client\.gl|item)\.\*;' src/main/java; then
             echo "Unmapped Yarn wildcard package imports remain."
@@ -49,13 +49,4 @@ jobs:
           fi
 
       - name: Compile main sources against Minecraft 26.3
-        run: ./gradlew compileJava --no-daemon --stacktrace
- gradle.properties
-          grep -q 'officialMojangMappings' build.gradle
-          if grep -R -nE '^import net\.minecraft\.(client\.render|client\.gl|item)\.\*;' src/main/java; then
-            echo "Unmapped Yarn wildcard package imports remain."
-            exit 1
-          fi
-
-      - name: Compile all migrated main sources
         run: ./gradlew compileJava --no-daemon --stacktrace
