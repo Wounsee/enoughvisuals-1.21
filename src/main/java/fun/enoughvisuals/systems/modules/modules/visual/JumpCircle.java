@@ -3,7 +3,7 @@ package fun.enoughvisuals.systems.modules.modules.visual;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 
 @Register(name = "JumpCircle", id = "jump_circle", description = "Гравитационная линза при прыжке", category = Category.VISUAL)
 public final class JumpCircle extends Module {
@@ -33,7 +33,7 @@ public final class JumpCircle extends Module {
         renderer.clear();
     }
 
-    public static void renderInWorld(LevelSubmitContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         JumpCircle module = INSTANCE;
         if (module == null || !module.isEnabled() || context == null) return;
         module.renderer.onRender3D(new fun.enoughvisuals.port.Render3DEvent(

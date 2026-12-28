@@ -7,7 +7,7 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import java.awt.Color;
 
 @Register(name = "Particles", id = "particles", description = "Частицы в мире", category = Category.VISUAL)
@@ -49,7 +49,7 @@ public final class Particles extends Module {
         ported.onPlayerMotion(new fun.enoughvisuals.port.PlayerMotionEvent());
     }
 
-    public static void renderInWorld(LevelSubmitContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || context == null) return;
         INSTANCE.sync();
         INSTANCE.ported.onRender3D(new fun.enoughvisuals.port.Render3DEvent(
