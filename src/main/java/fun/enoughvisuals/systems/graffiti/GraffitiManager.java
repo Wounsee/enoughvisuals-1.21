@@ -15,7 +15,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -398,9 +397,8 @@ public final class GraffitiManager {
 
             RenderType renderType = RenderTypes.entityTranslucent(batch.entry.texture(), false);
             collector.submitCustomGeometry(context.poseStack(), renderType, (pose, consumer) -> {
-                Matrix4f matrix = pose.pose();
                 for (GraffitiVertex vertex : vertices) {
-                    consumer.addVertex(matrix, vertex.x, vertex.y, vertex.z)
+                    consumer.addVertex(pose.pose(), vertex.x, vertex.y, vertex.z)
                             .setColor(255, 255, 255, 255)
                             .setUv(vertex.u, vertex.v)
                             .setOverlay(OverlayTexture.NO_OVERLAY)
@@ -435,26 +433,6 @@ public final class GraffitiManager {
         vertices.add(new GraffitiVertex((float) d.x, (float) d.y, (float) d.z, u1, v0, nx, ny, nz));
     }
 
-    private static void appendQuad(BufferBuilder buffer, Matrix4f matrix, Vec3 camera,
-                                   Placement placement, GraffitiCatalog.Entry entry, long now) {
-        Basis basis = basis(placement.side, placement.rotation);
-        Vec3 center = placement.position.add(basis.normal.scale(SURFACE_OFFSET)).subtract(camera);
-        Vec3 right = basis.right.scale(DECAL_HALF_SIZE);
-        Vec3 up = basis.up.scale(DECAL_HALF_SIZE);
-        Vec3 a = center.subtract(right).add(up);
-        Vec3 b = center.subtract(right).subtract(up);
-        Vec3 c = center.add(right).subtract(up);
-        Vec3 d = center.add(right).add(up);
-        int frame = entry.frame(Math.max(0L, now - placement.createdAt));
-        float u0 = entry.u(frame);
-        float v0 = entry.v(frame);
-        float u1 = u0 + entry.uSize();
-        float v1 = v0 + entry.vSize();
-        vertex(buffer, matrix, a, u0, v0);
-        vertex(buffer, matrix, b, u0, v1);
-        vertex(buffer, matrix, c, u1, v1);
-        vertex(buffer, matrix, d, u1, v0);
-    }
 
     static Basis basis(Direction side, float rotation) {
         Vec3i vector = side.getUnitVec3i();
