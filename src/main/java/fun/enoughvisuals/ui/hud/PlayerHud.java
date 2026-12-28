@@ -200,7 +200,7 @@ public final class PlayerHud extends HudElement {
             NativeImage image = readArtworkImage(artwork);
             if (image == null) return;
             Identifier next = Identifier.fromNamespaceAndPath("enough", "dynamic/hud_player_" + (++artworkCounter));
-            client.getTextureManager().register(next, new DynamicTexture(image));
+            client.getTextureManager().register(next, new DynamicTexture(() -> "Enough Visuals player HUD", image));
             if (artworkId != null) client.getTextureManager().release(artworkId);
             artworkId = next;
             artworkHash = hash;
