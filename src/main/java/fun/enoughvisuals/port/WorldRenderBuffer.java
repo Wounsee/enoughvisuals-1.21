@@ -13,7 +13,7 @@ public final class WorldRenderBuffer {
     public static boolean check(Minecraft minecraft) {
         return minecraft != null
                 && minecraft.getWindow() != null
-                && !minecraft.getWindow().isMinimized()
+                && minecraft.getWindow().getWidth() > 0 && minecraft.getWindow().getHeight() > 0
                 && minecraft.getWindow().getWidth() > 0
                 && minecraft.getWindow().getHeight() > 0;
     }
