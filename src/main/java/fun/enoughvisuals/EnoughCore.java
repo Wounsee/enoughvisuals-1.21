@@ -181,6 +181,7 @@ public final class EnoughCore {
             JumpEffect.renderInWorld(context);
             WorldCubes.renderInWorld(context);
             JumpCube.renderInWorld(context);
+            Svetoch.renderInWorld(context);
             FriendMarker.renderInWorld(context);
             GraffitiManager.getInstance().renderWorld(context);
         });
@@ -192,7 +193,6 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(TargetESP::renderInWorld);
         WorldRenderEvents.LAST.register(KillEffect::renderInWorld);
         WorldRenderEvents.LAST.register(CustomHitbox::renderInWorld);
-        WorldRenderEvents.LAST.register(Svetoch::renderInWorld);
         WorldRenderEvents.LAST.register(Trails::renderInWorld);
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AttackEffect.renderInWorld());
         WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
