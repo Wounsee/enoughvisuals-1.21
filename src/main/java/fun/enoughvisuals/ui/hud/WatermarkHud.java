@@ -15,7 +15,7 @@ import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.images.Draw;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.ResourceLocation;
 
 /** Exact implementation of Main / HUD / Watermark (Figma node 159:330). */
@@ -150,7 +150,7 @@ public final class WatermarkHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         Minecraft client = Minecraft.getInstance();
         float s = HudDesign.scale(scale, 0.95f);
@@ -223,7 +223,7 @@ public final class WatermarkHud extends HudElement {
                 HudDesign.accent(), alpha);
     }
 
-    private void drawCoordinates(GuiGraphics ctx, float x, float y, float s, float alpha) {
+    private void drawCoordinates(GuiGraphicsExtractor ctx, float x, float y, float s, float alpha) {
         float cursor = x;
         cursor = drawText(ctx, "x:", cursor, y, FONT_SIZE * s, HudDesign.accent(), alpha) + 1.5f * s;
         cursor += xValue.draw(ctx, cursor, y, Math.max(xValue.width(FONT_SIZE * s, FontWeight.MEDIUM), xValue.layoutWidth(FONT_SIZE * s, FontWeight.MEDIUM)), FONT_SIZE * s, alpha, HudDesign.TEXT, FontWeight.MEDIUM);
@@ -248,7 +248,7 @@ public final class WatermarkHud extends HudElement {
         return visibleWidth + (hiddenWidth - visibleWidth) * coordinatesBlur;
     }
 
-    private static void drawClippedText(GuiGraphics ctx, String text, float x, float y,
+    private static void drawClippedText(GuiGraphicsExtractor ctx, String text, float x, float y,
                                         float maxWidth, float size, float alpha) {
         if (CustomFontRenderer.getTextWidth(text, size, FontWeight.MEDIUM) <= maxWidth) {
             drawText(ctx, text, x, y, size, HudDesign.TEXT, alpha);
@@ -258,7 +258,7 @@ public final class WatermarkHud extends HudElement {
         }
     }
 
-    private static void drawHiddenCoordinates(GuiGraphics ctx, float x, float y,
+    private static void drawHiddenCoordinates(GuiGraphicsExtractor ctx, float x, float y,
                                                float width, float s, float alpha) {
         float height = 16f * s;
 
@@ -269,20 +269,20 @@ public final class WatermarkHud extends HudElement {
                 Math.max(0f, width - 4f * s), height - 4f * s, alpha * 0.85f);
     }
 
-    private static float drawText(GuiGraphics ctx, String text, float x, float y,
+    private static float drawText(GuiGraphicsExtractor ctx, String text, float x, float y,
                                   float size, int color, float alpha) {
         CustomFontRenderer.drawText(ctx, text, x, y, size,
                 RenderUtil.withAlpha(color, alpha), FontWeight.MEDIUM);
         return x + CustomFontRenderer.getTextWidth(text, size, FontWeight.MEDIUM);
     }
 
-    private static void drawIcon(GuiGraphics ctx, String icon, float x, float y,
+    private static void drawIcon(GuiGraphicsExtractor ctx, String icon, float x, float y,
                                  float size, float alpha) {
         CustomFontRenderer.drawText(ctx, icon, x, y, size,
                 RenderUtil.withAlpha(HudDesign.accent(), alpha), FontWeight.HUD_ICONS);
     }
 
-    private static void drawVerticalDivider(GuiGraphics ctx, float x, float y,
+    private static void drawVerticalDivider(GuiGraphicsExtractor ctx, float x, float y,
                                             float height, float s, float alpha) {
         RenderUtil.drawRoundedRect(ctx, x, y, 1f * s, height, 0.5f * s,
                 RenderUtil.withAlpha(HudDesign.DIVIDER, alpha));
