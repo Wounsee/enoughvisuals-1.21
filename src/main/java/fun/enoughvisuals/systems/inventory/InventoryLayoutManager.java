@@ -174,7 +174,7 @@ public final class InventoryLayoutManager {
         loadingName = layout.name;
         nextClickAt = System.currentTimeMillis() + 90L;
         setStatus("Загрузка " + layout.name + ": 0%", true);
-        client.setScreen(new InventoryScreen(player));
+        client.gui.setScreen(new InventoryScreen(player));
         return new Result(true, status, layout.id);
     }
 
