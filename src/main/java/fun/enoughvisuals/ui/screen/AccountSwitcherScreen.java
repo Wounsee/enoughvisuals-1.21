@@ -35,7 +35,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -757,7 +756,7 @@ public final class AccountSwitcherScreen extends Screen {
         double mouseY = event.y();
         int button = event.button();
         if (closing) return true;
-        if (button != 0) return super.mouseClicked(event, doubleClick);
+        if (button != 1) return super.mouseClicked(event, doubleClick);
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
         float scale = layoutScale();
