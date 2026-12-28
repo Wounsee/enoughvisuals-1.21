@@ -50,7 +50,7 @@ jobs:
           fi
 
       - name: Build distributable mod jar on Minecraft 26.3
-        run: ./gradlew build --no-daemon --stacktrace
+        run: bash ./gradlew build --no-daemon --stacktrace
 
       - name: Upload built mod jar
         if: success()
