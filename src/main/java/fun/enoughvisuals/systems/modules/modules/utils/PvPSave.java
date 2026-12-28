@@ -79,7 +79,7 @@ public final class PvPSave extends Module {
 
         Minecraft client = Minecraft.getInstance();
         long seconds = Math.max(1L, (module.pvpUntil - System.currentTimeMillis() + 999L) / 1_000L);
-        client.setScreen(new ConfirmScreen(
+        client.gui.setScreen(new ConfirmScreen(
                 confirmed -> {
                     if (confirmed) {
                         module.exitBypass = true;
