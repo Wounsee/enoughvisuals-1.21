@@ -1,7 +1,6 @@
 package fun.enoughvisuals.ui.screen;
 
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -13,7 +12,6 @@ public final class EmotionWheelScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        hideNativeCursor();
     }
 
     @Override
