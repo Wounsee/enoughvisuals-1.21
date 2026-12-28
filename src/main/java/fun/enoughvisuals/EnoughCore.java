@@ -184,6 +184,7 @@ public final class EnoughCore {
             Svetoch.renderInWorld(context);
             FriendMarker.renderInWorld(context);
             Trails.renderInWorld(context);
+            BlockOverlay.renderInWorld(context);
             GraffitiManager.getInstance().renderWorld(context);
         });
 
