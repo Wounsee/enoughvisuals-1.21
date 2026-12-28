@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -16,12 +17,12 @@ import fun.enoughvisuals.ui.clickgui.MenuScreen;
 import fun.enoughvisuals.ui.screen.GraffitiWheelScreen;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
-import fun.enoughvisuals.utils.render.RenderUtil;
-import fun.enoughvisuals.utils.render.blur.GlassUtil;
+import fun.enoughvisuals.utils.render.GuiRenderUtil26;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.CoreShaders;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.resources.Identifier;
@@ -30,7 +31,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
@@ -83,7 +83,7 @@ public final class GraffitiManager {
     public boolean onKey(int key, int action) {
         Graffiti module = Graffiti.getInstance();
         if (module == null || !module.isEnabled()) return false;
-        if (key == module.quickKey() && action == GLFW.GLFW_PRESS
+        if (key == module.quickKey() && action == InputConstants.PRESS
                 && key != module.wheelKey() && mc.player != null && mc.level != null && mc.screen == null) {
             GraffitiCatalog.Entry last = GraffitiCatalog.find(module.lastAsset());
             if (last == null) return false;
@@ -97,10 +97,10 @@ public final class GraffitiManager {
             hoveredSlot = -1;
             cursorX = cursorY = 0.0;
             lastFrame = System.currentTimeMillis();
-            mc.setScreen(new GraffitiWheelScreen());
+            mc.gui.setScreen(new GraffitiWheelScreen());
             return true;
         }
-        if (action == GLFW.GLFW_RELEASE && open) {
+        if (action == 0 && open) {
             updateHovered();
             GraffitiCatalog.Entry selected = selectedEntry();
             open = false;
@@ -316,21 +316,18 @@ public final class GraffitiManager {
         float scale = 0.82f + 0.18f * alpha;
         float inner = INNER_RADIUS * scale;
         float outer = OUTER_RADIUS * scale;
-        GlassUtil.BLUR_OFFSET = CustomTheme.clickGuiBlurLevel();
-        if (!CustomTheme.blurDisabled()) GlassUtil.beginFrame(); else GlassUtil.skipFrame();
         context.fill(0, 0, context.guiWidth(), context.guiHeight(), withAlpha(0xFF000000, 0.30f * alpha));
-        context.flush();
 
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
             float hover = slotHover[slot];
             float start = -90f + slot * 45f + GAP_DEGREES * 0.5f;
             float end = -90f + (slot + 1) * 45f - GAP_DEGREES * 0.5f;
             float pieceAlpha = 0.90f + (0.80f - 0.90f) * hover;
-            GlassUtil.drawGlassRingSector(context, cx, cy, inner, outer + hover * 3f, start, end,
-                    0xFF121214, pieceAlpha * alpha, 0.65f * alpha);
+            GuiRenderUtil26.drawRingSector(context, cx, cy, inner, outer + hover * 3f,
+                    start, end, withAlpha(0xFF121214, pieceAlpha * alpha));
         }
-        GlassUtil.drawGlassCircle(context, cx, cy, Math.max(1f, inner - 3f),
-                0xFF121214, 0.90f * alpha, 0.65f * alpha);
+        GuiRenderUtil26.drawCircle(context, cx, cy, Math.max(1f, inner - 3f),
+                withAlpha(0xFF121214, 0.90f * alpha));
 
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
             int index = page * PAGE_SIZE + slot;
@@ -354,14 +351,14 @@ public final class GraffitiManager {
         float dotsY = cy + outer + 15f;
         for (int i = 0; i < pageCount(); i++) {
             float x = cx + (i - (pageCount() - 1) * 0.5f) * 8f;
-            RenderUtil.drawCrispCircle(context, x, dotsY, i == page ? 2.2f : 1.5f,
+            GuiRenderUtil26.drawCircle(context, x, dotsY, i == page ? 2.2f : 1.5f,
                     withAlpha(i == page ? MenuScreen.ACCENT_LIGHT : 0xFF74747B, alpha));
         }
         RenderUtil.drawCrispCircle(context, cx + (float) cursorX, cy + (float) cursorY, 3.1f,
                 withAlpha(0xFFFFFFFF, alpha));
     }
 
-    private static void drawThumbnail(GuiGraphics context, GraffitiCatalog.Entry entry,
+    private static void drawThumbnail(GuiGraphicsExtractor context, GraffitiCatalog.Entry entry,
                                       float x, float y, float size, float alpha) {
         int cell = entry.animated() ? 128 : 256;
         int atlasWidth = entry.columns() * cell;
@@ -369,9 +366,10 @@ public final class GraffitiManager {
         int frame = entry.frame(System.currentTimeMillis());
         int sourceX = (frame % entry.columns()) * cell;
         int sourceY = (frame / entry.columns()) * cell;
-        RenderUtil.drawTextureUV(context, entry.texture(), x, y, size, size,
-                sourceX, sourceY, cell, cell,
-                atlasWidth, atlasHeight, alpha);
+        int tint = (Math.max(0, Math.min(255, Math.round(alpha * 255f))) << 24) | 0x00FFFFFF;
+        context.blit(RenderPipelines.GUI_TEXTURED, entry.texture(),
+                Math.round(x), Math.round(y), sourceX, sourceY,
+                Math.round(size), Math.round(size), cell, cell, atlasWidth, atlasHeight, tint);
     }
 
     public void renderWorld(WorldRenderContext context) {
