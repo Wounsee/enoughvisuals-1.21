@@ -110,7 +110,7 @@ public final class CustomMainMenuScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        RenderUtil.beginFrame();
+        RenderUtil.beginFrame(ctx);
         updateVirtualScreen();
         drawBackground(ctx);
         drawDim(ctx);
@@ -130,9 +130,9 @@ public final class CustomMainMenuScreen extends Screen {
             button.tick(virtualMouseX, virtualMouseY - yOffset, 1f);
         }
 
-        ctx.pose().pushPose();
-        ctx.pose().scale(screenScale, screenScale, 1.0f);
-        ctx.pose().translate(0.0f, yOffset, 0.0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(screenScale, screenScale);
+        ctx.pose().translate(0.0f, yOffset);
         renderHeader(ctx, scale, alpha, animation.openProgress());
         for (int i = 0; i < buttons.size(); i++) {
             float buttonAlpha = animation.buttonAlpha(i);
@@ -141,7 +141,7 @@ public final class CustomMainMenuScreen extends Screen {
         }
         renderBackgroundPickerButton(ctx, virtualMouseX, virtualMouseY, scale, 1f);
         renderSocialButtons(ctx, virtualMouseX, virtualMouseY - yOffset, scale, 1f);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private void renderSocialButtons(GuiGraphicsExtractor ctx, float mouseX, float mouseY, float scale, float alpha) {
@@ -178,9 +178,9 @@ public final class CustomMainMenuScreen extends Screen {
         languageHover.setTarget(hover ? 1f : 0f);
         float hoverValue = languageHover.value();
         float grow = 1f + hoverValue * 0.055f;
-        ctx.pose().pushPose();
-        ctx.pose().translate(x + size * 0.5f, y + size * 0.5f, 0f);
-        ctx.pose().scale(grow, grow, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x + size * 0.5f, y + size * 0.5f);
+        ctx.pose().scale(grow, grow);
         ctx.pose().translate(-(x + size * 0.5f), -(y + size * 0.5f), 0f);
         float previousExponent = RenderUtil.pushSquircleExponent(2f);
         try {
@@ -193,7 +193,7 @@ public final class CustomMainMenuScreen extends Screen {
         float iconY = y + (size - CustomFontRenderer.getTextHeight(iconSize, FontWeight.SOLAR_ICONS)) * 0.5f + size * 0.04f;
         CustomFontRenderer.drawCenteredText(ctx, SolarIcons.LANGUAGE, x + size * 0.5f, iconY, iconSize,
                 RenderUtil.withAlpha(WHITE, alpha * (0.78f + hoverValue * 0.22f)), FontWeight.SOLAR_ICONS);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private void renderSocialButton(GuiGraphicsExtractor ctx, String icon, float x, float y, float size,
@@ -204,9 +204,9 @@ public final class CustomMainMenuScreen extends Screen {
         float hoverValue = hoverAnimation.value();
         float grow = 1f + hoverValue * 0.055f;
 
-        ctx.pose().pushPose();
-        ctx.pose().translate(x + size * 0.5f, y + size * 0.5f, 0f);
-        ctx.pose().scale(grow, grow, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x + size * 0.5f, y + size * 0.5f);
+        ctx.pose().scale(grow, grow);
         ctx.pose().translate(-(x + size * 0.5f), -(y + size * 0.5f), 0f);
         float previousExponent = RenderUtil.pushSquircleExponent(2f);
         try {
@@ -218,7 +218,7 @@ public final class CustomMainMenuScreen extends Screen {
         float iconY = y + (size - CustomFontRenderer.getTextHeight(iconSize, FontWeight.SOLAR_ICONS)) * 0.5f;
         CustomFontRenderer.drawCenteredText(ctx, icon, x + size * 0.5f, iconY, iconSize,
                 RenderUtil.withAlpha(WHITE, alpha * (0.78f + hoverValue * 0.22f)), FontWeight.SOLAR_ICONS);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private void renderBackgroundPickerButton(GuiGraphicsExtractor ctx, float mouseX, float mouseY, float scale, float alpha) {
@@ -236,9 +236,9 @@ public final class CustomMainMenuScreen extends Screen {
         pickerHover.setTarget(hover ? 1f : 0f);
         float hoverValue = pickerHover.value();
         float grow = 1f + hoverValue * 0.026f;
-        ctx.pose().pushPose();
-        ctx.pose().translate(x + w * 0.5f, y + h * 0.5f, 0f);
-        ctx.pose().scale(grow, grow, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x + w * 0.5f, y + h * 0.5f);
+        ctx.pose().scale(grow, grow);
         ctx.pose().translate(-(x + w * 0.5f), -(y + h * 0.5f), 0f);
         RenderUtil.drawRoundedRect(ctx, x, y, w, h, h * 0.5f,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(0xFF151515, 0xFF1F1F1F, hoverValue), alpha * 0.92f));
@@ -248,7 +248,7 @@ public final class CustomMainMenuScreen extends Screen {
         float textY = y + (h - CustomFontRenderer.getTextHeight(textSize, FontWeight.SEMIBOLD)) * 0.5f;
         CustomFontRenderer.drawText(ctx, label, x + 21f * scale, textY, textSize,
                 RenderUtil.withAlpha(WHITE, alpha), FontWeight.SEMIBOLD);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     void resumeFromBackgroundPicker() {
@@ -276,22 +276,22 @@ public final class CustomMainMenuScreen extends Screen {
     }
 
     private void renderBackdrop(GuiGraphicsExtractor ctx) {
-        RenderUtil.beginFrame();
+        RenderUtil.beginFrame(ctx);
         updateVirtualScreen();
         drawBackground(ctx);
         drawDim(ctx);
         layoutButtons();
 
         float scale = layoutScale();
-        ctx.pose().pushPose();
-        ctx.pose().scale(screenScale, screenScale, 1.0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(screenScale, screenScale);
         renderHeader(ctx, scale, 1f, 1f);
         for (MainMenuButton button : buttons) {
             button.render(ctx, scale, 1f, 1f);
         }
         renderBackgroundPickerButton(ctx, -10000f, -10000f, scale, 1f);
         renderSocialButtons(ctx, -10000f, -10000f, scale, 1f);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     void renderLanguagePickerBackdrop(GuiGraphicsExtractor ctx) {
@@ -310,7 +310,7 @@ public final class CustomMainMenuScreen extends Screen {
         float titleSize = 12.2f * scale;
         float lineGap = 0.2f * scale;
 
-        ctx.pose().pushPose();
+        ctx.pose().pushMatrix();
         ctx.pose().translate(0.0f, MainMenuAnimation.rise(appear, MainMenuAnimation.HEADER_RISE, scale), 0.0f);
         CustomFontRenderer.drawCenteredText(ctx,
                 ClientLanguage.text("ui.main_menu.greeting", "Давно не виделись, %s").formatted(username),
@@ -333,7 +333,7 @@ public final class CustomMainMenuScreen extends Screen {
                 titleSize,
                 RenderUtil.withAlpha(WHITE, alpha),
                 FontWeight.BOLD);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private void layoutButtons() {
@@ -425,11 +425,11 @@ public final class CustomMainMenuScreen extends Screen {
                                     float sourceX, float sourceY, int sourceW, int sourceH,
                                     float offsetX, float offsetY, float alpha) {
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, alpha);
-        ctx.pose().pushPose();
-        ctx.pose().translate(offsetX, offsetY, 0.0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(offsetX, offsetY);
         ctx.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
                 width, height, sourceW, sourceH, backgroundWidth, backgroundHeight);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private void configureBackgroundFiltering() {
