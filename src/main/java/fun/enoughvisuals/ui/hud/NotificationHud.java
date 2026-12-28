@@ -47,7 +47,7 @@ public final class NotificationHud extends HudElement {
 
     @Override
     protected void update(float delta) {
-        boolean chat = Minecraft.getInstance().screen instanceof ChatScreen;
+        boolean chat = Minecraft.getInstance().gui.screen() instanceof ChatScreen;
         List<Notification> incoming = HudNotificationCenter.active();
         if (incoming.isEmpty() && chat) incoming = PREVIEW;
 
