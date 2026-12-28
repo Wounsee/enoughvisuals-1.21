@@ -17,7 +17,7 @@ import fun.enoughvisuals.utils.render.ScreenScaleUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.render.images.Draw;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -31,11 +31,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public final class AccountSwitcherScreen extends Screen {
     private static final int ACCENT = 0xFF7F94DD;
@@ -61,7 +61,7 @@ public final class AccountSwitcherScreen extends Screen {
     private final List<AccountProfile> accounts = new ArrayList<>();
     private final List<RowAnim> rowAnimations = new ArrayList<>();
     private final Set<String> likedNames = new HashSet<>();
-    private final Map<UUID, ResourceLocation> skins = new HashMap<>();
+    private final Map<UUID, Identifier> skins = new HashMap<>();
 
     private float screenScale = 1f;
     private float virtualWidth;
@@ -130,11 +130,11 @@ public final class AccountSwitcherScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         RenderUtil.beginFrame();
         updateVirtualScreen();
         layout();
@@ -170,7 +170,7 @@ public final class AccountSwitcherScreen extends Screen {
         rowAnimations.removeIf(RowAnim::isGone);
     }
 
-    private void renderPanel(GuiGraphics context, float alpha, float open) {
+    private void renderPanel(GuiGraphicsExtractor context, float alpha, float open) {
         float scale = layoutScale();
         GlassUtil.drawGlassPanel(context, panelX, panelY, panelW, panelH, 6.5f * scale,
                 0x151515, 0.72f * alpha, alpha);
@@ -213,7 +213,7 @@ public final class AccountSwitcherScreen extends Screen {
         renderCreateButton(context, alpha * itemProgress(2));
     }
 
-    private float renderSectionLabel(GuiGraphics context, String label, String icon,
+    private float renderSectionLabel(GuiGraphicsExtractor context, String label, String icon,
                                      float y, float alpha) {
         float scale = layoutScale();
         float x = panelX + 12f * scale;
@@ -230,14 +230,14 @@ public final class AccountSwitcherScreen extends Screen {
                 + 6f * scale;
     }
 
-    private void renderDivider(GuiGraphics context, float y, float startX, float alpha) {
+    private void renderDivider(GuiGraphicsExtractor context, float y, float startX, float alpha) {
         float scale = layoutScale();
         float right = panelX + panelW - 16f * scale;
         RenderUtil.drawRect(context, startX, y, Math.max(1f, right - startX), 0.5f * scale,
                 RenderUtil.withAlpha(MUTED, alpha * 0.10f));
     }
 
-    private void renderLikedCards(GuiGraphics context, float alpha, float shiftY) {
+    private void renderLikedCards(GuiGraphicsExtractor context, float alpha, float shiftY) {
         List<RowAnim> liked = likedRows();
         int count = liked.size();
         for (int i = 0; i < count; i++) {
@@ -249,7 +249,7 @@ public final class AccountSwitcherScreen extends Screen {
         }
     }
 
-    private void renderAllCards(GuiGraphics context, float alpha) {
+    private void renderAllCards(GuiGraphicsExtractor context, float alpha) {
         List<RowAnim> all = allRows();
         for (int index = 0; index < all.size(); index++) {
             RowAnim row = all.get(index);
@@ -266,7 +266,7 @@ public final class AccountSwitcherScreen extends Screen {
         }
     }
 
-    private void renderTransfers(GuiGraphics context, float alpha) {
+    private void renderTransfers(GuiGraphicsExtractor context, float alpha) {
         for (RowAnim row : rowAnimations) {
             if (!isTransferring(row)) continue;
             float wave = (float) Math.sin(Math.PI * row.transferProgress());
@@ -286,7 +286,7 @@ public final class AccountSwitcherScreen extends Screen {
         return row != null && row.transferring;
     }
 
-    private void renderCard(GuiGraphics context, RowAnim row, float x, float y,
+    private void renderCard(GuiGraphicsExtractor context, RowAnim row, float x, float y,
                             float alpha, float appear) {
         if (alpha <= 0.003f) return;
         float scale = layoutScale();
@@ -306,7 +306,7 @@ public final class AccountSwitcherScreen extends Screen {
                 RenderUtil.withAlpha(background, alpha * 0.92f));
 
         float avatar = 14f * scale;
-        ResourceLocation skin = skins.getOrDefault(row.account.uuid(),
+        Identifier skin = skins.getOrDefault(row.account.uuid(),
                 DefaultPlayerSkin.get(row.account.uuid()).texture());
         Draw.imagePlayerHeadRounded(context, skin, x + 4.5f * scale,
                 shiftedY + 5.25f * scale, avatar, 2.5f * scale, alpha);
@@ -346,7 +346,7 @@ public final class AccountSwitcherScreen extends Screen {
         context.pose().popPose();
     }
 
-    private void renderInput(GuiGraphics context, float alpha) {
+    private void renderInput(GuiGraphicsExtractor context, float alpha) {
         float scale = layoutScale();
         RenderUtil.drawRoundedRect(context, inputX, inputY, inputW, inputH, 5f * scale,
                 RenderUtil.withAlpha(FIELD, alpha * 0.89f));
@@ -369,7 +369,7 @@ public final class AccountSwitcherScreen extends Screen {
         }
     }
 
-    private void renderCreateButton(GuiGraphics context, float alpha) {
+    private void renderCreateButton(GuiGraphicsExtractor context, float alpha) {
         float scale = layoutScale();
         float hover = addHover.value();
         float grow = 1f + hover * 0.012f;
@@ -392,7 +392,7 @@ public final class AccountSwitcherScreen extends Screen {
         context.pose().popPose();
     }
 
-    private void renderScrollbar(GuiGraphics context, float alpha) {
+    private void renderScrollbar(GuiGraphicsExtractor context, float alpha) {
         if (maxScroll <= 0.5f) return;
         float scale = layoutScale();
         float thumbH = Math.max(19.5f * scale, allClipH * allClipH / scrollContentH);
@@ -805,16 +805,16 @@ public final class AccountSwitcherScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (keyCode == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
         if (!inputActive) return super.keyPressed(keyCode, scanCode, modifiers);
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_KP_ENTER) {
             addAccount();
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !input.isEmpty()) {
+        if (keyCode == InputConstants.KEY_BACKSPACE && !input.isEmpty()) {
             updateInput(input.substring(0, input.length() - 1));
             return true;
         }
@@ -854,7 +854,7 @@ public final class AccountSwitcherScreen extends Screen {
         input = next;
     }
 
-    private void drawAnimatedRemovedChar(GuiGraphics context, float x, float y, float size, float alpha) {
+    private void drawAnimatedRemovedChar(GuiGraphicsExtractor context, float x, float y, float size, float alpha) {
         if (removedChar.isEmpty() || removedCharStartMs <= 0L) return;
         float progress = clamp((System.currentTimeMillis() - removedCharStartMs) / 180f, 0f, 1f);
         if (progress >= 0.999f) {
@@ -886,7 +886,7 @@ public final class AccountSwitcherScreen extends Screen {
         return value == null ? "" : value.toLowerCase(Locale.ROOT);
     }
 
-    private static void renderScaled(GuiGraphics context, float x, float y, float width, float height,
+    private static void renderScaled(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                      float scale, Runnable render) {
         context.pose().pushPose();
         context.pose().translate(x + width * 0.5f, y + height * 0.5f, 0f);
@@ -924,7 +924,7 @@ public final class AccountSwitcherScreen extends Screen {
         else minecraft.setScreen(parent);
     }
 
-    private static void drawCenteredIcon(GuiGraphics context, String icon,
+    private static void drawCenteredIcon(GuiGraphicsExtractor context, String icon,
                                          float centerX, float centerY, float size, int color) {
         float y = centerY - CustomFontRenderer.getTextHeight(size, FontWeight.SOLAR_ICONS) * 0.5f;
         CustomFontRenderer.drawCenteredText(context, icon, centerX, y, size, color, FontWeight.SOLAR_ICONS);
