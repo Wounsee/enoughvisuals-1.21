@@ -1,7 +1,7 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.screen;
 
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,14 +12,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class InventoryScreenHideMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void enough$hideRender(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void enough$hideRender(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (ClientActionUtil.isSilentInventory()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true, require = 0)
-    private void enough$hideBackground(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void enough$hideBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (ClientActionUtil.isSilentInventory()) {
             ci.cancel();
         }

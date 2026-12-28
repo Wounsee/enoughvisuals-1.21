@@ -4,7 +4,7 @@ import fun.enoughvisuals.systems.modules.modules.utils.LockSlot;
 import fun.enoughvisuals.systems.modules.modules.visual.Cooldowns;
 import fun.enoughvisuals.systems.modules.modules.visual.MouseParticles;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import org.lwjgl.glfw.GLFW;
@@ -22,7 +22,7 @@ public abstract class HandledScreenMixin {
     protected Slot hoveredSlot;
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$renderCooldowns(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void enough$renderCooldowns(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         Cooldowns.renderInventoryOverlay(context, delta, (AbstractContainerScreen<?>) (Object) this);
         MouseParticles.renderScreen(context, mouseX, mouseY, delta);
     }
@@ -44,7 +44,7 @@ public abstract class HandledScreenMixin {
 
     // Рисуем красный оверлей на заблокированных слотах
     @Inject(method = "renderSlot", at = @At("TAIL"))
-    private void onDrawSlot(GuiGraphics context, Slot slot, CallbackInfo ci) {
+    private void onDrawSlot(GuiGraphicsExtractor context, Slot slot, CallbackInfo ci) {
         LockSlot module = LockSlot.getInstance();
         boolean isLocked = false;
         if (module != null && module.isEnabled()) {
@@ -87,7 +87,7 @@ public abstract class HandledScreenMixin {
     }
 
     @Inject(method = "renderTooltip", at = @At("HEAD"), cancellable = true)
-    private void enough$suppressShulkerVanillaTooltip(GuiGraphics context, int mouseX, int mouseY, CallbackInfo ci) {
+    private void enough$suppressShulkerVanillaTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY, CallbackInfo ci) {
         fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview module = fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview.getInstance();
         if (module == null || !module.isEnabled() || !module.shouldShow()) {
             return;
@@ -104,7 +104,7 @@ public abstract class HandledScreenMixin {
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$drawShulkerPreview(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void enough$drawShulkerPreview(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview module = fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview.getInstance();
         if (module == null || !module.isEnabled() || !module.shouldShow()) {
             return;
@@ -122,7 +122,7 @@ public abstract class HandledScreenMixin {
 
     // Отрисовка текстовой подсказки на экране
     @Inject(method = "render", at = @At("TAIL"))
-    private void onRender(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void onRender(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         LockSlot module = LockSlot.getInstance();
         if (module != null && module.isEnabled()) {
             Minecraft mc = Minecraft.getInstance();
