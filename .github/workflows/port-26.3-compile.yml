@@ -6,6 +6,7 @@ on:
       - port/mc-26.3
     paths:
       - "src/main/java/**"
+      - "src/main/resources/**"
       - "build.gradle"
       - "gradle.properties"
       - "cosmetic-build/**"
