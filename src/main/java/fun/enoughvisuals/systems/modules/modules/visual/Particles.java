@@ -7,7 +7,7 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import java.awt.Color;
 
 @Register(name = "Particles", id = "particles", description = "Частицы в мире", category = Category.VISUAL)
@@ -49,11 +49,11 @@ public final class Particles extends Module {
         ported.onPlayerMotion(new fun.enoughvisuals.port.PlayerMotionEvent());
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
-        if (INSTANCE == null || !INSTANCE.isEnabled() || context == null || context.matrixStack() == null) return;
+    public static void renderInWorld(LevelSubmitContext context) {
+        if (INSTANCE == null || !INSTANCE.isEnabled() || context == null) return;
         INSTANCE.sync();
-        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getGameTimeDeltaPartialTick(true);
-        INSTANCE.ported.onRender3D(new fun.enoughvisuals.port.Render3DEvent(context.matrixStack(), tick));
+        INSTANCE.ported.onRender3D(new fun.enoughvisuals.port.Render3DEvent(
+                context.poseStack(), context.submitNodeCollector(), 1.0F));
     }
 
     private void sync() {
