@@ -2,6 +2,7 @@ package fun.enoughvisuals.systems.cosmetic.pulse;
 
 import java.lang.reflect.Field;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
