@@ -24,7 +24,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.item.component.ResolvableProfile;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -59,7 +59,7 @@ public class LivingEntityRendererMixin {
     ) {
         // Clear a stale scope defensively if another renderer aborted before reaching its tail.
         EmotionAttachmentContext.clear();
-        if (!(state instanceof PlayerRenderState playerState)
+        if (!(state instanceof AvatarRenderState playerState)
                 || playerState.isSpectator
                 || playerState.isInvisibleToPlayer) return;
 
@@ -169,7 +169,7 @@ public class LivingEntityRendererMixin {
         enough$customSphereSkinChangedHead = false;
         enough$customSphereSkinOriginalHeadProfile = null;
 
-        if (state instanceof PlayerRenderState playerState) {
+        if (state instanceof AvatarRenderState playerState) {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || playerState.id != client.player.getId() || playerState.wornHeadType == null) {
                 return;
@@ -186,7 +186,7 @@ public class LivingEntityRendererMixin {
 
     @Inject(method = "render(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("RETURN"))
     private void enough$restoreCustomSphereSkinWornHead(EntityRenderState state, PoseStack matrices, MultiBufferSource vertexConsumers, int light, CallbackInfo ci) {
-        if (!enough$customSphereSkinChangedHead || !(state instanceof PlayerRenderState playerState)) {
+        if (!enough$customSphereSkinChangedHead || !(state instanceof AvatarRenderState playerState)) {
             return;
         }
 
@@ -236,7 +236,7 @@ public class LivingEntityRendererMixin {
             int light,
             CallbackInfo ci
     ) {
-        if (!(state instanceof PlayerRenderState playerState)) {
+        if (!(state instanceof AvatarRenderState playerState)) {
             return;
         }
         LivingEntityRenderer renderer = (LivingEntityRenderer) (Object) this;
@@ -262,7 +262,7 @@ public class LivingEntityRendererMixin {
             return;
         }
 
-        if (!(state instanceof PlayerRenderState playerState)) {
+        if (!(state instanceof AvatarRenderState playerState)) {
             return;
         }
 
