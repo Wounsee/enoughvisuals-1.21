@@ -7,7 +7,7 @@ import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.font.SolarIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.EditServerScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -54,26 +54,25 @@ public final class VanillaScreenStyle {
         };
     }
 
-    public static void drawButton(GuiGraphics context, AbstractWidget widget, float alpha, float hover) {
+    public static void drawButton(GuiGraphicsExtractor context, AbstractWidget widget, float alpha, float hover) {
         pushButtonHover(context, widget, hover);
         try {
             drawButtonBody(context, widget, alpha, hover);
         } finally {
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
     }
 
-    private static void drawButtonBody(GuiGraphics context, AbstractWidget widget, float alpha, float hover) {
+    private static void drawButtonBody(GuiGraphicsExtractor context, AbstractWidget widget, float alpha, float hover) {
         float x = widget.getX();
         float y = widget.getY();
         float width = widget.getWidth();
         float height = widget.getHeight();
         float opacity = alpha * (widget.active ? 1f : 0.46f);
 
-        context.pose().pushPose();
-        RenderUtil.drawRoundedRect(context, x, y + 1f, width, height, 6f,
+        fillRect(context, x, y + 1f, x + width, y + height + 1f,
                 RenderUtil.withAlpha(0xFF000000, opacity * (0.18f + hover * 0.06f)));
-        RenderUtil.drawRoundedRect(context, x, y, width, height, 6f,
+        fillRect(context, x, y, x + width, y + height,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(BUTTON, BUTTON_HOVER, hover), opacity * 0.92f));
 
         Icon icon = iconFor(widget.getMessage());
@@ -92,10 +91,9 @@ public final class VanillaScreenStyle {
             CustomFontRenderer.drawCenteredText(context, icon.glyph, x + 10f, iconY, iconSize,
                     RenderUtil.withAlpha(RenderUtil.lerpColor(0xFFB9B3C7, TEXT, hover), opacity), icon.weight);
         }
-        context.pose().popPose();
     }
 
-    public static void drawSlider(GuiGraphics context, AbstractWidget widget, double value,
+    public static void drawSlider(GuiGraphicsExtractor context, AbstractWidget widget, double value,
                                   float alpha, float hover) {
         pushButtonHover(context, widget, hover);
         try {
@@ -104,27 +102,31 @@ public final class VanillaScreenStyle {
             float width = Math.max(1f, widget.getWidth() - 10f);
             float y = widget.getY() + widget.getHeight() - 3.7f;
             float progress = (float) Math.max(0.0, Math.min(1.0, value));
-            float opacity = alpha;
-            RenderUtil.drawRoundedRect(context, x, y, width, 1.45f, 0.73f,
-                    RenderUtil.withAlpha(accent(), opacity * 0.18f));
+            fillRect(context, x, y, x + width, y + 1.45f,
+                    RenderUtil.withAlpha(accent(), alpha * 0.18f));
             if (progress > 0.001f) {
-                float fill = Math.max(1.45f, width * progress);
-                RenderUtil.drawRoundedRect(context, x, y, fill, 1.45f, 0.73f,
-                        RenderUtil.withAlpha(accent(), opacity * 0.96f));
+                float fillWidth = Math.max(1.45f, width * progress);
+                fillRect(context, x, y, x + fillWidth, y + 1.45f,
+                        RenderUtil.withAlpha(accent(), alpha * 0.96f));
             }
         } finally {
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
     }
 
-    private static void pushButtonHover(GuiGraphics context, AbstractWidget widget, float hover) {
+    private static void pushButtonHover(GuiGraphicsExtractor context, AbstractWidget widget, float hover) {
         float scale = 1f + hover * 0.026f;
         float centerX = widget.getX() + widget.getWidth() * 0.5f;
         float centerY = widget.getY() + widget.getHeight() * 0.5f;
-        context.pose().pushPose();
-        context.pose().translate(centerX, centerY, 0f);
-        context.pose().scale(scale, scale, 1f);
-        context.pose().translate(-centerX, -centerY, 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(centerX, centerY);
+        context.pose().scale(scale, scale);
+        context.pose().translate(-centerX, -centerY);
+    }
+
+    private static void fillRect(GuiGraphicsExtractor context, float x1, float y1,
+                                 float x2, float y2, int color) {
+        context.fill(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), color);
     }
 
     public static float animateHover(float current, boolean hovered, long elapsedNanos) {
