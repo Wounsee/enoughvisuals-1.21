@@ -426,7 +426,6 @@ public class MenuScreen extends Screen {
                 RenderUtil.withAlpha(0x050309, 0.50f * alpha));
         GlassUtil.drawGlassPanel(context, windowX, windowY, windowW, windowH, WINDOW_RADIUS * scale,
                 WINDOW_BG & 0x00FFFFFF, PANEL_TINT_ALPHA * alpha, alpha * alpha);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         renderSidebar(context, mx, my, alpha, now);
         renderHeader(context, mx, my, alpha, now);
         updateContentTransition(now);
@@ -675,7 +674,6 @@ public class MenuScreen extends Screen {
         float py = windowY + windowH + 7f * scale + (1f - eased) * 8f * scale;
         float a = alpha * eased;
         GlassUtil.drawGlassPanel(context, px, py, pw, ph, ph * 0.5f, WINDOW_BG & 0xFFFFFF, 0.88f * a, a * a);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         draw = CustomFontRenderer.trimToWidth(draw, pw - 12f * scale, size, FontWeight.REGULAR);
         CustomFontRenderer.drawCenteredText(context, draw, px + pw * 0.5f, py + (ph - size) * 0.5f,
                 size, RenderUtil.withAlpha(TEXT_WHITE, a), FontWeight.REGULAR);
