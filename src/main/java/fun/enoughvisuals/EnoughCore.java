@@ -182,7 +182,7 @@ public final class EnoughCore {
 
         WorldRenderEvents.BEFORE_ENTITIES.register(ShaderEspRenderer::beginWorldFrame);
         WorldRenderEvents.LAST.register(ShaderEspRenderer::renderInWorld);
-        WorldRenderEvents.LAST.register(AtmoDawnFog::renderInWorld);
+        LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AtmoDawnFog.renderInWorld());
         WorldRenderEvents.LAST.register(BlockOverlay::renderInWorld);
         WorldRenderEvents.LAST.register(TargetESP::renderInWorld);
         WorldRenderEvents.LAST.register(KillEffect::renderInWorld);
@@ -193,7 +193,7 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(JumpCube::renderInWorld);
         WorldRenderEvents.LAST.register(Svetoch::renderInWorld);
         WorldRenderEvents.LAST.register(Trails::renderInWorld);
-        WorldRenderEvents.LAST.register(AttackEffect::renderInWorld);
+        LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AttackEffect.renderInWorld());
         WorldRenderEvents.LAST.register(GraffitiManager.getInstance()::renderWorld);
         WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
 
