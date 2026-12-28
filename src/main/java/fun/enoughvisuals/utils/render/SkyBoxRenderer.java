@@ -66,11 +66,11 @@ public final class SkyBoxRenderer {
             return;
         }
 
-        float yawRad = (float) Math.toRadians(-mc.gameRenderer.getMainCamera().getYRot());
-        float pitchRad = (float) Math.toRadians(mc.gameRenderer.getMainCamera().getXRot());
+        float yawRad = (float) Math.toRadians(-mc.gameRenderer.mainCamera().getYRot());
+        float pitchRad = (float) Math.toRadians(mc.gameRenderer.mainCamera().getXRot());
         float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float fov = ((GameRendererAccessor) mc.gameRenderer)
-                .invokeGetFov(mc.gameRenderer.getMainCamera(), tickDelta, true);
+                .invokeGetFov(mc.gameRenderer.mainCamera(), tickDelta, true);
 
         int color1 = module.getSkyColor1();
         int color2 = module.getSkyColor2();
