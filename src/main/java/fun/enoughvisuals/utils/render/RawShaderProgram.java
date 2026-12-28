@@ -69,6 +69,14 @@ public final class RawShaderProgram implements AutoCloseable {
         GL20.glUniform2f(location(name), x, y);
     }
 
+    public void set(String name, float x, float y, float z) {
+        GL20.glUniform3f(location(name), x, y, z);
+    }
+
+    public void set(String name, float x, float y, float z, float w) {
+        GL20.glUniform4f(location(name), x, y, z, w);
+    }
+
     public void setColor(String name, int argb, float alpha) {
         GL20.glUniform4f(location(name),
                 ((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F,
