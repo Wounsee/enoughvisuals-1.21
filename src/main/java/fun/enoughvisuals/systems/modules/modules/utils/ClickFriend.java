@@ -9,7 +9,8 @@ import fun.enoughvisuals.utils.system.BindKeyUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
 
 @Register(
         name = "Click Friend",
@@ -23,7 +24,7 @@ public class ClickFriend extends Module {
             "Кнопка",
             "button",
             "Кнопка добавления или удаления друга",
-            BindKeyUtil.mouseButtonToCode(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)
+            BindKeyUtil.mouseButtonToCode(InputConstants.MOUSE_BUTTON_MIDDLE)
     ));
 
     private boolean bindPressed;
@@ -71,9 +72,9 @@ public class ClickFriend extends Module {
 
         int bindCode = button.get();
         if (bindCode >= 1000) {
-            return GLFW.glfwGetMouseButton(window, bindCode - 1000) == GLFW.GLFW_PRESS;
+            return MouseMixin.enough$isMouseButtonDown(bindCode - 1000);
         }
 
-        return GLFW.glfwGetKey(window, bindCode) == GLFW.GLFW_PRESS;
+        return InputConstants.isKeyDown(window, bindCode);
     }
 }
