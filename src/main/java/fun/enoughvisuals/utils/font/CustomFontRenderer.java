@@ -1,43 +1,22 @@
 package fun.enoughvisuals.utils.font;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import fun.enoughvisuals.mixins.accessors.ShaderProgramAccessor;
 import fun.enoughvisuals.systems.modules.modules.utils.NameProtect;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
-import org.lwjgl.opengl.GL13;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.CompiledShaderProgram;
-import net.minecraft.client.renderer.ShaderDefines;
-import net.minecraft.client.renderer.ShaderProgram;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.joml.Matrix4f;
 import net.minecraft.world.phys.Vec3;
 
-public class CustomFontRenderer {
-
+/**
+ * Minecraft 26.3 text adapter.
+ *
+ * The previous implementation issued immediate OpenGL draws through the
+ * removed ShaderProgram/Tesselator/BufferUploader APIs. 26.3 records GUI
+ * commands into GuiRenderState, so all 2D text now goes through the
+ * GuiGraphicsExtractor. Spatial MSDF text is intentionally left unavailable
+ * until its renderer is rebuilt on the RenderPearl feature pipeline.
+ */
+public final class CustomFontRenderer {
     public enum FontWeight {
         REGULAR("regular"),
         MEDIUM("medium"),
@@ -57,703 +36,135 @@ public class CustomFontRenderer {
         }
     }
 
-    private static final class Glyph {
-        final int unicode;
-        final float advance;
-        final boolean hasPlaneBounds;
-        final float left;
-        final float bottom;
-        final float right;
-        final float top;
-        final boolean hasAtlasBounds;
-        final float u0;
-        final float v0;
-        final float u1;
-        final float v1;
+    private static boolean initialized;
 
-        private Glyph(int unicode,
-                      float advance,
-                      boolean hasPlaneBounds,
-                      float left,
-                      float bottom,
-                      float right,
-                      float top,
-                      boolean hasAtlasBounds,
-                      float u0,
-                      float v0,
-                      float u1,
-                      float v1) {
-            this.unicode = unicode;
-            this.advance = advance;
-            this.hasPlaneBounds = hasPlaneBounds;
-            this.left = left;
-            this.bottom = bottom;
-            this.right = right;
-            this.top = top;
-            this.hasAtlasBounds = hasAtlasBounds;
-            this.u0 = u0;
-            this.v0 = v0;
-            this.u1 = u1;
-            this.v1 = v1;
-        }
+    private CustomFontRenderer() {
     }
-
-    private static final class MsdfAtlas {
-        final ResourceLocation textureId;
-        final float distanceRange;
-        final boolean mtsdf;
-        final float ascender;
-        final float lineHeight;
-        private final GlyphTable glyphs;
-        private final KerningTable kerning;
-
-        private MsdfAtlas(ResourceLocation textureId,
-                          float distanceRange,
-                          boolean mtsdf,
-                          float ascender,
-                          float lineHeight,
-                          Map<Integer, Glyph> glyphs,
-                          Map<Long, Float> kerningPairs) {
-            this.textureId = textureId;
-            this.distanceRange = distanceRange;
-            this.mtsdf = mtsdf;
-            this.ascender = ascender;
-            this.lineHeight = lineHeight;
-            this.glyphs = new GlyphTable(glyphs);
-            this.kerning = new KerningTable(kerningPairs);
-        }
-
-        Glyph glyph(int codePoint) {
-            return glyphs.get(codePoint);
-        }
-
-        /** Glyph for {@code codePoint}, or '?' for a missing visible character. */
-        Glyph glyphOrFallback(int codePoint) {
-            Glyph glyph = glyphs.get(codePoint);
-            if (glyph == null && !Character.isWhitespace(codePoint)) glyph = glyphs.get('?');
-            return glyph;
-        }
-
-        float kerning(int first, int second) {
-            return kerning.get(packPair(first, second));
-        }
-    }
-
-    /**
-     * Code point to glyph lookup used for every character of every frame.
-     * A sparse two-level page table avoids the Integer boxing of a HashMap.
-     */
-    private static final class GlyphTable {
-        private static final int PAGE_BITS = 8;
-        private static final int PAGE_MASK = (1 << PAGE_BITS) - 1;
-        private static final int PAGE_COUNT = (Character.MAX_CODE_POINT >> PAGE_BITS) + 1;
-
-        private final Glyph[][] pages = new Glyph[PAGE_COUNT][];
-
-        GlyphTable(Map<Integer, Glyph> glyphs) {
-            for (Map.Entry<Integer, Glyph> entry : glyphs.entrySet()) {
-                int codePoint = entry.getKey();
-                if (codePoint < 0 || codePoint > Character.MAX_CODE_POINT) continue;
-                Glyph[] page = pages[codePoint >>> PAGE_BITS];
-                if (page == null) page = pages[codePoint >>> PAGE_BITS] = new Glyph[1 << PAGE_BITS];
-                page[codePoint & PAGE_MASK] = entry.getValue();
-            }
-        }
-
-        Glyph get(int codePoint) {
-            if (codePoint < 0 || codePoint > Character.MAX_CODE_POINT) return null;
-            Glyph[] page = pages[codePoint >>> PAGE_BITS];
-            return page == null ? null : page[codePoint & PAGE_MASK];
-        }
-    }
-
-    /** Open-addressing long -> float map for kerning pairs; 0 means no kerning. */
-    private static final class KerningTable {
-        private static final long EMPTY = -1L;
-
-        private final long[] keys;
-        private final float[] values;
-        private final int mask;
-
-        KerningTable(Map<Long, Float> pairs) {
-            int capacity = Integer.highestOneBit(Math.max(4, pairs.size() * 2) - 1) << 1;
-            keys = new long[capacity];
-            values = new float[capacity];
-            mask = capacity - 1;
-            Arrays.fill(keys, EMPTY);
-            for (Map.Entry<Long, Float> entry : pairs.entrySet()) {
-                int slot = slot(entry.getKey());
-                while (keys[slot] != EMPTY) slot = (slot + 1) & mask;
-                keys[slot] = entry.getKey();
-                values[slot] = entry.getValue();
-            }
-        }
-
-        float get(long key) {
-            for (int slot = slot(key); ; slot = (slot + 1) & mask) {
-                long current = keys[slot];
-                if (current == key) return values[slot];
-                if (current == EMPTY) return 0f;
-            }
-        }
-
-        private int slot(long key) {
-            long h = key * 0x9E3779B97F4A7C15L;
-            return (int) (h ^ (h >>> 32)) & mask;
-        }
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger("EnoughVisuals/Font");
-    private static final Map<FontWeight, MsdfAtlas> ATLASES = new EnumMap<>(FontWeight.class);
-    private static boolean initialized = false;
-    private static boolean failedInit = false;
-    private static ShaderProgram msdfShaderKey;
 
     public static void init() {
-        if (initialized || failedInit) return;
+        initialized = true;
+    }
 
+    private static String prepare(String text) {
+        if (text == null || text.isEmpty()) return "";
+        return NameProtect.protect(ClientLanguage.localizeLiteral(text));
+    }
+
+    private static float scale(float size) {
+        return Math.max(0.01f, size / 9.0f);
+    }
+
+    private static int widthPixels(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        return Minecraft.getInstance().font.width(text);
+    }
+
+    private static void draw(GuiGraphicsExtractor ctx, String text, float x, float y,
+                             float size, int color, boolean shadow) {
+        if (ctx == null) return;
+        String value = prepare(text);
+        if (value.isEmpty()) return;
+
+        float scale = scale(size);
+        ctx.pose().pushMatrix();
         try {
-            msdfShaderKey = new ShaderProgram(
-                    ResourceLocation.fromNamespaceAndPath("enough", "core/enough_msdf"),
-                    DefaultVertexFormat.POSITION_TEX,
-                    ShaderDefines.EMPTY
-            );
-
-            for (FontWeight weight : FontWeight.values()) {
-                MsdfAtlas atlas = loadAtlas(weight);
-                if (atlas == null) {
-                    LOGGER.error("Failed to load MSDF atlas: {}", weight.atlasName);
-                    failedInit = true;
-                    ATLASES.clear();
-                    return;
-                }
-                ATLASES.put(weight, atlas);
-            }
-
-            initialized = true;
-            LOGGER.info("MSDF atlases loaded");
-        } catch (Exception e) {
-            LOGGER.error("MSDF init failed", e);
-            failedInit = true;
-            ATLASES.clear();
+            ctx.pose().translate(x, y);
+            ctx.pose().scale(scale, scale);
+            ctx.text(Minecraft.getInstance().font, value, 0, 0, color, shadow);
+        } finally {
+            ctx.pose().popMatrix();
         }
     }
 
-    private static MsdfAtlas loadAtlas(FontWeight weight) {
-        String basePath = "/assets/enough/fonts/msdf/" + weight.atlasName;
-        if (CustomFontRenderer.class.getResourceAsStream(basePath + ".json") == null) {
-            basePath = "/assets/enough/icons/msdf/" + weight.atlasName;
-        }
-
-        String jsonPath = basePath + ".json";
-
-        try (InputStream is = CustomFontRenderer.class.getResourceAsStream(jsonPath)) {
-            if (is == null) return null;
-
-            JsonObject root = JsonParser.parseReader(new InputStreamReader(is, StandardCharsets.UTF_8))
-                    .getAsJsonObject();
-            JsonObject atlasObj = root.getAsJsonObject("atlas");
-            JsonObject metricsObj = root.getAsJsonObject("metrics");
-
-            if (atlasObj == null || metricsObj == null) return null;
-
-            float distanceRange = getFloat(atlasObj, "distanceRange", 4f);
-            boolean mtsdf = "mtsdf".equalsIgnoreCase(getString(atlasObj, "type", "msdf"));
-            float atlasWidth = getFloat(atlasObj, "width", 1f);
-            float atlasHeight = getFloat(atlasObj, "height", 1f);
-            float ascender = getFloat(metricsObj, "ascender", 0.8f);
-            float lineHeight = getFloat(metricsObj, "lineHeight", 1.0f);
-
-            Map<Integer, Glyph> glyphs = new HashMap<>();
-            JsonArray glyphArray = root.getAsJsonArray("glyphs");
-            if (glyphArray != null) {
-                for (JsonElement element : glyphArray) {
-                    if (!element.isJsonObject()) continue;
-                    JsonObject glyphObj = element.getAsJsonObject();
-
-                    int unicode = glyphObj.has("unicode") ? glyphObj.get("unicode").getAsInt() : -1;
-                    if (unicode < 0) continue;
-
-                    float advance = getFloat(glyphObj, "advance", 0f);
-
-                    boolean hasPlaneBounds = glyphObj.has("planeBounds") && glyphObj.get("planeBounds").isJsonObject();
-                    float left = 0f;
-                    float bottom = 0f;
-                    float right = 0f;
-                    float top = 0f;
-                    if (hasPlaneBounds) {
-                        JsonObject plane = glyphObj.getAsJsonObject("planeBounds");
-                        left = getFloat(plane, "left", 0f);
-                        bottom = getFloat(plane, "bottom", 0f);
-                        right = getFloat(plane, "right", 0f);
-                        top = getFloat(plane, "top", 0f);
-                    }
-
-                    boolean hasAtlasBounds = glyphObj.has("atlasBounds") && glyphObj.get("atlasBounds").isJsonObject();
-                    float u0 = 0f;
-                    float v0 = 0f;
-                    float u1 = 0f;
-                    float v1 = 0f;
-                    if (hasAtlasBounds) {
-                        JsonObject bounds = glyphObj.getAsJsonObject("atlasBounds");
-                        float leftPx = getFloat(bounds, "left", 0f);
-                        float bottomPx = getFloat(bounds, "bottom", 0f);
-                        float rightPx = getFloat(bounds, "right", 0f);
-                        float topPx = getFloat(bounds, "top", 0f);
-
-                        u0 = leftPx / atlasWidth;
-                        u1 = rightPx / atlasWidth;
-                        v0 = 1f - (topPx / atlasHeight);
-                        v1 = 1f - (bottomPx / atlasHeight);
-                    }
-
-                    glyphs.put(unicode, new Glyph(
-                            unicode, advance,
-                            hasPlaneBounds, left, bottom, right, top,
-                            hasAtlasBounds, u0, v0, u1, v1
-                    ));
-                }
-            }
-
-            Map<Long, Float> kerningPairs = new HashMap<>();
-            JsonArray kerningArray = root.getAsJsonArray("kerning");
-            if (kerningArray != null) {
-                for (JsonElement element : kerningArray) {
-                    if (!element.isJsonObject()) continue;
-                    JsonObject kernObj = element.getAsJsonObject();
-                    int first = kernObj.has("unicode1") ? kernObj.get("unicode1").getAsInt() : -1;
-                    int second = kernObj.has("unicode2") ? kernObj.get("unicode2").getAsInt() : -1;
-                    float advance = getFloat(kernObj, "advance", 0f);
-                    if (first >= 0 && second >= 0 && advance != 0f) {
-                        kerningPairs.put(packPair(first, second), advance);
-                    }
-                }
-            }
-
-            ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath("enough", "fonts/msdf/" + weight.atlasName + ".png");
-            return new MsdfAtlas(textureId, distanceRange, mtsdf, ascender, lineHeight, glyphs, kerningPairs);
-        } catch (Exception e) {
-            LOGGER.error("Failed to parse MSDF atlas {}", weight.atlasName, e);
-            return null;
-        }
-    }
-
-    private static float getFloat(JsonObject object, String name, float fallback) {
-        if (object == null || !object.has(name)) return fallback;
-        try {
-            return object.get(name).getAsFloat();
-        } catch (Exception ignored) {
-            return fallback;
-        }
-    }
-
-    private static String getString(JsonObject object, String name, String fallback) {
-        if (object == null || !object.has(name)) return fallback;
-        try {
-            return object.get(name).getAsString();
-        } catch (Exception ignored) {
-            return fallback;
-        }
-    }
-
-    private static long packPair(int first, int second) {
-        return (((long) first) << 32) | (second & 0xFFFFFFFFL);
-    }
-
-    private static MsdfAtlas getAtlas(FontWeight weight) {
-        MsdfAtlas atlas = ATLASES.get(weight);
-        if (atlas != null) return atlas;
-        return ATLASES.get(FontWeight.REGULAR);
-    }
-
-    public static void drawText(GuiGraphics ctx, String text, float x, float y,
+    public static void drawText(GuiGraphicsExtractor ctx, String text, float x, float y,
                                 float size, int color, FontWeight weight) {
-        drawTextInternal(ctx, text, x, y, size, color, weight, false, 0f, 0f, 0f, 0f);
+        draw(ctx, text, x, y, size, color, false);
     }
 
     /**
-     * Draws the same MTSDF atlas used by the 2D UI directly on a world-space
-     * plane. No vanilla bitmap fallback is used here because mixing bitmap and
-     * distance-field glyphs is visibly inconsistent on a spatial panel.
+     * Spatial text previously used a private immediate OpenGL MSDF renderer.
+     * That renderer cannot be called safely from the 26.3 deferred submit
+     * pipeline; no-op rather than submit invalid GPU work.
      */
     public static void drawWorldText(Matrix4f matrix, Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                      String text, double anchorU, double centerV, double size, double depth,
                                      int color, FontWeight weight, boolean centered) {
-        drawWorldTextInternal(matrix, origin, right, up, normal, 0.0, 0.0,
-                text, anchorU, centerV, size, depth, color, weight, centered);
+        // TODO: rebuild using RenderPearl and SubmitNodeCollector.
     }
 
-    /** Draws every MTSDF glyph vertex on the same cylindrical surface as a spatial panel. */
     public static void drawCurvedWorldText(Matrix4f matrix, Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                            double halfWidth, double curveAngle,
                                            String text, double anchorU, double centerV, double size, double depth,
                                            int color, FontWeight weight, boolean centered) {
-        drawWorldTextInternal(matrix, origin, right, up, normal, halfWidth, curveAngle,
-                text, anchorU, centerV, size, depth, color, weight, centered, false);
+        // TODO: rebuild using RenderPearl and SubmitNodeCollector.
     }
 
-    /** Centers a single MTSDF glyph by its visible plane bounds instead of font advance metrics. */
     public static void drawCurvedWorldGlyph(Matrix4f matrix, Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
                                             double halfWidth, double curveAngle,
                                             String glyph, double centerU, double centerV, double size, double depth,
                                             int color, FontWeight weight) {
-        drawWorldTextInternal(matrix, origin, right, up, normal, halfWidth, curveAngle,
-                glyph, centerU, centerV, size, depth, color, weight, true, true);
+        // TODO: rebuild using RenderPearl and SubmitNodeCollector.
     }
 
-    private static void drawWorldTextInternal(Matrix4f matrix, Vec3 origin,
-                                              Vec3 right, Vec3 up, Vec3 normal,
-                                              double halfWidth, double curveAngle,
-                                              String text, double anchorU, double centerV,
-                                              double size, double depth, int color,
-                                              FontWeight weight, boolean centered) {
-        drawWorldTextInternal(matrix, origin, right, up, normal, halfWidth, curveAngle,
-                text, anchorU, centerV, size, depth, color, weight, centered, false);
-    }
-
-    private static void drawWorldTextInternal(Matrix4f matrix, Vec3 origin,
-                                              Vec3 right, Vec3 up, Vec3 normal,
-                                              double halfWidth, double curveAngle,
-                                              String text, double anchorU, double centerV,
-                                              double size, double depth, int color,
-                                              FontWeight weight, boolean centered,
-                                              boolean centerSingleGlyphByBounds) {
-        text = NameProtect.protect(ClientLanguage.localizeLiteral(text));
-        if (text == null || text.isEmpty() || size <= 0.0) return;
-        if (!initialized && !failedInit) init();
-        if (!initialized || failedInit || msdfShaderKey == null) return;
-
-        MsdfAtlas atlas = getAtlas(weight);
-        if (atlas == null) return;
-
-        CompiledShaderProgram shader;
-        try {
-            shader = RenderSystem.setShader(msdfShaderKey);
-        } catch (Exception ignored) {
-            return;
-        }
-        if (shader == null) return;
-
-        float alpha = ((color >>> 24) & 0xFF) / 255f;
-        if (alpha <= 0.001f) return;
-        float red = ((color >>> 16) & 0xFF) / 255f;
-        float green = ((color >>> 8) & 0xFF) / 255f;
-        float blue = (color & 0xFF) / 255f;
-
-        ensureTextureFiltering(atlas);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        // Explicit unit-zero bind matters after dynamic Chromium textures: it
-        // prevents their sampler state from replacing the MTSDF atlas.
-        RenderSystem.setShaderTexture(0, atlas.textureId);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        Minecraft.getInstance().getTextureManager().getTexture(atlas.textureId).bind();
-
-        setUniform(shader, "uColor", red, green, blue, alpha);
-        setUniform(shader, "uPxRange", atlas.distanceRange);
-        setUniform(shader, "uMtsdf", atlas.mtsdf ? 1f : 0f);
-        setUniform(shader, "uIconAtlas", isIconAtlas(weight) ? 1f : 0f);
-        setUniform(shader, "uClipFade", -1f, -1f, 0f, 0f);
-
-        float worldSize = (float) size;
-        float penU = (float) anchorU;
-        float lineTop = (float) centerV + atlas.lineHeight * worldSize * 0.5f;
-        float baselineV = lineTop - atlas.ascender * worldSize;
-        if (centerSingleGlyphByBounds && text.codePointCount(0, text.length()) == 1) {
-            Glyph glyph = atlas.glyph(text.codePointAt(0));
-            if (glyph != null && glyph.hasPlaneBounds) {
-                penU = (float) (anchorU - (glyph.left + glyph.right) * worldSize * 0.5f);
-                baselineV = (float) (centerV - (glyph.bottom + glyph.top) * worldSize * 0.5f);
-            } else if (centered) {
-                penU -= getTextWidth(text, worldSize, weight) * 0.5f;
-            }
-        } else if (centered) {
-            penU -= getTextWidth(text, worldSize, weight) * 0.5f;
-        }
-        int previousCodePoint = -1;
-        boolean wroteAny = false;
-        BufferBuilder buffer = Tesselator.getInstance()
-                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            i += Character.charCount(codePoint);
-            Glyph glyph = atlas.glyphOrFallback(codePoint);
-            if (glyph == null) {
-                penU += missingGlyphAdvance(atlas, codePoint) * worldSize;
-                previousCodePoint = -1;
-                continue;
-            }
-            if (previousCodePoint >= 0) {
-                penU += atlas.kerning(previousCodePoint, codePoint) * worldSize;
-            }
-            if (glyph.hasPlaneBounds && glyph.hasAtlasBounds) {
-                double u0 = penU + glyph.left * worldSize;
-                double u1 = penU + glyph.right * worldSize;
-                double v0 = baselineV + glyph.bottom * worldSize;
-                double v1 = baselineV + glyph.top * worldSize;
-                worldVertex(buffer, matrix, origin, right, up, normal, halfWidth, curveAngle,
-                        u0, v0, depth, glyph.u0, glyph.v1);
-                worldVertex(buffer, matrix, origin, right, up, normal, halfWidth, curveAngle,
-                        u1, v0, depth, glyph.u1, glyph.v1);
-                worldVertex(buffer, matrix, origin, right, up, normal, halfWidth, curveAngle,
-                        u1, v1, depth, glyph.u1, glyph.v0);
-                worldVertex(buffer, matrix, origin, right, up, normal, halfWidth, curveAngle,
-                        u0, v1, depth, glyph.u0, glyph.v0);
-                wroteAny = true;
-            }
-            penU += glyph.advance * worldSize;
-            previousCodePoint = codePoint;
-        }
-
-        var builtBuffer = buffer.build();
-        if (wroteAny && builtBuffer != null) BufferUploader.drawWithShader(builtBuffer);
-        RenderSystem.disableBlend();
-    }
-
-    private static void worldVertex(BufferBuilder buffer, Matrix4f matrix,
-                                    Vec3 origin, Vec3 right, Vec3 up, Vec3 normal,
-                                    double halfWidth, double curveAngle,
-                                    double u, double v, double depth, float textureU, float textureV) {
-        double mappedU = u;
-        double mappedDepth = depth;
-        if (curveAngle >= 1e-5 && halfWidth >= 1e-5) {
-            double radius = halfWidth / curveAngle;
-            double theta = u / radius;
-            mappedU = radius * Math.sin(theta);
-            mappedDepth += radius * (1.0 - Math.cos(theta));
-        }
-        double x = origin.x + right.x * mappedU + up.x * v + normal.x * mappedDepth;
-        double y = origin.y + right.y * mappedU + up.y * v + normal.y * mappedDepth;
-        double z = origin.z + right.z * mappedU + up.z * v + normal.z * mappedDepth;
-        buffer.addVertex(matrix, (float) x, (float) y, (float) z).setUv(textureU, textureV);
-    }
-
-    public static void drawTextWithFade(GuiGraphics ctx, String text, float x, float y,
+    public static void drawTextWithFade(GuiGraphicsExtractor ctx, String text, float x, float y,
                                         float size, int color, FontWeight weight,
                                         float clipX, float clipWidth, float leftFade, float rightFade) {
-        drawTextInternal(ctx, text, x, y, size, color, weight, true,
-                clipX, clipWidth, leftFade, rightFade);
+        // The extraction API records a complete text node; retain the same
+        // layout and clipping bounds while the gradient mask is ported.
+        if (ctx != null && clipWidth > 0.0f) {
+            ctx.enableScissor(Math.round(clipX), Math.round(y - 2.0f),
+                    Math.round(clipX + clipWidth), Math.round(y + size + 4.0f));
+            try {
+                draw(ctx, text, x, y, size, color, false);
+            } finally {
+                ctx.disableScissor();
+            }
+        }
     }
 
-    private static void drawTextInternal(GuiGraphics ctx, String text, float x, float y,
-                                         float size, int color, FontWeight weight,
-                                         boolean clipped, float clipX, float clipWidth,
-                                         float leftFade, float rightFade) {
-        text = NameProtect.protect(ClientLanguage.localizeLiteral(text));
-        if (text == null || text.isEmpty()) return;
-
-        if (!initialized || failedInit || msdfShaderKey == null) {
-            drawVanillaFallback(ctx, text, x, y, size, color);
-            return;
-        }
-
-        MsdfAtlas atlas = getAtlas(weight);
-        if (atlas == null) {
-            drawVanillaFallback(ctx, text, x, y, size, color);
-            return;
-        }
-
-        CompiledShaderProgram shader;
-        try {
-            shader = RenderSystem.setShader(msdfShaderKey);
-        } catch (Exception e) {
-            drawVanillaFallback(ctx, text, x, y, size, color);
-            return;
-        }
-        if (shader == null) {
-            drawVanillaFallback(ctx, text, x, y, size, color);
-            return;
-        }
-
-        ensureTextureFiltering(atlas);
-
-        float a = ((color >> 24) & 0xFF) / 255f;
-        float r = ((color >> 16) & 0xFF) / 255f;
-        float g = ((color >> 8) & 0xFF) / 255f;
-        float b = (color & 0xFF) / 255f;
-
-        if (a <= 0.001f) return;
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.setShaderTexture(0, atlas.textureId);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        Minecraft.getInstance().getTextureManager().getTexture(atlas.textureId).bind();
-
-        setUniform(shader, "uColor", r, g, b, a);
-        setUniform(shader, "uPxRange", atlas.distanceRange);
-        setUniform(shader, "uMtsdf", atlas.mtsdf ? 1f : 0f);
-        setUniform(shader, "uIconAtlas",
-                isIconAtlas(weight) ? 1f : 0f);
-
-        Matrix4f matrix = ctx.pose().last().pose();
-        if (clipped && clipWidth > 0f) {
-            Vector4f p0 = matrix.transform(new Vector4f(clipX, y, 0f, 1f));
-            Vector4f p1 = matrix.transform(new Vector4f(clipX + clipWidth, y, 0f, 1f));
-            float framebufferScale = (float) Minecraft.getInstance().getWindow().getGuiScale();
-            float leftPx = Math.min(p0.x, p1.x) * framebufferScale;
-            float rightPx = Math.max(p0.x, p1.x) * framebufferScale;
-            float transformedScale = Math.abs(rightPx - leftPx) / Math.max(clipWidth, 0.001f);
-            setUniform(shader, "uClipFade", leftPx, rightPx,
-                    Math.max(0f, leftFade) * transformedScale,
-                    Math.max(0f, rightFade) * transformedScale);
-        } else {
-            setUniform(shader, "uClipFade", -1f, -1f, 0f, 0f);
-        }
-        BufferBuilder buffer = Tesselator.getInstance()
-                .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-
-        float lineHeightPx = atlas.lineHeight * size;
-        float baselineY = y + atlas.ascender * size;
-        float penX = x;
-        float startX = x;
-        int previousCodePoint = -1;
-        boolean wroteAny = false;
-
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            i += Character.charCount(codePoint);
-
-            if (codePoint == '\n') {
-                penX = startX;
-                baselineY += lineHeightPx;
-                previousCodePoint = -1;
-                continue;
-            }
-
-            Glyph glyph = atlas.glyphOrFallback(codePoint);
-            if (glyph == null) {
-                penX += missingGlyphAdvance(atlas, codePoint) * size;
-                previousCodePoint = -1;
-                continue;
-            }
-
-            if (previousCodePoint >= 0) {
-                penX += atlas.kerning(previousCodePoint, codePoint) * size;
-            }
-
-            if (glyph.hasPlaneBounds && glyph.hasAtlasBounds) {
-                float x0 = penX + glyph.left * size;
-                float x1 = penX + glyph.right * size;
-                float y0 = baselineY - glyph.top * size;
-                float y1 = baselineY - glyph.bottom * size;
-
-                buffer.addVertex(matrix, x0, y1, 0).setUv(glyph.u0, glyph.v1);
-                buffer.addVertex(matrix, x1, y1, 0).setUv(glyph.u1, glyph.v1);
-                buffer.addVertex(matrix, x1, y0, 0).setUv(glyph.u1, glyph.v0);
-                buffer.addVertex(matrix, x0, y0, 0).setUv(glyph.u0, glyph.v0);
-                wroteAny = true;
-            }
-
-            penX += glyph.advance * size;
-            previousCodePoint = codePoint;
-        }
-
-        var builtBuffer = buffer.build();
-        if (wroteAny && builtBuffer != null) {
-            BufferUploader.drawWithShader(builtBuffer);
-        }
-
-        RenderSystem.disableBlend();
-    }
-
-    private static boolean isIconAtlas(FontWeight weight) {
-        return weight == FontWeight.SOLAR_ICONS
-                || weight == FontWeight.HUD_ICONS
-                || weight == FontWeight.LOGO
-                || weight == FontWeight.MENU
-                || weight == FontWeight.CLICK_GUI;
-    }
-
-    public static void drawText(GuiGraphics ctx, String text, float x, float y, float size) {
+    public static void drawText(GuiGraphicsExtractor ctx, String text, float x, float y, float size) {
         drawText(ctx, text, x, y, size, 0xFFFFFFFF, FontWeight.REGULAR);
     }
 
-    public static void drawText(GuiGraphics ctx, String text, float x, float y, float size, int color) {
+    public static void drawText(GuiGraphicsExtractor ctx, String text, float x, float y,
+                                float size, int color) {
         drawText(ctx, text, x, y, size, color, FontWeight.REGULAR);
     }
 
-    public static void drawCenteredText(GuiGraphics ctx, String text, float centerX, float y,
+    public static void drawCenteredText(GuiGraphicsExtractor ctx, String text, float centerX, float y,
                                         float size, int color, FontWeight weight) {
-        float w = getTextWidth(text, size, weight);
-        drawText(ctx, text, centerX - w / 2f, y, size, color, weight);
+        float width = getTextWidth(text, size, weight);
+        drawText(ctx, text, centerX - width / 2.0f, y, size, color, weight);
     }
 
-    public static void drawCenteredText(GuiGraphics ctx, String text, float centerX, float y,
+    public static void drawCenteredText(GuiGraphicsExtractor ctx, String text, float centerX, float y,
                                         float size, int color) {
         drawCenteredText(ctx, text, centerX, y, size, color, FontWeight.REGULAR);
     }
 
-    public static void drawRightText(GuiGraphics ctx, String text, float rightX, float y,
+    public static void drawRightText(GuiGraphicsExtractor ctx, String text, float rightX, float y,
                                      float size, int color, FontWeight weight) {
-        float w = getTextWidth(text, size, weight);
-        drawText(ctx, text, rightX - w, y, size, color, weight);
+        float width = getTextWidth(text, size, weight);
+        drawText(ctx, text, rightX - width, y, size, color, weight);
     }
 
-    public static void drawRightText(GuiGraphics ctx, String text, float rightX, float y,
+    public static void drawRightText(GuiGraphicsExtractor ctx, String text, float rightX, float y,
                                      float size, int color) {
         drawRightText(ctx, text, rightX, y, size, color, FontWeight.REGULAR);
     }
 
-    public static void drawTextWithShadow(GuiGraphics ctx, String text, float x, float y,
+    public static void drawTextWithShadow(GuiGraphicsExtractor ctx, String text, float x, float y,
                                           float size, int color, FontWeight weight) {
-        float off = Math.max(0.5f, size / 18f);
-        drawText(ctx, text, x + off, y + off, size, 0x80000000, weight);
-        drawText(ctx, text, x, y, size, color, weight);
+        draw(ctx, text, x, y, size, color, true);
     }
 
-    public static void drawTextWithShadow(GuiGraphics ctx, String text, float x, float y,
+    public static void drawTextWithShadow(GuiGraphicsExtractor ctx, String text, float x, float y,
                                           float size, int color) {
         drawTextWithShadow(ctx, text, x, y, size, color, FontWeight.REGULAR);
     }
 
     public static float getTextWidth(String text, float size, FontWeight weight) {
-        text = NameProtect.protect(ClientLanguage.localizeLiteral(text));
-        if (text == null || text.isEmpty()) return 0f;
-
-        if (!initialized || failedInit) {
-            return vanillaWidth(text, size);
-        }
-
-        MsdfAtlas atlas = getAtlas(weight);
-        if (atlas == null) {
-            return vanillaWidth(text, size);
-        }
-
-        float maxWidth = 0f;
-        float lineWidth = 0f;
-        int previousCodePoint = -1;
-
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            i += Character.charCount(codePoint);
-
-            if (codePoint == '\n') {
-                maxWidth = Math.max(maxWidth, lineWidth);
-                lineWidth = 0f;
-                previousCodePoint = -1;
-                continue;
-            }
-
-            Glyph glyph = atlas.glyphOrFallback(codePoint);
-            if (glyph == null) {
-                lineWidth += missingGlyphAdvance(atlas, codePoint) * size;
-                previousCodePoint = -1;
-                continue;
-            }
-
-            if (previousCodePoint >= 0) {
-                lineWidth += atlas.kerning(previousCodePoint, codePoint) * size;
-            }
-
-            lineWidth += glyph.advance * size;
-            previousCodePoint = codePoint;
-        }
-
-        return Math.max(maxWidth, lineWidth);
+        return widthPixels(prepare(text)) * scale(size);
     }
 
     public static float getTextWidth(String text, float size) {
@@ -761,8 +172,6 @@ public class CustomFontRenderer {
     }
 
     public static float getTextHeight(float size, FontWeight weight) {
-        MsdfAtlas atlas = getAtlas(weight);
-        if (atlas != null) return atlas.lineHeight * size;
         return size;
     }
 
@@ -771,19 +180,18 @@ public class CustomFontRenderer {
     }
 
     public static String trimToWidth(String text, float maxWidth, float size, FontWeight weight) {
-        text = NameProtect.protect(ClientLanguage.localizeLiteral(text));
-        if (text == null || text.isEmpty()) return "";
-        if (getTextWidth(text, size, weight) <= maxWidth) return text;
+        String value = prepare(text);
+        if (value.isEmpty() || getTextWidth(value, size, weight) <= maxWidth) return value;
 
-        String dots = "...";
-        float dotsW = getTextWidth(dots, size, weight);
-        for (int len = text.length() - 1; len > 0; len--) {
-            String candidate = text.substring(0, len);
-            if (getTextWidth(candidate, size, weight) + dotsW <= maxWidth) {
-                return candidate + dots;
-            }
+        String suffix = "...";
+        float suffixWidth = getTextWidth(suffix, size, weight);
+        if (suffixWidth >= maxWidth) return "";
+        String candidate = value;
+        while (!candidate.isEmpty() && getTextWidth(candidate + suffix, size, weight) > maxWidth) {
+            int end = candidate.offsetByCodePoints(candidate.length(), -1);
+            candidate = candidate.substring(0, end);
         }
-        return dots;
+        return candidate + suffix;
     }
 
     public static String trimToWidth(String text, float maxWidth, float size) {
@@ -791,83 +199,14 @@ public class CustomFontRenderer {
     }
 
     public static boolean isReady() {
-        return initialized && !failedInit;
+        return initialized;
     }
 
     public static boolean isMsdfReady() {
-        return isReady();
+        return false;
     }
 
     public static void cleanup() {
-        ATLASES.clear();
         initialized = false;
-        failedInit = false;
-        msdfShaderKey = null;
-    }
-
-    private static void ensureTextureFiltering(MsdfAtlas atlas) {
-        try {
-            Minecraft mc = Minecraft.getInstance();
-            AbstractTexture texture = mc.getTextureManager().getTexture(atlas.textureId);
-            if (texture != null) {
-                texture.setFilter(true, false);
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static float missingGlyphAdvance(MsdfAtlas atlas, int codePoint) {
-        int fallbackCodePoint = Character.isWhitespace(codePoint) ? ' ' : '?';
-        Glyph fallback = atlas.glyph(fallbackCodePoint);
-        if (fallback == null) {
-            MsdfAtlas regular = ATLASES.get(FontWeight.REGULAR);
-            if (regular != null) fallback = regular.glyph(fallbackCodePoint);
-        }
-
-        float advance = fallback != null && fallback.advance > 0f
-                ? fallback.advance
-                : (Character.isWhitespace(codePoint) ? 0.25f : 0.5f);
-        return codePoint == '\t' ? advance * 4f : advance;
-    }
-
-    private static void setUniform(CompiledShaderProgram program, String name, float... values) {
-        if (program == null) return;
-        Uniform uniform = null;
-        try {
-            Map<String, Uniform> map = ((ShaderProgramAccessor) program).getUniformsByName();
-            if (map != null) uniform = map.get(name);
-        } catch (Exception ignored) {
-        }
-        if (uniform == null) {
-            try {
-                uniform = program.getUniform(name);
-            } catch (Exception ignored) {
-            }
-        }
-        if (uniform == null) return;
-
-        switch (values.length) {
-            case 1 -> uniform.set(values[0]);
-            case 2 -> uniform.set(values[0], values[1]);
-            case 3 -> uniform.set(values[0], values[1], values[2]);
-            case 4 -> uniform.setMat2x2(values[0], values[1], values[2], values[3]);
-            default -> {
-            }
-        }
-    }
-
-    private static float vanillaWidth(String text, float size) {
-        return Minecraft.getInstance().font.width(text) * (size / 9f);
-    }
-
-    private static void drawVanillaFallback(GuiGraphics ctx, String text, float x, float y,
-                                            float size, int color) {
-        Minecraft mc = Minecraft.getInstance();
-        float scale = size / 9f;
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 0);
-        ctx.pose().scale(scale, scale, 1f);
-        ctx.drawString(mc.font, text, 0, 0, color, false);
-        ctx.pose().popPose();
     }
 }
