@@ -194,7 +194,7 @@ public final class TargetHud extends HudElement {
     private void findTarget() {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
-        if (mc.screen instanceof ChatScreen) {
+        if (mc.gui.screen() instanceof ChatScreen) {
             setNewTarget(mc.player);
             return;
         }
