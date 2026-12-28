@@ -371,7 +371,7 @@ public class ShaderManager {
             if (RenderSystem.isOnRenderThread()) {
                 init();
             } else {
-                RenderSystem.recordRenderCall(ShaderManager::init);
+                RenderSystem.queueFencedTask(ShaderManager::init);
                 return false;
             }
         }
@@ -384,7 +384,7 @@ public class ShaderManager {
 
     public static void cleanup() {
         if (!RenderSystem.isOnRenderThread()) {
-            RenderSystem.recordRenderCall(ShaderManager::cleanupInternal);
+            RenderSystem.queueFencedTask(ShaderManager::cleanupInternal);
         } else {
             cleanupInternal();
         }
