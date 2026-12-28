@@ -1,0 +1,82 @@
+name: Port 26.3 — migrate Yarn sources
+
+on:
+  push:
+    branches:
+      - port/mc-26.3
+    paths:
+      - .github/workflows/port-26.3-mappings.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: enoughvisuals-port-26.3
+  cancel-in-progress: false
+
+jobs:
+  migrate-mappings:
+    name: Migrate Yarn to Mojang names (Minecraft 1.21.4)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the port branch
+        uses: actions/checkout@v4
+        with:
+          ref: port/mc-26.3
+          fetch-depth: 0
+
+      # This stage intentionally runs against the ORIGINAL game version.
+      # Fabric's migration task requires mappings for the current project version.
+      - name: Set up Java 21 for the 1.21.4 mapping migration
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate the starting project
+        run: |
+          grep -q '^minecraft_version=1.21.4$' gradle.properties
+          grep -q 'net.fabricmc:yarn:' build.gradle
+          test -f gradlew
+          test -f gradle/wrapper/gradle-wrapper.jar
+
+      - name: Migrate source files and mixins to Mojang names
+        run: ./gradlew migrateMappings --mappings "net.minecraft:mappings:1.21.4" --overrideInputsIHaveABackup --no-daemon --stacktrace
+
+      - name: Switch the development classpath to Mojang mappings
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("build.gradle")
+          source = path.read_text(encoding="utf-8")
+          old = 'mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"'
+          new = "mappings loom.officialMojangMappings()"
+          if old not in source:
+              raise SystemExit("Expected Yarn mappings declaration was not found; refusing to alter build.gradle.")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          PY
+
+      - name: Save the mapping migration on the port branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/main/java build.gradle
+          if git diff --cached --quiet; then
+            echo "No source changes were produced by migrateMappings."
+            exit 1
+          fi
+          git commit -m "Migrate 1.21.4 sources to Mojang mappings"
+          git push origin HEAD:port/mc-26.3
+
+      - name: Compile the migrated 1.21.4 project
+        run: ./gradlew compileJava --no-daemon --stacktrace
