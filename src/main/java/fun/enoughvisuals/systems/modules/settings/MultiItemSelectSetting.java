@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,7 +30,7 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
 
     private static List<ItemOption> buildOptions() {
         List<ItemOption> out = new ArrayList<>();
-        for (ResourceLocation key : BuiltInRegistries.ITEM.keySet()) {
+        for (Identifier key : BuiltInRegistries.ITEM.keySet()) {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
             out.add(new ItemOption(key.toString(), item.getName().getString()));
@@ -55,7 +55,7 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
     }
 
     public ItemStack getItemStack(String itemId) {
-        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        Identifier id = Identifier.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
         Item item = BuiltInRegistries.ITEM.getValue(id);
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
