@@ -1,6 +1,6 @@
 package fun.enoughvisuals.utils.system;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public final class BindKeyUtil {
     public static final int NONE = -1;
@@ -12,17 +12,15 @@ public final class BindKeyUtil {
         if (key == NONE) return "None";
         if (key >= 1000) {
             int button = key - 1000;
-            return switch (button) {
-                case GLFW.GLFW_MOUSE_BUTTON_LEFT -> "ЛКМ";
-                case GLFW.GLFW_MOUSE_BUTTON_RIGHT -> "ПКМ";
-                case GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> "СКМ";
-                case GLFW.GLFW_MOUSE_BUTTON_4 -> "M4";
-                case GLFW.GLFW_MOUSE_BUTTON_5 -> "M5";
-                default -> "M" + (button + 1);
-            };
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) return "ЛКМ";
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) return "ПКМ";
+            if (button == InputConstants.MOUSE_BUTTON_MIDDLE) return "СКМ";
+            if (button == InputConstants.MOUSE_BUTTON_4) return "M4";
+            if (button == InputConstants.MOUSE_BUTTON_5) return "M5";
+            return InputConstants.Type.MOUSE.getOrCreate(button).getDisplayName().getString();
         }
-        String name = GLFW.glfwGetKeyName(key, 0);
-        return name != null ? name.toUpperCase() : ("KEY_" + key);
+        String name = InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString();
+        return name.isBlank() ? ("KEY_" + key) : name.toUpperCase(java.util.Locale.ROOT);
     }
 
     public static int mouseButtonToCode(int button) {
