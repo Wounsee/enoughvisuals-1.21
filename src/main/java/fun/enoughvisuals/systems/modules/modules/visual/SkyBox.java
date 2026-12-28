@@ -108,7 +108,7 @@ public class SkyBox extends Module {
         stars.visibleWhen(this::isProceduralSky);
 
         if (!eventRegistered) {
-            LevelRenderEvents.START_MAIN.register(SkyBoxRenderer::drawOverlay);
+            LevelRenderEvents.START_MAIN.register(context -> SkyBoxRenderer.drawOverlay());
             eventRegistered = true;
         }
     }
