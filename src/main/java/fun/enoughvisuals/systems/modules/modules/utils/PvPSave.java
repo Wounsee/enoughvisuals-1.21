@@ -5,7 +5,6 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -80,7 +79,6 @@ public final class PvPSave extends Module {
 
         Minecraft client = Minecraft.getInstance();
         long seconds = Math.max(1L, (module.pvpUntil - System.currentTimeMillis() + 999L) / 1_000L);
-        GLFW.glfwSetWindowShouldClose(client.getWindow().getWindow(), false);
         client.setScreen(new ConfirmScreen(
                 confirmed -> {
                     if (confirmed) {
