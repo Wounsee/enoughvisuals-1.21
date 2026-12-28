@@ -14,7 +14,7 @@ import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
