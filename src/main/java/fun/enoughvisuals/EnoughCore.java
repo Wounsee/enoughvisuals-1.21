@@ -181,6 +181,7 @@ public final class EnoughCore {
             JumpEffect.renderInWorld(context);
             WorldCubes.renderInWorld(context);
             JumpCube.renderInWorld(context);
+            FriendMarker.renderInWorld(context);
             GraffitiManager.getInstance().renderWorld(context);
         });
 
