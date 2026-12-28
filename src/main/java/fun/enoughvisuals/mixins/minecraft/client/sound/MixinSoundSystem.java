@@ -13,14 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinSoundSystem {
     @Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V", at = @At("HEAD"), cancellable = true)
     private void onPlaySound(SoundInstance sound, CallbackInfo ci) {
-        if (sound != null && FakePlayer.shouldSuppressLocalAttackSound() && isAttackSound(sound.getLocation().getPath())) {
+        if (sound != null && FakePlayer.shouldSuppressLocalAttackSound() && isAttackSound(sound.getIdentifier().getPath())) {
             ci.cancel();
             return;
         }
 
         if (sound == null || NoRender.INSTANCE == null || !NoRender.INSTANCE.isEnabled()) return;
 
-        String id = sound.getLocation().getPath();
+        String id = sound.getIdentifier().getPath();
 
         if (NoRender.INSTANCE.beaconSound.get() && id.contains("beacon")) ci.cancel();
         if (NoRender.INSTANCE.phantomSound.get() && id.contains("phantom")) ci.cancel();
