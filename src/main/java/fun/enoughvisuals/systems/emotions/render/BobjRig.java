@@ -136,12 +136,36 @@ public final class BobjRig {
             int overlay,
             float alpha
     ) {
-        render(pose, matrices, vertices, light, overlay, alpha, SkinLayerVisibility.ALL);
+        render(pose, matrices.last(), vertices, light, overlay, alpha, SkinLayerVisibility.ALL);
+    }
+
+    /** Emits this pose using the matrix snapshot supplied by Minecraft's deferred submit callback. */
+    public void render(
+            Pose pose,
+            PoseStack.Pose entry,
+            VertexConsumer vertices,
+            int light,
+            int overlay,
+            float alpha
+    ) {
+        render(pose, entry, vertices, light, overlay, alpha, SkinLayerVisibility.ALL);
     }
 
     void render(
             Pose pose,
             PoseStack matrices,
+            VertexConsumer vertices,
+            int light,
+            int overlay,
+            float alpha,
+            SkinLayerVisibility visibility
+    ) {
+        render(pose, matrices.last(), vertices, light, overlay, alpha, visibility);
+    }
+
+    void render(
+            Pose pose,
+            PoseStack.Pose entry,
             VertexConsumer vertices,
             int light,
             int overlay,
@@ -155,8 +179,6 @@ public final class BobjRig {
         int alphaByte = Math.round(clamp01(alpha) * 255.0f);
         DeformationScratch scratch = DEFORMATION_SCRATCH.get();
         deform(pose, scratch);
-        PoseStack.Pose entry = matrices.last();
-
         for (int triangle = 0; triangle < mesh.skinLayers.length; triangle++) {
             if (!visibility.isVisible(mesh.skinLayers[triangle])) continue;
             int firstVertex = triangle * 3;
