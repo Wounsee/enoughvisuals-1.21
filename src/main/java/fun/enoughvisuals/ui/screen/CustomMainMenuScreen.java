@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
@@ -181,7 +182,7 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x + size * 0.5f, y + size * 0.5f);
         ctx.pose().scale(grow, grow);
-        ctx.pose().translate(-(x + size * 0.5f), -(y + size * 0.5f), 0f);
+        ctx.pose().translate(-(x + size * 0.5f), -(y + size * 0.5f));
         float previousExponent = RenderUtil.pushSquircleExponent(2f);
         try {
             RenderUtil.drawRoundedRect(ctx, x, y, size, size, size * 0.5f,
@@ -207,7 +208,7 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x + size * 0.5f, y + size * 0.5f);
         ctx.pose().scale(grow, grow);
-        ctx.pose().translate(-(x + size * 0.5f), -(y + size * 0.5f), 0f);
+        ctx.pose().translate(-(x + size * 0.5f), -(y + size * 0.5f));
         float previousExponent = RenderUtil.pushSquircleExponent(2f);
         try {
             RenderUtil.drawRoundedRect(ctx, x, y, size, size, size * 0.5f,
@@ -239,7 +240,7 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x + w * 0.5f, y + h * 0.5f);
         ctx.pose().scale(grow, grow);
-        ctx.pose().translate(-(x + w * 0.5f), -(y + h * 0.5f), 0f);
+        ctx.pose().translate(-(x + w * 0.5f), -(y + h * 0.5f));
         RenderUtil.drawRoundedRect(ctx, x, y, w, h, h * 0.5f,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(0xFF151515, 0xFF1F1F1F, hoverValue), alpha * 0.92f));
         float iconY = y + (h - CustomFontRenderer.getTextHeight(iconSize, FontWeight.CLICK_GUI)) * 0.5f - 0.3f * scale;
@@ -311,7 +312,7 @@ public final class CustomMainMenuScreen extends Screen {
         float lineGap = 0.2f * scale;
 
         ctx.pose().pushMatrix();
-        ctx.pose().translate(0.0f, MainMenuAnimation.rise(appear, MainMenuAnimation.HEADER_RISE, scale), 0.0f);
+        ctx.pose().translate(0.0f, MainMenuAnimation.rise(appear, MainMenuAnimation.HEADER_RISE, scale));
         CustomFontRenderer.drawCenteredText(ctx,
                 ClientLanguage.text("ui.main_menu.greeting", "Давно не виделись, %s").formatted(username),
                 centerX,
@@ -434,7 +435,7 @@ public final class CustomMainMenuScreen extends Screen {
         try {
             AbstractTexture texture = minecraft.getTextureManager().getTexture(background);
             if (texture != null) {
-                texture.setFilter(true, true);
+                // Texture sampling is configured by the RenderPearl sampler cache.
                 filteredBackground = background;
             }
         } catch (Throwable ignored) {
@@ -466,7 +467,7 @@ public final class CustomMainMenuScreen extends Screen {
     private void quitGame() {
         if (minecraft == null) return;
         EnoughSoundPlayer.playEvent();
-        minecraft.destroy();
+        minecraft.stop();
     }
 
     private void openAccountManager() {
