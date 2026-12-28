@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: enoughvisuals-port-26.3-compile
+  group: enoughvisuals-port-26.3-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
