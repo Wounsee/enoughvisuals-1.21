@@ -4,8 +4,8 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
 
 @Register(name = "Zoom", id = "zoom", description = "Плавное приближение камеры", category = Category.VISUAL)
 public class Zoom extends Module {
@@ -56,7 +56,7 @@ public class Zoom extends Module {
         if (mc.screen != null) return false;
 
         return holdKey.isBound()
-                && GLFW.glfwGetKey(mc.getWindow().getWindow(), holdKey.get()) == GLFW.GLFW_PRESS;
+                && InputConstants.isKeyDown(holdKey.get());
     }
     @Override
     protected void onDisable() {
