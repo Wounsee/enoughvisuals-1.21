@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.GuiAlphaLayer;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
@@ -34,7 +34,7 @@ public final class ArmorHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
@@ -63,19 +63,19 @@ public final class ArmorHud extends HudElement {
         }
     }
 
-    private static void drawSlot(GuiGraphics ctx, float x, float y, float size, float alpha) {
+    private static void drawSlot(GuiGraphicsExtractor ctx, float x, float y, float size, float alpha) {
         HudDesign.drawItemSlot(ctx, x, y, size, alpha, false);
     }
 
-    private static void drawStack(GuiGraphics ctx, ItemStack stack, float x, float y, float scale) {
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 30f);
-        ctx.pose().scale(scale, scale, 1f);
+    private static void drawStack(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y, float scale) {
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(scale, scale);
         ctx.renderItem(stack, 0, 0);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
-    private static void drawDurability(GuiGraphics ctx, ItemStack stack, float x, float y,
+    private static void drawDurability(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y,
                                        float width, float height, float alpha) {
         if (!stack.isDamageableItem() || stack.getMaxDamage() <= 0) return;
         float remaining = 1f - stack.getDamageValue() / (float) stack.getMaxDamage();
