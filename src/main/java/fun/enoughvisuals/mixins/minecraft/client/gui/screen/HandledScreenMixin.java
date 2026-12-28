@@ -30,7 +30,7 @@ public abstract class HandledScreenMixin {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onMouseClicked(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
         LockSlot module = LockSlot.getInstance();
-        if (module != null && module.isEnabled() && button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
+        if (module != null && module.isEnabled() && button == InputConstants.MOUSE_BUTTON_MIDDLE) {
 
             // Получаем настоящий индекс
             int trueIndex = module.getTruePlayerSlotIndex(this.hoveredSlot);
