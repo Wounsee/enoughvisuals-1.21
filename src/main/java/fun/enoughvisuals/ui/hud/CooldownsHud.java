@@ -20,10 +20,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
@@ -88,7 +88,7 @@ public final class CooldownsHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         if (h <= 0.5f) return;
         float s = HudDesign.scale(scale, 0.90f);
@@ -142,7 +142,7 @@ public final class CooldownsHud extends HudElement {
         RenderUtil.disableScissor();
     }
 
-    private static void drawItem(GuiGraphics ctx, ItemStack stack, float x, float y, float size, float alpha) {
+    private static void drawItem(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y, float size, float alpha) {
         ctx.pose().pushPose();
         ctx.pose().translate(x, y, 0f);
         ctx.pose().scale(size / 16f, size / 16f, 1f);
@@ -157,10 +157,10 @@ public final class CooldownsHud extends HudElement {
         List<CooldownLine> result = new ArrayList<>();
         if (manager == null) return result;
         ItemCooldownManagerAccessor accessor = (ItemCooldownManagerAccessor) manager;
-        Map<ResourceLocation, Object> entries = accessor.enough$getEntries();
+        Map<Identifier, Object> entries = accessor.enough$getEntries();
         if (entries == null) return result;
         int tick = accessor.enough$getTick();
-        for (Map.Entry<ResourceLocation, Object> entry : entries.entrySet()) {
+        for (Map.Entry<Identifier, Object> entry : entries.entrySet()) {
             Item item = BuiltInRegistries.ITEM.getValue(entry.getKey());
             if (item == null || item == Items.AIR) continue;
             float remainingTicks = ((ItemCooldownEntryAccessor) entry.getValue()).enough$getEndTick()
