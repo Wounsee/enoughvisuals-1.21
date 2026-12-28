@@ -71,7 +71,7 @@ public final class ArmorHud extends HudElement {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x, y);
         ctx.pose().scale(scale, scale);
-        ctx.renderItem(stack, 0, 0);
+        ctx.item(stack, 0, 0);
         ctx.pose().popMatrix();
     }
 
