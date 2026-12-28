@@ -194,6 +194,7 @@ public final class EnoughCore {
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AttackEffect.renderInWorld());
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
+            Prediction.renderOverlay2D(drawContext, tickCounter.getGameTimeDeltaPartialTick(true));
             ModuleManager.getInstance().onRender(tickCounter.getGameTimeDeltaPartialTick(true));
             if (!(Minecraft.getInstance().screen instanceof EmotionWheelScreen)) {
                 EmotionWheelManager.getInstance().render(drawContext);
