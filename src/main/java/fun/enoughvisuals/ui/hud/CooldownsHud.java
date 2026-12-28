@@ -138,19 +138,19 @@ public final class CooldownsHud extends HudElement {
                         HudDesign.accent(), FontWeight.MEDIUM);
             }
         }
-        ctx.flush();
+
         RenderUtil.disableScissor();
     }
 
     private static void drawItem(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y, float size, float alpha) {
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 0f);
-        ctx.pose().scale(size / 16f, size / 16f, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(size / 16f, size / 16f);
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.renderItem(stack, 0, 0);
-        ctx.flush();
+        ctx.item(stack, 0, 0);
+
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private static List<CooldownLine> collectCooldowns(ItemCooldowns manager, float tickDelta) {
