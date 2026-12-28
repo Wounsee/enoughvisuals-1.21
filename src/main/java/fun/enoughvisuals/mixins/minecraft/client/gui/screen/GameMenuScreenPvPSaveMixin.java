@@ -3,7 +3,7 @@ package fun.enoughvisuals.mixins.minecraft.client.gui.screen;
 import fun.enoughvisuals.systems.modules.modules.utils.PvPSave;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -53,7 +53,7 @@ public abstract class GameMenuScreenPvPSaveMixin {
     }
 
     @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
-    private void enough$skipPauseMenuBackground(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void enough$skipPauseMenuBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         if (client != null && client.level != null && client.getWindow() != null) {
             GlassUtil.drawScreenBackgroundBlur(context,
