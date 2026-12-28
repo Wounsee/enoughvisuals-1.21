@@ -16,17 +16,17 @@ import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.Util;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier
 
 public final class CustomMainMenuScreen extends Screen {
     private static final int WHITE = 0xFFFFFFFF;
@@ -40,7 +40,7 @@ public final class CustomMainMenuScreen extends Screen {
     private final AnimatedFloat telegramHover = new AnimatedFloat(0f, 180L, Easing.OUT_QUART);
     private final AnimatedFloat languageHover = new AnimatedFloat(0f, 180L, Easing.OUT_QUART);
     private final List<MainMenuButton> buttons = new ArrayList<>();
-    private ResourceLocation filteredBackground;
+    private Identifier filteredBackground;
     private boolean pendingAnimationRestart;
     private boolean firstVisibleAnimation = true;
     private long pendingAnimationDelayMs;
@@ -105,11 +105,11 @@ public final class CustomMainMenuScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         RenderUtil.beginFrame();
         updateVirtualScreen();
         drawBackground(ctx);
@@ -144,7 +144,7 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().popPose();
     }
 
-    private void renderSocialButtons(GuiGraphics ctx, float mouseX, float mouseY, float scale, float alpha) {
+    private void renderSocialButtons(GuiGraphicsExtractor ctx, float mouseX, float mouseY, float scale, float alpha) {
         float size = 18f * scale;
         float gap = 4f * scale;
         float x = virtualWidth * 0.5f - (size * 3f + gap * 2f) * 0.5f;
@@ -172,7 +172,7 @@ public final class CustomMainMenuScreen extends Screen {
         return MainMenuAnimation.rise(progress, MainMenuAnimation.ITEM_RISE, scale);
     }
 
-    private void renderLanguageButton(GuiGraphics ctx, float x, float y, float size,
+    private void renderLanguageButton(GuiGraphicsExtractor ctx, float x, float y, float size,
                                       float mouseX, float mouseY, float alpha) {
         boolean hover = mouseX >= x && mouseX <= x + size && mouseY >= y && mouseY <= y + size;
         languageHover.setTarget(hover ? 1f : 0f);
@@ -196,7 +196,7 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().popPose();
     }
 
-    private void renderSocialButton(GuiGraphics ctx, String icon, float x, float y, float size,
+    private void renderSocialButton(GuiGraphicsExtractor ctx, String icon, float x, float y, float size,
                                     float mouseX, float mouseY, float alpha, AnimatedFloat hoverAnimation,
                                     float iconSize) {
         boolean hover = mouseX >= x && mouseX <= x + size && mouseY >= y && mouseY <= y + size;
@@ -221,7 +221,7 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().popPose();
     }
 
-    private void renderBackgroundPickerButton(GuiGraphics ctx, float mouseX, float mouseY, float scale, float alpha) {
+    private void renderBackgroundPickerButton(GuiGraphicsExtractor ctx, float mouseX, float mouseY, float scale, float alpha) {
         String label = ClientLanguage.text("ui.main_menu.choose_background", "Выбрать фон");
         float textSize = 5.8f * scale;
         float iconSize = 9.5f * scale;
@@ -266,7 +266,7 @@ public final class CustomMainMenuScreen extends Screen {
         if (minecraft != null) minecraft.setScreen(this);
     }
 
-    void renderBackgroundPickerBackdrop(GuiGraphics ctx) {
+    void renderBackgroundPickerBackdrop(GuiGraphicsExtractor ctx) {
         backdropMode = true;
         try {
             renderBackdrop(ctx);
@@ -275,7 +275,7 @@ public final class CustomMainMenuScreen extends Screen {
         }
     }
 
-    private void renderBackdrop(GuiGraphics ctx) {
+    private void renderBackdrop(GuiGraphicsExtractor ctx) {
         RenderUtil.beginFrame();
         updateVirtualScreen();
         drawBackground(ctx);
@@ -294,11 +294,11 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.pose().popPose();
     }
 
-    void renderLanguagePickerBackdrop(GuiGraphics ctx) {
+    void renderLanguagePickerBackdrop(GuiGraphicsExtractor ctx) {
         renderBackgroundPickerBackdrop(ctx);
     }
 
-    private void renderHeader(GuiGraphics ctx, float scale, float alpha, float appear) {
+    private void renderHeader(GuiGraphicsExtractor ctx, float scale, float alpha, float appear) {
         String username = "player";
         if (minecraft != null && minecraft.getUser() != null && minecraft.getUser().getName() != null) {
             username = minecraft.getUser().getName();
@@ -376,14 +376,14 @@ public final class CustomMainMenuScreen extends Screen {
         }
     }
 
-    private void drawBackground(GuiGraphics ctx) {
+    private void drawBackground(GuiGraphicsExtractor ctx) {
         drawBackground(ctx, true);
     }
 
-    private void drawBackground(GuiGraphics ctx, boolean soften) {
+    private void drawBackground(GuiGraphicsExtractor ctx, boolean soften) {
         configureBackgroundFiltering();
 
-        ResourceLocation background = MenuBackgroundManager.texture();
+        Identifier background = MenuBackgroundManager.texture();
         int backgroundWidth = MenuBackgroundManager.textureWidth();
         int backgroundHeight = MenuBackgroundManager.textureHeight();
 
@@ -416,24 +416,24 @@ public final class CustomMainMenuScreen extends Screen {
             drawBackgroundPass(ctx, background, backgroundWidth, backgroundHeight, sourceX, sourceY, sourceW, sourceH, 0.35f, -0.35f, 0.035f);
             drawBackgroundPass(ctx, background, backgroundWidth, backgroundHeight, sourceX, sourceY, sourceW, sourceH, -0.35f, -0.35f, 0.035f);
         }
-        ctx.flush();
+        ctx;
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         RenderSystem.disableBlend();
     }
 
-    private void drawBackgroundPass(GuiGraphics ctx, ResourceLocation background, int backgroundWidth, int backgroundHeight,
+    private void drawBackgroundPass(GuiGraphicsExtractor ctx, Identifier background, int backgroundWidth, int backgroundHeight,
                                     float sourceX, float sourceY, int sourceW, int sourceH,
                                     float offsetX, float offsetY, float alpha) {
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, alpha);
         ctx.pose().pushPose();
         ctx.pose().translate(offsetX, offsetY, 0.0f);
-        ctx.blit(RenderType::guiTextured, background, 0, 0, sourceX, sourceY,
+        ctx.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
                 width, height, sourceW, sourceH, backgroundWidth, backgroundHeight);
         ctx.pose().popPose();
     }
 
     private void configureBackgroundFiltering() {
-        ResourceLocation background = MenuBackgroundManager.texture();
+        Identifier background = MenuBackgroundManager.texture();
         if (background.equals(filteredBackground) || minecraft == null) return;
 
         try {
@@ -446,7 +446,7 @@ public final class CustomMainMenuScreen extends Screen {
         }
     }
 
-    private void drawDim(GuiGraphics ctx) {
+    private void drawDim(GuiGraphicsExtractor ctx) {
         MenuBackgroundManager.drawBackgroundDim(ctx, width, height);
     }
 
@@ -534,7 +534,7 @@ public final class CustomMainMenuScreen extends Screen {
 
     private void openUrl(String url) {
         EnoughSoundPlayer.playScroll();
-        Util.getPlatform().openUri(URI.create(url));
+        Blaze3D.openUri(URI.create(url));
     }
 
     @Override
