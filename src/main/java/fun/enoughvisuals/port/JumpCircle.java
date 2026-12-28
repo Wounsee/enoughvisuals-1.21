@@ -64,7 +64,7 @@ public class JumpCircle extends Module {
       int red = (rgb >> 16) & 0xFF;
       int green = (rgb >> 8) & 0xFF;
       int blue = rgb & 0xFF;
-      Vec3 cameraPosition = CLIENT.gameRenderer.getMainCamera().getPosition();
+      Vec3 cameraPosition = CLIENT.gameRenderer.mainCamera().position();
 
       for (JumpCircle.JumpCircleState state : this.items) {
          long age = now - state.timestamp;
@@ -92,7 +92,7 @@ public class JumpCircle extends Module {
                state.vec3d.x - cameraPosition.x,
                state.vec3d.y - cameraPosition.y,
                state.vec3d.z - cameraPosition.z);
-            matrices.mulPose(Axis.XP.rotationDegrees(90.0F));
+            matrices.mulPose(new Matrix4f().rotation(Axis.XP.rotationDegrees(90.0F)));
             collector.submitCustomGeometry(matrices, JumpCircleRenderLayer.getRENDER_LAYER(),
                (pose, vertexConsumer) -> this.invoke(vertexConsumer, pose.pose(),
                   left, top, diameter, diameter, red, green, blue, alpha));
