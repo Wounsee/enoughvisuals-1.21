@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.systems.modules.settings.StringSetting;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 @Register(name = "Graffiti", id = "graffiti", description = "Колесо граффити и размещение на блоках", category = Category.CLIENT, enabledByDefault = true)
 public final class Graffiti extends Module {
