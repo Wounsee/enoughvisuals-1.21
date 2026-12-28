@@ -10,7 +10,7 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.Util;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class ConfigsScreen extends ClientToolScreen {
@@ -207,7 +207,7 @@ public class ConfigsScreen extends ClientToolScreen {
 
     private void openFolder() {
         try {
-            Util.getPlatform().openFile(ConfigSystem.getInstance().getConfigDirectory().toFile());
+            Blaze3D.openUri(ConfigSystem.getInstance().getConfigDirectory().toUri());
             notifyStatus(ClientLanguage.text("ui.client_tools.configs.folder_opened", "Folder opened"), true);
         } catch (Exception ignored) {
             notifyStatus(ClientLanguage.text("ui.client_tools.configs.folder_fail", "Cannot open folder"), false);
