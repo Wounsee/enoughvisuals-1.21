@@ -20,10 +20,10 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.ThrownExperienceBottle;
-import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownExperienceBottle;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.EggItem;
@@ -559,7 +559,7 @@ public class Prediction extends Module {
     }
 
     private ItemStack getProjectileStack(Projectile proj) {
-        if (proj instanceof ThrownPotion potion) return potion.getItem();
+        if (proj instanceof AbstractThrownPotion potion) return potion.getItem();
         if (proj instanceof ThrownExperienceBottle) return new ItemStack(Items.EXPERIENCE_BOTTLE);
         if (proj.getClass().getSimpleName().contains("EnderPearl")) return new ItemStack(Items.ENDER_PEARL);
         if (proj.getClass().getSimpleName().contains("Snowball")) return new ItemStack(Items.SNOWBALL);
