@@ -350,8 +350,7 @@ public final class CosmeticCatalog {
             if (image != source) source.close();
             Identifier id = Identifier.fromNamespaceAndPath("enough", "cosmetics/preview_" + sanitize(entry.id())
                     + "_" + Integer.toUnsignedString(entry.id().hashCode(), 36));
-            DynamicTexture texture = new DynamicTexture(image);
-            texture.setFilter(true, true);
+            DynamicTexture texture = new DynamicTexture(() -> "EnoughVisuals cosmetic preview " + entry.id(), image);
             Minecraft.getInstance().getTextureManager().register(id, texture);
             PREVIEWS.put(entry.id(), id);
             return id;
