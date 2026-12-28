@@ -248,7 +248,7 @@ public final class GpsSystem {
         if (mc.gui != null) {
             MutableComponent prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
             MutableComponent message = Component.literal(text).setStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFFF));
-            mc.gui.getChat().addMessage(prefix.append(message));
+            mc.gui.chatListener().handleSystemMessage(prefix.append(message), false);
         }
     }
 
@@ -261,7 +261,7 @@ public final class GpsSystem {
         if (removedOld) save();
 
         String scope = getCurrentScope();
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
 
         for (Waypoint w : waypoints) {
             if (!w.scope.equals(scope)) continue;
@@ -295,7 +295,7 @@ public final class GpsSystem {
     }
 
     private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
         Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();
