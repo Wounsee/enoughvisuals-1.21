@@ -50,10 +50,10 @@ public abstract class HandledScreenMixin {
         if (module != null && module.isEnabled()) {
             int trueIndex = module.getTruePlayerSlotIndex(slot);
             if (trueIndex != -1 && module.isLocked(trueIndex)) {
-                context.pose().pushPose();
-                context.pose().translate(0, 0, 300f); // Рисуем поверх предмета в креативе
+                context.pose().pushMatrix();
+                context.pose().translate(0f, 0f); // Рисуем поверх предмета в креативе
                 context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x60FF0000);
-                context.pose().popPose();
+                context.pose().popMatrix();
                 isLocked = true;
             }
         }
@@ -65,10 +65,10 @@ public abstract class HandledScreenMixin {
                 if (healingHelper != null && healingHelper.isEnabled()) {
                     int color = healingHelper.colorForStack(stack);
                     if ((color & 0xFF000000) != 0) {
-                        context.pose().pushPose();
-                        context.pose().translate(0, 0, 300f);
+                        context.pose().pushMatrix();
+                        context.pose().translate(0f, 0f);
                         context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-                        context.pose().popPose();
+                        context.pose().popMatrix();
                     }
                 }
 
@@ -76,10 +76,10 @@ public abstract class HandledScreenMixin {
                 if (maceIndicator != null && maceIndicator.isEnabled()) {
                     int color = maceIndicator.colorForStack(stack);
                     if ((color & 0xFF000000) != 0) {
-                        context.pose().pushPose();
-                        context.pose().translate(0, 0, 300f);
+                        context.pose().pushMatrix();
+                        context.pose().translate(0f, 0f);
                         context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-                        context.pose().popPose();
+                        context.pose().popMatrix();
                     }
                 }
             }

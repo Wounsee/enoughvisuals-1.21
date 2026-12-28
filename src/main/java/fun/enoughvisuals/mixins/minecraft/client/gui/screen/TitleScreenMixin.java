@@ -13,8 +13,8 @@ public abstract class TitleScreenMixin {
     @Inject(method = "init", at = @At("TAIL"))
     private void enoughvisuals$replaceTitleScreen(CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
-        if (client != null && client.screen instanceof TitleScreen) {
-            client.setScreen(new CustomMainMenuScreen());
+        if (client != null && client.gui.screen() instanceof TitleScreen) {
+            client.gui.setScreen(new CustomMainMenuScreen());
         }
     }
 }

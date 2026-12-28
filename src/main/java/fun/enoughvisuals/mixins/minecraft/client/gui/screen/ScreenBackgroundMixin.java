@@ -42,7 +42,7 @@ public abstract class ScreenBackgroundMixin {
     private boolean enough$hasWorld() {
         Minecraft client = Minecraft.getInstance();
         return client != null && client.level != null
-                && !(client.screen instanceof AbstractContainerScreen<?>);
+                && !(client.gui.screen() instanceof AbstractContainerScreen<?>);
     }
 
     private boolean enough$useSelectedMenuBackground() {

@@ -287,7 +287,7 @@ public abstract class InGameHudMixin {
         Prediction.renderOverlay2D(ctx, counter.getGameTimeDeltaPartialTick(true));
         ctx.pose().popMatrix();
 
-        if (client.options != null && client.options.hideGui) {
+        if (client.options != null && client.gui.hud.isHidden()) {
             StencilUtil.resetRenderState();
             return;
         }
@@ -345,7 +345,7 @@ public abstract class InGameHudMixin {
             ctx.pose().translate(centerX, originY);
             ctx.pose().scale(progress, progress);
             ctx.pose().translate(-centerX, 0f);
-            tabList.render(ctx, ctx.guiWidth(), scoreboard, objective);
+            tabList.extractRenderState(ctx, ctx.guiWidth(), scoreboard, objective);
         } finally {
             HudTopInset.clearPlayerListTransform();
             ctx.pose().popMatrix();
@@ -376,7 +376,7 @@ public abstract class InGameHudMixin {
             enough$webPanelCrosshairVelocity = 0.0f;
         }
         Minecraft client = Minecraft.getInstance();
-        if (client.options != null && client.options.hideGui) {
+        if (client.options != null && client.gui.hud.isHidden()) {
             ci.cancel();
             return;
         }

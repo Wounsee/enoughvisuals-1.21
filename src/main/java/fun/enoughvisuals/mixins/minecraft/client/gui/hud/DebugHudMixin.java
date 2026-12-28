@@ -46,15 +46,15 @@ public class DebugHudMixin {
         float progress = RenderUtil.easeOutCubic(animations.debugHudProgress());
         if (progress >= 0.999f) return;
 
-        context.pose().pushPose();
-        context.pose().translate((1f - progress) * -(context.guiWidth() * 0.45f + 32f), 0f, 0f);
+        context.pose().pushMatrix();
+        context.pose().translate((1f - progress) * -(context.guiWidth() * 0.45f + 32f), 0f);
         enough$leftTransform = true;
     }
 
     @Inject(method = "drawGameInformation", at = @At("RETURN"))
     private void enough$popLeftDebugAnimation(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (!enough$leftTransform) return;
-        context.pose().popPose();
+        context.pose().popMatrix();
         enough$leftTransform = false;
     }
 
@@ -67,15 +67,15 @@ public class DebugHudMixin {
         float progress = RenderUtil.easeOutCubic(animations.debugHudProgress());
         if (progress >= 0.999f) return;
 
-        context.pose().pushPose();
-        context.pose().translate((1f - progress) * (context.guiWidth() * 0.45f + 32f), 0f, 0f);
+        context.pose().pushMatrix();
+        context.pose().translate((1f - progress) * (context.guiWidth() * 0.45f + 32f), 0f);
         enough$rightTransform = true;
     }
 
     @Inject(method = "drawSystemInformation", at = @At("RETURN"))
     private void enough$popRightDebugAnimation(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (!enough$rightTransform) return;
-        context.pose().popPose();
+        context.pose().popMatrix();
         enough$rightTransform = false;
     }
 }
