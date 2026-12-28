@@ -133,8 +133,8 @@ public final class MenuBackgroundManager {
     private static void register(Minecraft client, Entry entry, NativeImage image) {
         try {
             Identifier id = Identifier.fromNamespaceAndPath("enough", "mainmenu/remote_" + entry.id().replace('-', '_'));
-            DynamicTexture backed = new DynamicTexture(image);
-            backed.setFilter(true, true);
+            DynamicTexture backed = new DynamicTexture(() -> "Enough Visuals main menu background", image);
+            
             client.getTextureManager().register(id, backed);
             textureWidth = image.getWidth();
             textureHeight = image.getHeight();
@@ -205,7 +205,7 @@ public final class MenuBackgroundManager {
         Identifier background = texture;
         try {
             AbstractTexture loaded = client.getTextureManager().getTexture(background);
-            if (loaded != null) loaded.setFilter(true, true);
+            if (loaded != null) 
         } catch (Throwable ignored) {
         }
 
