@@ -32,7 +32,7 @@ public class ItemSelectSetting extends Setting<String> {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
             String id = key.toString();
-            String label = item.getName(new ItemStack(item)).getString();
+            String label = item.getName(new ItemStack(item, 1)).getString();
             out.add(new ItemOption(id, label));
         }
         out.sort(Comparator.comparing(ItemOption::label, String.CASE_INSENSITIVE_ORDER));
@@ -55,7 +55,7 @@ public class ItemSelectSetting extends Setting<String> {
         Identifier id = Identifier.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
         Item item = BuiltInRegistries.ITEM.getValue(id);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+        return item == null ? ItemStack.EMPTY : new ItemStack(item, 1);
     }
 
     public String getSelectedLabel() {
