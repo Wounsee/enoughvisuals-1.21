@@ -24,7 +24,6 @@ import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -40,7 +39,6 @@ public final class CustomMainMenuScreen extends Screen {
     private final AnimatedFloat telegramHover = new AnimatedFloat(0f, 180L, Easing.OUT_QUART);
     private final AnimatedFloat languageHover = new AnimatedFloat(0f, 180L, Easing.OUT_QUART);
     private final List<MainMenuButton> buttons = new ArrayList<>();
-    private Identifier filteredBackground;
     private boolean pendingAnimationRestart;
     private boolean firstVisibleAnimation = true;
     private long pendingAnimationDelayMs;
@@ -381,7 +379,6 @@ public final class CustomMainMenuScreen extends Screen {
     }
 
     private void drawBackground(GuiGraphicsExtractor ctx, boolean soften) {
-        configureBackgroundFiltering();
 
         Identifier background = MenuBackgroundManager.texture();
         int backgroundWidth = MenuBackgroundManager.textureWidth();
@@ -425,20 +422,6 @@ public final class CustomMainMenuScreen extends Screen {
         ctx.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
                 width, height, sourceW, sourceH, backgroundWidth, backgroundHeight, tint);
         ctx.pose().popMatrix();
-    }
-
-    private void configureBackgroundFiltering() {
-        Identifier background = MenuBackgroundManager.texture();
-        if (background.equals(filteredBackground) || minecraft == null) return;
-
-        try {
-            AbstractTexture texture = minecraft.getTextureManager().getTexture(background);
-            if (texture != null) {
-                // Texture sampling is configured by the RenderPearl sampler cache.
-                filteredBackground = background;
-            }
-        } catch (Throwable ignored) {
-        }
     }
 
     private void drawDim(GuiGraphicsExtractor ctx) {
