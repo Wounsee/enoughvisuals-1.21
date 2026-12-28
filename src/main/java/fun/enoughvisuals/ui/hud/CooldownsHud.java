@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.mixins.accessors.ItemCooldownEntryAccessor;
 import fun.enoughvisuals.mixins.accessors.ItemCooldownManagerAccessor;
 import fun.enoughvisuals.systems.hud.HudDesign;
@@ -146,10 +145,8 @@ public final class CooldownsHud extends HudElement {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x, y);
         ctx.pose().scale(size / 16f, size / 16f);
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
         ctx.item(stack, 0, 0);
 
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         ctx.pose().popMatrix();
     }
 
