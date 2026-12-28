@@ -7,7 +7,6 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -30,7 +29,7 @@ public class ItemScroller extends Module {
 
             // Проверяем, зажата ли ЛКМ и Shift
             boolean isLmbDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
-            boolean isShiftDown = Screen.hasShiftDown();
+            boolean isShiftDown = mc.hasShiftDown();
 
             if (isShiftDown && isLmbDown) {
                 // Получаем слот под мышкой через наш Accessor
