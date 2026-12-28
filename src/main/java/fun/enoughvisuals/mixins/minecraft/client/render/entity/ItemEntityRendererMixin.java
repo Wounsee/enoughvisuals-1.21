@@ -18,36 +18,29 @@ public class ItemEntityRendererMixin {
     @Unique
     private boolean enoughvisuals$itemPhysicsPushed;
 
-    @Inject(method = "submit", at = @At("HEAD"))
-    private void enoughvisuals$applyItemPhysics(
-            ItemEntityRenderState state,
-            PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            CameraRenderState camera,
-            CallbackInfo ci
-    ) {
-        enoughvisuals$itemPhysicsPushed = false;
+    @Inject(
+            method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+            at = @At("HEAD")
+    )
+    private void enoughvisuals$applyItemPhysics(ItemEntityRenderState state, PoseStack matrices, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
         ItemPhysics itemPhysics = ItemPhysics.INSTANCE;
         if (itemPhysics == null || !itemPhysics.isEnabled()) return;
 
         state.ageInTicks = 0.0f;
         state.bobOffset = 0.0f;
-        poseStack.pushPose();
-        itemPhysics.applyTransform(poseStack);
+        matrices.pushPose();
+        itemPhysics.applyTransform(matrices);
         enoughvisuals$itemPhysicsPushed = true;
     }
 
-    @Inject(method = "submit", at = @At("RETURN"))
-    private void enoughvisuals$popItemPhysics(
-            ItemEntityRenderState state,
-            PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            CameraRenderState camera,
-            CallbackInfo ci
-    ) {
+    @Inject(
+            method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+            at = @At("RETURN")
+    )
+    private void enoughvisuals$popItemPhysics(ItemEntityRenderState state, PoseStack matrices, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
         if (!enoughvisuals$itemPhysicsPushed) return;
 
         enoughvisuals$itemPhysicsPushed = false;
-        poseStack.popPose();
+        matrices.popPose();
     }
 }
