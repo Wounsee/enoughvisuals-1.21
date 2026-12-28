@@ -93,7 +93,6 @@ public final class EventsToolPage {
                 RenderUtil.withAlpha(MenuScreen.CARD_BG, 0.89f * pageAlpha));
         renderServerHeader(context, panelX, panelY, panelWidth, scale, pageAlpha);
 
-        context.flush();
         StencilUtil.enableScissor(cardsX, cardsY, cardsWidth, cardsHeight);
         if (events.isEmpty()) {
             renderEmpty(context, cardsX, cardsY, cardsWidth, cardsHeight,
@@ -110,7 +109,6 @@ public final class EventsToolPage {
                         mouseX, mouseY, pageAlpha * reveal);
             }
         }
-        context.flush();
         StencilUtil.disableScissor();
         renderScrollbar(context, panelX, cardsY, panelWidth, cardsHeight, pageAlpha);
     }

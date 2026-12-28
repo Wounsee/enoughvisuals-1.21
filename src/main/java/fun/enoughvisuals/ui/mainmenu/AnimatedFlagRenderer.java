@@ -3,7 +3,6 @@ package fun.enoughvisuals.ui.mainmenu;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -16,7 +15,6 @@ public final class AnimatedFlagRenderer {
     private static final int ATLAS_HEIGHT = FRAME_SIZE * 6;
     private static final long FRAME_NANOS = 1_000_000_000L / 60L;
     private static final Map<String, Identifier> TEXTURES = new HashMap<>();
-    private static final Map<String, Boolean> FILTERED = new HashMap<>();
     private static final Map<String, Long> PLAY_ONCE = new HashMap<>();
 
     private AnimatedFlagRenderer() {
@@ -31,9 +29,6 @@ public final class AnimatedFlagRenderer {
         if (asset == null || asset.isBlank()) return;
         Identifier texture = TEXTURES.computeIfAbsent(asset,
                 key -> Identifier.fromNamespaceAndPath("enough", "textures/language_flags/" + key + ".png"));
-        if (FILTERED.putIfAbsent(asset, Boolean.TRUE) == null) {
-            Minecraft.getInstance().getTextureManager().getTexture(texture).setFilter(true, false);
-        }
         int frame = FRAME_COUNT - 1;
         Long startedAt = PLAY_ONCE.get(asset);
         if (startedAt != null) {
