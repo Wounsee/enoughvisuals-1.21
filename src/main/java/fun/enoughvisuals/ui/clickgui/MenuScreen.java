@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -394,7 +394,7 @@ public class MenuScreen extends Screen {
         try {
             float[] previousScissorTransform = StencilUtil.setLocalScissorTransform(windowScale, centerX, centerY);
             try {
-                context.pose().pushPose();
+                context.pose().pushMatrix();
                 try {
                     context.pose().translate(centerX, centerY);
                     context.pose().scale(windowScale, windowScale);
@@ -414,7 +414,7 @@ public class MenuScreen extends Screen {
             }
         } finally {
             HudElement.setActiveScissorScale(previousScissorScale);
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
 
         StencilUtil.resetRenderState();
@@ -441,10 +441,10 @@ public class MenuScreen extends Screen {
             transitionAlpha = RenderUtil.easeOutCubic(p);
             transitionOffset = (1f - RenderUtil.easeOutQuart(p)) * 11f * scale * contentTransitionDirection;
         }
-        context.pose().pushPose();
+        context.pose().pushMatrix();
         context.pose().translate(transitionOffset, 0f);
         renderContent(context, mx, my, alpha * transitionAlpha, now);
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private void renderSidebar(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
@@ -613,8 +613,7 @@ public class MenuScreen extends Screen {
         float colW = colWidth();
         float[] colY = {0f, 0f};
 
-        context.flush();
-        StencilUtil.enableScissor(x - 2f * scale, y - 3f * scale, w + 4f * scale, h + 6f * scale);
+                StencilUtil.enableScissor(x - 2f * scale, y - 3f * scale, w + 4f * scale, h + 6f * scale);
         for (ModuleCard card : cards) {
             int column = card.column;
             float cardX = x + column * (colW + GAP * scale);
@@ -628,8 +627,7 @@ public class MenuScreen extends Screen {
             }
             card.render(context, scale, mx, my, alpha, now);
         }
-        context.flush();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
 
         float tallest = Math.max(colY[0], colY[1]);
         maxScroll = Math.max(0f, tallest - h - GAP * scale + 3f * scale);
@@ -924,7 +922,7 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (searchActive) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 searchActive = false;
                 if (!searchQuery.isEmpty()) {
                     searchQuery = "";
@@ -932,11 +930,11 @@ public class MenuScreen extends Screen {
                 }
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_RETURN) {
                 focusSearchResult();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (!searchQuery.isEmpty()) {
                     searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
                     typedCharIndex = -1;
@@ -946,13 +944,13 @@ public class MenuScreen extends Screen {
                 return true;
             }
         }
-        if (picker != null && !picker.isClosing() && key == GLFW.GLFW_KEY_ESCAPE) {
+        if (picker != null && !picker.isClosing() && key == InputConstants.KEY_ESCAPE) {
             picker.close();
             return true;
         }
         if (activeTool != null && toolPage.keyPressed(key)) return true;
         if (focusedCard != null && focusedCard.keyPressed(key)) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             startClosing();
             return true;
         }
@@ -995,13 +993,13 @@ public class MenuScreen extends Screen {
         }
         if (!canInteract()) return true;
         if (picker != null && !picker.isClosing()) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 picker.close();
                 return true;
             }
             if (picker.mouseClicked(mx, my, button)) return true;
             picker.close();
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) return true;
         }
 
         float sw = SIDEBAR_W * scale;
@@ -1111,7 +1109,7 @@ public class MenuScreen extends Screen {
     }
 
     private static boolean isUnbindKey(int key) {
-        return key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE;
+        return key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE;
     }
 
     private static boolean hit(float mx, float my, float x, float y, float w, float h) {
