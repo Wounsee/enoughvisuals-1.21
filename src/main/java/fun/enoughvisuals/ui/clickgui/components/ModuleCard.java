@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.clickgui.components;
 
-import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.settings.BezierSetting;
@@ -25,13 +24,13 @@ import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.world.item.ItemStack;
 
 public final class ModuleCard {
@@ -196,7 +195,7 @@ public final class ModuleCard {
         wasOffscreen = true;
     }
 
-    public void render(GuiGraphics context, float scale, int mouseX, int mouseY, float parentAlpha, long now) {
+    public void render(GuiGraphicsExtractor context, float scale, int mouseX, int mouseY, float parentAlpha, long now) {
         if (wasOffscreen) {
             wasOffscreen = false;
             viewportEnteredAt = now;
@@ -241,17 +240,16 @@ public final class ModuleCard {
         if (expand > 0.005f) renderSettings(context, scale, mouseX, mouseY, alpha * RenderUtil.easeOutQuad(expand), expand);
     }
 
-    private void renderPremiumShimmer(GuiGraphics context, float height, float scale, float alpha, long now) {
+    private void renderPremiumShimmer(GuiGraphicsExtractor context, float height, float scale, float alpha, long now) {
         float phase = (now % 2_800L) / 2_800f;
         float travel = width + 76f * scale;
         float centerX = drawX - 38f * scale + travel * RenderUtil.easeInOutCubic(phase);
         float stripeWidth = 18f * scale;
 
-        context.flush();
-        StencilUtil.enableScissor(drawX, drawY, width, height);
-        context.pose().pushPose();
-        context.pose().translate(centerX, drawY + height * 0.5f, 0f);
-        context.pose().mulPose(Axis.ZP.rotationDegrees(-17f));
+                StencilUtil.enableScissor(drawX, drawY, width, height);
+        context.pose().pushMatrix();
+        context.pose().translate(centerX, drawY + height * 0.5f);
+        context.pose().rotate((float) Math.toRadians(-17f));
         float stripeHeight = height + 52f * scale;
         RenderUtil.drawRoundedGradientH(context, -stripeWidth, -stripeHeight * 0.5f,
                 stripeWidth, stripeHeight, 3f * scale,
@@ -261,9 +259,8 @@ public final class ModuleCard {
                 stripeWidth, stripeHeight, 3f * scale,
                 RenderUtil.withAlpha(0xFFFFFF, 0.115f * alpha),
                 RenderUtil.withAlpha(0xFFFFFF, 0f));
-        context.pose().popPose();
-        context.flush();
-        StencilUtil.disableScissor();
+        context.pose().popMatrix();
+                StencilUtil.disableScissor();
 
         float pulse = 0.5f + 0.5f * (float) Math.sin(now / 430.0);
         RenderUtil.drawRoundedOutline(context, drawX + 0.55f * scale, drawY + 0.55f * scale,
@@ -271,7 +268,7 @@ public final class ModuleCard {
                 RenderUtil.withAlpha(MenuScreen.ACCENT_LIGHT, alpha * (0.13f + pulse * 0.07f)));
     }
 
-    private void renderHeader(GuiGraphics context, float scale, int mouseX, int mouseY, float alpha, long now) {
+    private void renderHeader(GuiGraphicsExtractor context, float scale, int mouseX, int mouseY, float alpha, long now) {
         boolean blocked = ModuleManager.getInstance().isBlocked(module);
         boolean available = !blocked && module.isAvailable();
         float headerH = HEADER_H * scale;
@@ -330,7 +327,7 @@ public final class ModuleCard {
                 module.isEnabled(), toggleChangedAt, scale, alpha);
     }
 
-    private void renderDescription(GuiGraphics context, String description, float x, float y, float available,
+    private void renderDescription(GuiGraphicsExtractor context, String description, float x, float y, float available,
                                    float scale, int mouseX, int mouseY, float alpha, long now) {
         float fontSize = 6.35f * scale;
         float fullWidth = CustomFontRenderer.getTextWidth(description, fontSize, FontWeight.SEMIBOLD);
@@ -369,7 +366,7 @@ public final class ModuleCard {
                 x, available, leftFade, rightFade);
     }
 
-    private void renderSettings(GuiGraphics context, float scale, int mouseX, int mouseY, float alpha, float expand) {
+    private void renderSettings(GuiGraphicsExtractor context, float scale, int mouseX, int mouseY, float alpha, float expand) {
         float top = drawY + HEADER_H * scale;
         float baseWidth = width / scale - 16f;
         float revealH = contentHeight(baseWidth) * scale * expand;
@@ -377,8 +374,7 @@ public final class ModuleCard {
 
         RenderUtil.drawRect(context, drawX + 9f * scale, top, width - 18f * scale, 0.6f,
                 RenderUtil.withAlpha(0xFFFFFF, 0.06f * alpha));
-        context.flush();
-        StencilUtil.enableScissor(drawX + 2f * scale, top + 1f, width - 4f * scale, Math.max(1f, revealH));
+                StencilUtil.enableScissor(drawX + 2f * scale, top + 1f, width - 4f * scale, Math.max(1f, revealH));
         float rowX = drawX + 8f * scale;
         float rowY = top + 5f * scale;
         float rowW = width - 16f * scale;
@@ -389,11 +385,10 @@ public final class ModuleCard {
             }
             rowY += rowH;
         }
-        context.flush();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
     }
 
-    private void renderSetting(GuiGraphics context, Setting<?> setting, float x, float y, float w, float h,
+    private void renderSetting(GuiGraphicsExtractor context, Setting<?> setting, float x, float y, float w, float h,
                                float scale, int mouseX, int mouseY, float alpha) {
         boolean hovered = hit(mouseX, mouseY, x, y, w, h);
         float hover = RenderUtil.animate(hoverAnimations.getOrDefault(setting, 0f), hovered ? 1f : 0f,
@@ -418,7 +413,7 @@ public final class ModuleCard {
         }
     }
 
-    private void renderBoolean(GuiGraphics context, BooleanSetting setting, float x, float y, float w, float s, float alpha) {
+    private void renderBoolean(GuiGraphicsExtractor context, BooleanSetting setting, float x, float y, float w, float s, float alpha) {
         label(context, setting.getName(), x + 4f * s, y + 8f * s, s, alpha);
         boolean previous = booleanStates.getOrDefault(setting, setting.get());
         if (previous != setting.get()) {
@@ -436,7 +431,7 @@ public final class ModuleCard {
                 booleanChangedAt.getOrDefault(setting, 0L), s, alpha);
     }
 
-    private static void drawCapsule(GuiGraphics context, float x, float y,
+    private static void drawCapsule(GuiGraphicsExtractor context, float x, float y,
                                     float width, float height, int color) {
         float previousExponent = RenderUtil.pushSquircleExponent(2f);
         try {
@@ -447,7 +442,7 @@ public final class ModuleCard {
         }
     }
 
-    private static void drawCapsuleOutline(GuiGraphics context, float x, float y,
+    private static void drawCapsuleOutline(GuiGraphicsExtractor context, float x, float y,
                                            float width, float height, float lineWidth, int color) {
         float previousExponent = RenderUtil.pushSquircleExponent(2f);
         try {
@@ -458,7 +453,7 @@ public final class ModuleCard {
         }
     }
 
-    private static void renderAnimatedToggle(GuiGraphics context, float x, float y, float width, float height,
+    private static void renderAnimatedToggle(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                              float animation, boolean enabled, long changedAt,
                                              float scale, float alpha) {
         float progress = RenderUtil.easeInOutCubic(clamp(animation));
@@ -487,7 +482,7 @@ public final class ModuleCard {
                 RenderUtil.withAlpha(0xFFFFFF, alpha));
     }
 
-    private void renderSlider(GuiGraphics context, SliderSetting setting, float x, float y, float w, float s,
+    private void renderSlider(GuiGraphicsExtractor context, SliderSetting setting, float x, float y, float w, float s,
                               float alpha, float hover) {
         float progress = RenderUtil.animate(valueAnimations.getOrDefault(setting, setting.getProgress()),
                 setting.getProgress(), activeDrag == setting ? 0.48f : 0.24f, RenderUtil.getFrameDelta());
@@ -520,7 +515,7 @@ public final class ModuleCard {
         }
     }
 
-    private void renderRange(GuiGraphics context, RangeSetting setting, float x, float y, float w, float s,
+    private void renderRange(GuiGraphicsExtractor context, RangeSetting setting, float x, float y, float w, float s,
                              float alpha, float hover) {
         label(context, setting.getName(), x + 4f * s, y + 5f * s, s, alpha);
         String value = format(setting.getLow(), setting.getStep()) + " — " + format(setting.getHigh(), setting.getStep()) + setting.getSuffix();
@@ -545,7 +540,7 @@ public final class ModuleCard {
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha));
     }
 
-    private void renderMode(GuiGraphics context, ModeSetting setting, float x, float y, float w, float s,
+    private void renderMode(GuiGraphicsExtractor context, ModeSetting setting, float x, float y, float w, float s,
                             int mouseX, int mouseY, float alpha) {
         label(context, setting.getName(), x + 4f * s, y + 2.9f * s, s, alpha);
         float progress = dropdownProgress(setting);
@@ -556,7 +551,7 @@ public final class ModuleCard {
                 mouseX, mouseY, alpha, progress);
     }
 
-    private void renderSelect(GuiGraphics context, SelectSetting setting, float x, float y, float w, float s,
+    private void renderSelect(GuiGraphicsExtractor context, SelectSetting setting, float x, float y, float w, float s,
                               int mouseX, int mouseY, float alpha) {
         label(context, setting.getName(), x + 4f * s, y + 2.9f * s, s, alpha);
         float progress = dropdownProgress(setting);
@@ -568,7 +563,7 @@ public final class ModuleCard {
                 mouseX, mouseY, alpha, progress);
     }
 
-    private void renderDropdownFrame(GuiGraphics context, Setting<?> setting, String summary, int optionCount,
+    private void renderDropdownFrame(GuiGraphicsExtractor context, Setting<?> setting, String summary, int optionCount,
                                      float x, float y, float w, float s, int mouseX, int mouseY,
                                      float alpha, float progress) {
         float panelX = x + 4f * s;
@@ -605,7 +600,7 @@ public final class ModuleCard {
         }
     }
 
-    private void renderDropdownOptions(GuiGraphics context, Setting<?> setting, List<String> options, boolean single,
+    private void renderDropdownOptions(GuiGraphicsExtractor context, Setting<?> setting, List<String> options, boolean single,
                                        float x, float y, float w, float s, int mouseX, int mouseY,
                                        float alpha, float progress) {
         if (progress <= 0.01f || options.isEmpty()) return;
@@ -614,8 +609,7 @@ public final class ModuleCard {
         float panelY = y + DROPDOWN_LABEL_H * s;
         float panelW = w - 8f * s;
         float panelH = (DROPDOWN_HEADER_H + dropdownExtraHeight(options.size()) * progress) * s;
-        context.flush();
-        StencilUtil.enableScissor(panelX, panelY, panelW, panelH);
+                StencilUtil.enableScissor(panelX, panelY, panelW, panelH);
         for (int i = 0; i < options.size(); i++) {
             String option = options.get(i);
             float reveal = clamp(progress * 1.22f - i * 0.055f);
@@ -645,8 +639,7 @@ public final class ModuleCard {
             CustomFontRenderer.drawText(context, display, panelX + (7f * s) + shift,
                     rowY + 3.55f * s, 5.8f * s, textColor, FontWeight.SEMIBOLD);
         }
-        context.flush();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
     }
 
     private static float dropdownExtraHeight(int optionCount) {
@@ -668,19 +661,18 @@ public final class ModuleCard {
                 : String.join(", ", selected);
     }
 
-    private static void drawDropdownChevron(GuiGraphics context, float centerX, float centerY,
+    private static void drawDropdownChevron(GuiGraphicsExtractor context, float centerX, float centerY,
                                             float size, float progress, int color) {
-        context.pose().pushPose();
-        context.pose().translate(centerX, centerY, 0f);
-        context.pose().mulPose(Axis.ZP.rotationDegrees(
-                90f - 180f * RenderUtil.easeInOutCubic(clamp(progress))));
+        context.pose().pushMatrix();
+        context.pose().translate(centerX, centerY);
+        context.pose().rotate((float) Math.toRadians(90f - 180f * RenderUtil.easeInOutCubic(clamp(progress))));
         float textY = -CustomFontRenderer.getTextHeight(size, FontWeight.SOLAR_ICONS) * 0.5f;
         CustomFontRenderer.drawCenteredText(context, SolarIcons.CHEVRON_RIGHT, 0f, textY,
                 size, color, FontWeight.SOLAR_ICONS);
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
-    private void renderItem(GuiGraphics context, ItemSelectSetting setting, float x, float y, float w, float s,
+    private void renderItem(GuiGraphicsExtractor context, ItemSelectSetting setting, float x, float y, float w, float s,
                             int mouseX, int mouseY, float alpha) {
         float progress = choiceProgress(setting);
         renderChoiceHeader(context, setting, setting.getSelectedLabel(), x, y, w, s, alpha, progress);
@@ -688,7 +680,7 @@ public final class ModuleCard {
                 mouseX, mouseY, alpha * RenderUtil.easeOutCubic(progress), progress);
     }
 
-    private void renderMultiItem(GuiGraphics context, MultiItemSelectSetting setting, float x, float y, float w, float s,
+    private void renderMultiItem(GuiGraphicsExtractor context, MultiItemSelectSetting setting, float x, float y, float w, float s,
                                  int mouseX, int mouseY, float alpha) {
         String value = String.format(ClientLanguage.text("ui.selected_count", "Выбрано: %d"), setting.get().size());
         float progress = choiceProgress(setting);
@@ -697,7 +689,7 @@ public final class ModuleCard {
                 mouseX, mouseY, alpha * RenderUtil.easeOutCubic(progress), progress);
     }
 
-    private void renderChoiceHeader(GuiGraphics context, Setting<?> setting, String value, float x, float y, float w,
+    private void renderChoiceHeader(GuiGraphicsExtractor context, Setting<?> setting, String value, float x, float y, float w,
                                     float s, float alpha, float progress) {
         label(context, setting.getName(), x + 4f * s, y + 2.9f * s, s, alpha);
         float fy = y + CHOICE_LABEL_H * s;
@@ -708,12 +700,12 @@ public final class ModuleCard {
         if (setting instanceof ItemSelectSetting item) {
             ItemStack selectedStack = item.getItemStack(item.get());
             if (!selectedStack.isEmpty()) {
-                context.pose().pushPose();
+                context.pose().pushMatrix();
                 float itemScale = 0.61f * s;
-                context.pose().translate(x + 7f * s, fy + 2.5f * s, 20f);
-                context.pose().scale(itemScale, itemScale, 1f);
-                context.renderItem(selectedStack, 0, 0);
-                context.pose().popPose();
+                context.pose().translate(x + 7f * s, fy + 2.5f * s);
+                context.pose().scale(itemScale, itemScale);
+                context.item(selectedStack, 0, 0);
+                context.pose().popMatrix();
                 valueX = x + 21f * s;
             }
         }
@@ -724,7 +716,7 @@ public final class ModuleCard {
                 6.5f * s, progress, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, 0.94f * alpha));
     }
 
-    private void renderItemOptions(GuiGraphics context, Setting<?> setting, boolean multi, float x, float y, float w, float s,
+    private void renderItemOptions(GuiGraphicsExtractor context, Setting<?> setting, boolean multi, float x, float y, float w, float s,
                                    int mouseX, int mouseY, float alpha, float progress) {
         y -= (1f - RenderUtil.easeOutCubic(progress)) * 6f * s;
         String query = multi ? ((MultiItemSelectSetting) setting).getSearchQuery() : ((ItemSelectSetting) setting).getSearchQuery();
@@ -769,12 +761,12 @@ public final class ModuleCard {
             ItemStack stack = itemStack(setting, option.id);
             float textX = x + 9f * s;
             if (!stack.isEmpty()) {
-                context.pose().pushPose();
+                context.pose().pushMatrix();
                 float itemScale = 0.56f * s;
-                context.pose().translate(x + 7f * s + rowShift, oy + 2f * s, 20f);
-                context.pose().scale(itemScale, itemScale, 1f);
-                context.renderItem(stack, 0, 0);
-                context.pose().popPose();
+                context.pose().translate(x + 7f * s + rowShift, oy + 2f * s);
+                context.pose().scale(itemScale, itemScale);
+                context.item(stack, 0, 0);
+                context.pose().popMatrix();
                 textX = x + 21f * s + rowShift;
             } else {
                 textX += rowShift;
@@ -789,7 +781,7 @@ public final class ModuleCard {
         }
     }
 
-    private void renderColor(GuiGraphics context, ColorSetting setting, float x, float y, float w, float s, float alpha) {
+    private void renderColor(GuiGraphicsExtractor context, ColorSetting setting, float x, float y, float w, float s, float alpha) {
         SliderSetting linkedAlpha = linkedAlphaSetting();
         if (linkedAlpha != null && screen.isPickerOpenFor(setting)) linkedAlpha.setFromProgress(setting.getAlphaF());
         label(context, setting.getName(), x + 4f * s, y + 8f * s, s, alpha);
@@ -804,7 +796,7 @@ public final class ModuleCard {
                 y + 7.9f * s, 5.3f * s, RenderUtil.withAlpha(MenuScreen.VALUE_DIM, 0.86f * alpha), FontWeight.SEMIBOLD);
     }
 
-    private void renderString(GuiGraphics context, StringSetting setting, float x, float y, float w, float s, float alpha) {
+    private void renderString(GuiGraphicsExtractor context, StringSetting setting, float x, float y, float w, float s, float alpha) {
         label(context, setting.getName(), x + 4f * s, y + 4f * s, s, alpha);
         float fy = y + 14f * s;
         boolean editing = editingString == setting;
@@ -829,7 +821,7 @@ public final class ModuleCard {
         }
     }
 
-    private void renderBind(GuiGraphics context, BindSetting setting, float x, float y, float w, float s, float alpha) {
+    private void renderBind(GuiGraphicsExtractor context, BindSetting setting, float x, float y, float w, float s, float alpha) {
         label(context, setting.getName(), x + 4f * s, y + 8f * s, s, alpha);
         boolean binding = screen.isBindingSetting(setting);
         float bindingAnim = control(setting, "bind", "active", binding ? 1f : 0f, 0.23f);
@@ -844,7 +836,7 @@ public final class ModuleCard {
                         RenderUtil.withAlpha(MenuScreen.ACCENT_LIGHT, alpha), bindingAnim), FontWeight.SEMIBOLD);
     }
 
-    private void renderClick(GuiGraphics context, ClickSetting setting, float x, float y, float w, float s,
+    private void renderClick(GuiGraphicsExtractor context, ClickSetting setting, float x, float y, float w, float s,
                              float alpha, float hover) {
         int background = RenderUtil.lerpColor(RenderUtil.withAlpha(MenuScreen.CHIP_BG, 0.92f * alpha),
                 RenderUtil.withAlpha(RenderUtil.lighten(MenuScreen.CHIP_BG, 0.09f), 0.92f * alpha), hover);
@@ -854,7 +846,7 @@ public final class ModuleCard {
                 6.4f * s, RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void renderBezier(GuiGraphics context, BezierSetting setting, float x, float y, float w, float s, float alpha) {
+    private void renderBezier(GuiGraphicsExtractor context, BezierSetting setting, float x, float y, float w, float s, float alpha) {
         label(context, setting.getName(), x + 4f * s, y + 4f * s, s, alpha);
         float gx = x + 5f * s, gy = y + 16f * s, gw = w - 10f * s, gh = 50f * s;
         RenderUtil.drawRoundedRect(context, gx, gy, gw, gh, 5f * s,
@@ -886,19 +878,19 @@ public final class ModuleCard {
         if (mouseY <= drawY + headerH) {
             float toggleX = drawX + width - 9f * scale - 18f * scale;
             float gearX = toggleX - 11f * scale;
-            if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE
+            if (button == InputConstants.MOUSE_BUTTON_MIDDLE
                     || hit(mouseX, mouseY, bindIconX - 6f * scale, drawY + 2f * scale, bindHitW, 21f * scale)) {
                 if (blocked()) shake(); else screen.requestModuleBind(module);
                 return false;
             }
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT
                     || hit(mouseX, mouseY, gearX - 5.5f * scale, drawY + 4f * scale, 11f * scale, 22f * scale)) {
                 if (!displaySettings().isEmpty()) {
                     if (blocked()) shake(); else screen.toggleExpanded(this);
                 }
                 return false;
             }
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 if (blocked() || !module.isAvailable() && !module.isEnabled()) shake(); else module.toggle();
             }
             return false;
@@ -909,7 +901,7 @@ public final class ModuleCard {
         if (hit == null) return false;
         Setting<?> setting = hit.setting;
         if (setting instanceof ColorSetting color
-                && (button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
+                && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)) {
             SliderSetting linkedAlpha = linkedAlphaSetting();
             if (linkedAlpha != null && !screen.isPickerOpenFor(color)) {
                 color.setAlpha(Math.round(linkedAlpha.getProgress() * 255f));
@@ -918,7 +910,7 @@ public final class ModuleCard {
             EnoughSoundPlayer.playScroll();
             return false;
         }
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         float localX = (mouseX - hit.x) / scale;
         float localY = (mouseY - hit.y) / scale;
         float baseW = hit.w / scale;
@@ -1068,26 +1060,26 @@ public final class ModuleCard {
 
     public boolean keyPressed(int key) {
         if (editingString != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_RETURN) {
                 editingString = null;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE && !editingString.get().isEmpty()) {
+            if (key == InputConstants.KEY_BACKSPACE && !editingString.get().isEmpty()) {
                 editingString.set(editingString.get().substring(0, editingString.get().length() - 1));
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_DELETE) {
+            if (key == InputConstants.KEY_DELETE) {
                 editingString.set("");
                 return true;
             }
             return true;
         }
         if (editingChoice != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_RETURN) {
                 editingChoice = null;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 String query = choiceQuery(editingChoice);
                 if (!query.isEmpty()) setChoiceQuery(editingChoice, query.substring(0, query.length() - 1));
                 optionScroll.put(editingChoice, 0);
@@ -1334,7 +1326,7 @@ public final class ModuleCard {
         return clamp(dropdownAnimations.getOrDefault(setting, openChoice == setting ? 1f : 0f));
     }
 
-    private static void label(GuiGraphics context, String text, float x, float y, float scale, float alpha) {
+    private static void label(GuiGraphicsExtractor context, String text, float x, float y, float scale, float alpha) {
         CustomFontRenderer.drawText(context, text, x, y, 6.4f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_GRAY, 0.94f * alpha), FontWeight.SEMIBOLD);
     }
