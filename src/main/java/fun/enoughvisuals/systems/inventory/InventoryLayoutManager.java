@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import java.io.Reader;
@@ -315,13 +315,13 @@ public final class InventoryLayoutManager {
 
     private static void appendTransfer(ArrayDeque<ClickAction> out, int source, int target, int amount,
                                        int sourceCount) {
-        out.add(new ClickAction(source, 0, ClickType.PICKUP));
+        out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
         if (amount == sourceCount) {
-            out.add(new ClickAction(target, 0, ClickType.PICKUP));
+            out.add(new ClickAction(target, 0, ContainerInput.PICKUP));
             return;
         }
-        for (int i = 0; i < amount; i++) out.add(new ClickAction(target, 1, ClickType.PICKUP));
-        out.add(new ClickAction(source, 0, ClickType.PICKUP));
+        for (int i = 0; i < amount; i++) out.add(new ClickAction(target, 1, ContainerInput.PICKUP));
+        out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
     }
 
     private static void transferSimulated(List<ItemStack> stacks, int source, int target, int amount) {
@@ -336,19 +336,19 @@ public final class InventoryLayoutManager {
     private static void appendSwap(ArrayDeque<ClickAction> out, int source, int target, ItemStack targetStack) {
         if (source == target) return;
         if (isArmorSlot(source) || isArmorSlot(target)) {
-            out.add(new ClickAction(source, 0, ClickType.PICKUP));
-            out.add(new ClickAction(target, 0, ClickType.PICKUP));
-            if (!targetStack.isEmpty()) out.add(new ClickAction(source, 0, ClickType.PICKUP));
+            out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
+            out.add(new ClickAction(target, 0, ContainerInput.PICKUP));
+            if (!targetStack.isEmpty()) out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
             return;
         }
         if (source == SCRATCH_SLOT) {
-            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, ClickType.SWAP));
+            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
         } else if (target == SCRATCH_SLOT) {
-            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ClickType.SWAP));
+            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
         } else {
-            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ClickType.SWAP));
-            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, ClickType.SWAP));
-            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ClickType.SWAP));
+            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
+            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
+            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
         }
     }
 
@@ -528,7 +528,7 @@ public final class InventoryLayoutManager {
     public record Result(boolean success, String message, String id) {
     }
 
-    private record ClickAction(int slotId, int button, ClickType type) {
+    private record ClickAction(int slotId, int button, ContainerInput type) {
     }
 
     private static final class StoredData {
