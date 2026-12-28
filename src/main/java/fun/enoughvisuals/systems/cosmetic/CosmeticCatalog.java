@@ -8,7 +8,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import fun.enoughvisuals.systems.cosmetic.pulse.PulseCosmeticBridge;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 
@@ -57,7 +57,7 @@ public final class CosmeticCatalog {
     private static final Path LEGACY_STATE = ROOT.resolve(".equipped");
     private static final Path STATE = ROOT.resolve(".equipped-slots.json");
     private static final List<Entry> ENTRIES = new ArrayList<>();
-    private static final Map<String, ResourceLocation> PREVIEWS = new HashMap<>();
+    private static final Map<String, Identifier> PREVIEWS = new HashMap<>();
     private static final EnumMap<Kind, String> EQUIPPED = new EnumMap<>(Kind.class);
     private static final Map<UUID, String> REMOTE_SIGNATURES = new HashMap<>();
     private static final Map<UUID, EnumMap<Kind, Integer>> REMOTE_PULSE = new HashMap<>();
@@ -339,7 +339,7 @@ public final class CosmeticCatalog {
         }
     }
 
-    public static ResourceLocation preview(Entry entry) {
+    public static Identifier preview(Entry entry) {
         if (entry == null) return null;
         if (entry.isPulse()) return null;
         if (PREVIEWS.containsKey(entry.id())) return PREVIEWS.get(entry.id());
@@ -348,7 +348,7 @@ public final class CosmeticCatalog {
             if (source == null) { PREVIEWS.put(entry.id(), null); return null; }
             NativeImage image = cropTransparentPadding(source);
             if (image != source) source.close();
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("enough", "cosmetics/preview_" + sanitize(entry.id())
+            Identifier id = Identifier.fromNamespaceAndPath("enough", "cosmetics/preview_" + sanitize(entry.id())
                     + "_" + Integer.toUnsignedString(entry.id().hashCode(), 36));
             DynamicTexture texture = new DynamicTexture(image);
             texture.setFilter(true, true);
