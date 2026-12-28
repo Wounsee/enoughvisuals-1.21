@@ -3,13 +3,7 @@ package fun.enoughvisuals.systems.graffiti;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.systems.modules.modules.client.Graffiti;
 import fun.enoughvisuals.systems.network.RemoteConfig;
 import fun.enoughvisuals.ui.clickgui.MenuScreen;
@@ -17,10 +11,14 @@ import fun.enoughvisuals.ui.screen.GraffitiWheelScreen;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.GuiRenderUtil26;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -29,8 +27,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -371,50 +367,72 @@ public final class GraffitiManager {
                 Math.round(size), Math.round(size), cell, cell, atlasWidth, atlasHeight, tint);
     }
 
-    public void renderWorld(WorldRenderContext context) {
+    public void renderWorld(LevelRenderContext context) {
         Graffiti module = Graffiti.getInstance();
-        if (mc.level == null || context.camera() == null
-                || context.matrixStack() == null || placements.isEmpty()) return;
+        if (mc.level == null || context == null || placements.isEmpty()) return;
         boolean localEnabled = module != null && module.isEnabled();
         String localUuid = mc.player == null ? "" : mc.player.getStringUUID();
         String dimension = dimensionId();
-        Vec3 camera = context.camera().getPosition();
+        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
         long now = System.currentTimeMillis();
         Map<Identifier, RenderBatch> batches = new HashMap<>();
+
         for (Placement placement : placements.values()) {
             if (!localEnabled && placement.owner.equalsIgnoreCase(localUuid)) continue;
             if (!placement.dimension.equals(dimension) || placement.expiresAt <= now
                     || placement.position.distanceToSqr(camera) > MAX_RENDER_DISTANCE_SQ) continue;
             GraffitiCatalog.Entry entry = GraffitiCatalog.find(placement.asset);
             if (entry == null) continue;
-            batches.computeIfAbsent(entry.texture(), ignored -> new RenderBatch(entry)).placements.add(placement);
+            batches.computeIfAbsent(entry.texture(), ignored -> new RenderBatch(entry))
+                    .placements.add(placement);
         }
         if (batches.isEmpty()) return;
 
-        int oldDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-        boolean oldDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        RenderSystem.depthMask(false);
-        RenderSystem.setShader(CoreShaders.POSITION_TEX_COLOR);
-        Matrix4f matrix = context.matrixStack().last().pose();
-        try {
-            for (RenderBatch batch : batches.values()) {
-                RenderSystem.setShaderTexture(0, batch.entry.texture());
-                BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                for (Placement placement : batch.placements) appendQuad(buffer, matrix, camera, placement, batch.entry, now);
-                BufferUploader.drawWithShader(buffer.buildOrThrow());
+        SubmitNodeCollector collector = context.submitNodeCollector();
+        for (RenderBatch batch : batches.values()) {
+            List<GraffitiVertex> vertices = new ArrayList<>(batch.placements.size() * 4);
+            for (Placement placement : batch.placements) {
+                appendQuad(vertices, camera, placement, batch.entry, now);
             }
-        } finally {
-            RenderSystem.depthMask(oldDepthMask);
-            RenderSystem.depthFunc(oldDepthFunc);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            if (vertices.isEmpty()) continue;
+
+            RenderType renderType = RenderTypes.entityTranslucent(batch.entry.texture(), false);
+            collector.submitCustomGeometry(context.poseStack(), renderType, (pose, consumer) -> {
+                Matrix4f matrix = pose.pose();
+                for (GraffitiVertex vertex : vertices) {
+                    consumer.addVertex(matrix, vertex.x, vertex.y, vertex.z)
+                            .setColor(255, 255, 255, 255)
+                            .setUv(vertex.u, vertex.v)
+                            .setOverlay(OverlayTexture.NO_OVERLAY)
+                            .setLight(15728880)
+                            .setNormal(vertex.normalX, vertex.normalY, vertex.normalZ);
+                }
+            });
         }
+    }
+
+    private static void appendQuad(List<GraffitiVertex> vertices, Vec3 camera,
+                                   Placement placement, GraffitiCatalog.Entry entry, long now) {
+        Basis basis = basis(placement.side, placement.rotation);
+        Vec3 center = placement.position.add(basis.normal.scale(SURFACE_OFFSET)).subtract(camera);
+        Vec3 right = basis.right.scale(DECAL_HALF_SIZE);
+        Vec3 up = basis.up.scale(DECAL_HALF_SIZE);
+        Vec3 a = center.subtract(right).add(up);
+        Vec3 b = center.subtract(right).subtract(up);
+        Vec3 c = center.add(right).subtract(up);
+        Vec3 d = center.add(right).add(up);
+        int frame = entry.frame(Math.max(0L, now - placement.createdAt));
+        float u0 = entry.u(frame);
+        float v0 = entry.v(frame);
+        float u1 = u0 + entry.uSize();
+        float v1 = v0 + entry.vSize();
+        float nx = (float) basis.normal.x;
+        float ny = (float) basis.normal.y;
+        float nz = (float) basis.normal.z;
+        vertices.add(new GraffitiVertex((float) a.x, (float) a.y, (float) a.z, u0, v0, nx, ny, nz));
+        vertices.add(new GraffitiVertex((float) b.x, (float) b.y, (float) b.z, u0, v1, nx, ny, nz));
+        vertices.add(new GraffitiVertex((float) c.x, (float) c.y, (float) c.z, u1, v1, nx, ny, nz));
+        vertices.add(new GraffitiVertex((float) d.x, (float) d.y, (float) d.z, u1, v0, nx, ny, nz));
     }
 
     private static void appendQuad(BufferBuilder buffer, Matrix4f matrix, Vec3 camera,
@@ -436,10 +454,6 @@ public final class GraffitiManager {
         vertex(buffer, matrix, b, u0, v1);
         vertex(buffer, matrix, c, u1, v1);
         vertex(buffer, matrix, d, u1, v0);
-    }
-
-    private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3 value, float u, float v) {
-        buffer.addVertex(matrix, (float) value.x, (float) value.y, (float) value.z).setUv(u, v).setColor(1f, 1f, 1f, 1f);
     }
 
     static Basis basis(Direction side, float rotation) {
@@ -529,6 +543,10 @@ public final class GraffitiManager {
 
     private record Placement(String id, String owner, String asset, String dimension, Vec3 position,
                              Direction side, float rotation, long createdAt, long expiresAt) {
+    }
+
+    private record GraffitiVertex(float x, float y, float z, float u, float v,
+                                   float normalX, float normalY, float normalZ) {
     }
 
     private static final class RenderBatch {
