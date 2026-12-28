@@ -53,7 +53,7 @@ public final class CooldownsHud extends HudElement {
         float u = s / FIGMA_TO_HUD;
 
         List<CooldownLine> collected = collectCooldowns(client.player.getCooldowns(), delta);
-        if (collected.isEmpty() && client.screen instanceof ChatScreen) {
+        if (collected.isEmpty() && client.gui.screen() instanceof ChatScreen) {
             collected = List.of(
                     preview("preview-pearl", Items.ENDER_PEARL, 0.85f),
                     preview("preview-apple", Items.ENCHANTED_GOLDEN_APPLE, 16.4f),
