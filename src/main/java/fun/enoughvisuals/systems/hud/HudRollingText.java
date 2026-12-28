@@ -4,7 +4,7 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import java.util.function.ToDoubleFunction;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Per-glyph rolling text used by compact HUD counters and timers. */
 public final class HudRollingText {
@@ -42,7 +42,7 @@ public final class HudRollingText {
         return lerp(previousWidth, currentWidth, easeOutCubic(p));
     }
 
-    public float draw(GuiGraphics ctx, float x, float y, float clipWidth,
+    public float draw(GuiGraphicsExtractor ctx, float x, float y, float clipWidth,
                       float size, float alpha, int color, FontWeight weight) {
         float currentWidth = width(size, weight);
         if (changedAt == 0L) {
@@ -93,14 +93,14 @@ public final class HudRollingText {
         return animatedWidth;
     }
 
-    public float drawCentered(GuiGraphics ctx, float centerX, float y, float clipWidth,
+    public float drawCentered(GuiGraphicsExtractor ctx, float centerX, float y, float clipWidth,
                               float size, float alpha, int color, FontWeight weight) {
         float textWidth = layoutWidth(size, weight);
         return draw(ctx, centerX - textWidth * 0.5f, y, clipWidth,
                 size, alpha, color, weight);
     }
 
-    private static void drawGlyph(GuiGraphics ctx, String glyph, float x, float y,
+    private static void drawGlyph(GuiGraphicsExtractor ctx, String glyph, float x, float y,
                                   float size, int color, float alpha, FontWeight weight) {
         CustomFontRenderer.drawText(ctx, glyph, x, y, size,
                 RenderUtil.withAlpha(color, alpha), weight);
