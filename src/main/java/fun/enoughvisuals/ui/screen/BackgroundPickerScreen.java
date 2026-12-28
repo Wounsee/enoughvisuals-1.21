@@ -15,10 +15,10 @@ import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth;
 
 public final class BackgroundPickerScreen extends Screen {
@@ -61,10 +61,10 @@ public final class BackgroundPickerScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {}
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {}
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         parent.renderBackgroundPickerBackdrop(ctx);
         float reveal = reveal();
         if (closing && System.currentTimeMillis() - closeStartedAt >= CLOSE_MS) {
@@ -89,7 +89,7 @@ public final class BackgroundPickerScreen extends Screen {
         }
         renderHeader(ctx, l, mouseX, mouseY, panelAlpha);
 
-        ctx.flush();
+        ctx;
         ctx.enableScissor(Math.round(l.listX), Math.round(l.listY),
                 Math.round(l.listX + l.listW), Math.round(l.listY + l.listH));
         List<Entry> entries = MenuBackgroundManager.ENTRIES;
@@ -112,12 +112,12 @@ public final class BackgroundPickerScreen extends Screen {
                     hover.get(entry).value(), stagger * panelAlpha);
         }
         renderFooter(ctx, l, scroll, panelAlpha);
-        ctx.flush();
+        ctx;
         ctx.disableScissor();
         renderScrollbar(ctx, l, scroll, panelAlpha);
     }
 
-    private void renderHeader(GuiGraphics ctx, Layout l, int mouseX, int mouseY, float alpha) {
+    private void renderHeader(GuiGraphicsExtractor ctx, Layout l, int mouseX, int mouseY, float alpha) {
         CustomFontRenderer.drawText(ctx, ClientLanguage.text("ui.background.gallery", "Галерея фонов"), l.x + 16, l.y + 12, 9.4f,
                 RenderUtil.withAlpha(TEXT, alpha), FontWeight.SEMIBOLD);
         CustomFontRenderer.drawText(ctx, ClientLanguage.text("ui.background.subtitle", "Выберите фон, который вам по душе"),
@@ -143,7 +143,7 @@ public final class BackgroundPickerScreen extends Screen {
         ctx.pose().popPose();
     }
 
-    private void renderCard(GuiGraphics ctx, Entry entry, int index, float x, float y, float w, float h,
+    private void renderCard(GuiGraphicsExtractor ctx, Entry entry, int index, float x, float y, float w, float h,
                             float hoverValue, float alpha) {
         if (alpha <= 0.01f) return;
         float lift = hoverValue * 1.6f;
@@ -157,7 +157,7 @@ public final class BackgroundPickerScreen extends Screen {
         float iw = w - border * 2f;
         float ih = h - border * 2f;
 
-        ResourceLocation preview = MenuBackgroundPreviewCache.texture(entry);
+        Identifier preview = MenuBackgroundPreviewCache.texture(entry);
         if (preview != null) {
             int tw = entry == MenuBackgroundManager.DEFAULT ? 1920 : MenuBackgroundPreviewCache.WIDTH;
             int th = entry == MenuBackgroundManager.DEFAULT ? 1080 : MenuBackgroundPreviewCache.HEIGHT;
@@ -187,7 +187,7 @@ public final class BackgroundPickerScreen extends Screen {
         }
     }
 
-    private void drawCover(GuiGraphics ctx, ResourceLocation texture, float x, float y, float w, float h,
+    private void drawCover(GuiGraphicsExtractor ctx, Identifier texture, float x, float y, float w, float h,
                            int tw, int th, float alpha) {
         float targetAspect = w / h;
         float textureAspect = tw / (float) th;
@@ -203,7 +203,7 @@ public final class BackgroundPickerScreen extends Screen {
                 alpha, 0.88f, u, v, uw, vh, tw, th);
     }
 
-    private void renderFooter(GuiGraphics ctx, Layout l, float scroll, float alpha) {
+    private void renderFooter(GuiGraphicsExtractor ctx, Layout l, float scroll, float alpha) {
         int rows = (MenuBackgroundManager.ENTRIES.size() + l.columns - 1) / l.columns;
         float y = l.listY + rows * (l.cardH + l.gap) - scroll + 9f;
         if (y > l.listY + l.listH || y + 20f < l.listY) return;
@@ -214,13 +214,13 @@ public final class BackgroundPickerScreen extends Screen {
                 RenderUtil.withAlpha(MUTED, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void renderSkeleton(GuiGraphics ctx, float x, float y, float w, float h, int index, float alpha) {
+    private void renderSkeleton(GuiGraphicsExtractor ctx, float x, float y, float w, float h, int index, float alpha) {
         int[] base = {0xFF302B3A, 0xFF263541, 0xFF3B302C, 0xFF293935, 0xFF3B2931, 0xFF2C2E3E};
         int color = base[Math.floorMod(index, base.length)];
         RenderUtil.drawRoundedRect(ctx, x, y, w, h, 7f, RenderUtil.withAlpha(color, alpha));
     }
 
-    private void renderScrollbar(GuiGraphics ctx, Layout l, float scroll, float alpha) {
+    private void renderScrollbar(GuiGraphicsExtractor ctx, Layout l, float scroll, float alpha) {
         float max = maxScroll(l);
         if (max <= 0.5f) return;
         float trackX = l.x + l.w - 6.5f;
