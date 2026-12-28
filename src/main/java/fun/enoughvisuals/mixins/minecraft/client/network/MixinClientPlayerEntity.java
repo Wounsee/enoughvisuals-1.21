@@ -32,7 +32,7 @@ public class MixinClientPlayerEntity {
 
         if (module != null && module.isEnabled()) {
             // Проверяем выбранный слот в хотбаре
-            if (module.isLocked(player.getInventory().selected)) {
+            if (module.isLocked(player.getInventory().getSelectedSlot())) {
                 cir.setReturnValue(false); // Отменяем выбрасывание
             }
         }
