@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.hud.HudDesign;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.hud.HudListAnimator;
@@ -158,7 +157,6 @@ public final class EffectsHud extends HudElement {
                         semanticColor, FontWeight.MEDIUM);
             }
         }
-        ctx.flush();
         RenderUtil.disableScissor();
     }
 
@@ -176,10 +174,8 @@ public final class EffectsHud extends HudElement {
         ctx.pose().pushMatrix();
         ctx.pose().translate(x, y);
         ctx.pose().scale(size / 16f, size / 16f);
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.renderItem(stack, 0, 0);
+        ctx.item(stack, 0, 0);
         ctx.flush();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         ctx.pose().popMatrix();
     }
 
