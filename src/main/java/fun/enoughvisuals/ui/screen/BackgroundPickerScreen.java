@@ -129,17 +129,17 @@ public final class BackgroundPickerScreen extends Screen {
         closeHover.setTarget(over ? 1f : 0f);
         float hoverValue = closeHover.value();
         float grow = 1f + hoverValue * 0.045f;
-        ctx.pose().pushPose();
-        ctx.pose().translate(bx + size * 0.5f, by + size * 0.5f, 0f);
-        ctx.pose().scale(grow, grow, 1f);
-        ctx.pose().translate(-(bx + size * 0.5f), -(by + size * 0.5f), 0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(bx + size * 0.5f, by + size * 0.5f);
+        ctx.pose().scale(grow, grow);
+        ctx.pose().translate(-(bx + size * 0.5f), -(by + size * 0.5f));
         RenderUtil.drawRoundedRect(ctx, bx, by, size, size, size * 0.5f,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(0xFF222126, 0xFF302E36, hoverValue), alpha));
         float iconSize = 7.5f;
         float iconY = by + (size - CustomFontRenderer.getTextHeight(iconSize, FontWeight.SOLAR_ICONS)) * 0.5f;
         CustomFontRenderer.drawCenteredText(ctx, SolarIcons.CLOSE, bx + size * 0.5f, iconY, iconSize,
                 RenderUtil.withAlpha(TEXT, alpha * (0.82f + hoverValue * 0.18f)), FontWeight.SOLAR_ICONS);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private void renderCard(GuiGraphicsExtractor ctx, Entry entry, int index, float x, float y, float w, float h,
