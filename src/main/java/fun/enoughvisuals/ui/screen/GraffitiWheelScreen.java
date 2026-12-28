@@ -1,7 +1,6 @@
 package fun.enoughvisuals.ui.screen;
 
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -15,12 +14,10 @@ public final class GraffitiWheelScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        hideNativeCursor();
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        hideNativeCursor();
         GraffitiManager manager = GraffitiManager.getInstance();
         manager.updatePointer(mouseX, mouseY, width, height);
         manager.renderWheel(context);
