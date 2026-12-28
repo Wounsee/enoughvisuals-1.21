@@ -5,3 +5,5 @@ checkpoint 53ad4cada0056f853f96f71f1a1c370e28df10b0
 checkpoint a0d8c3c508dd55064ea2fcd3773fc2d53914b6bf
 checkpoint after after-render-pass and SDL mouse work: 94ce1df40ff82b53bf2665093a0ed833e988b85b
 Checkpoint 57223de387ba
+
+compile checkpoint 2026-12-28T23:05:51.104Z at source HEAD 5f97a46adb3f00d2e54beae61b8291b852a11376
