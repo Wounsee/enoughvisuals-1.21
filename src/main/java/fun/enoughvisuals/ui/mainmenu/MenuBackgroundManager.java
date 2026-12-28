@@ -1,7 +1,6 @@
 package fun.enoughvisuals.ui.mainmenu;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.io.InputStream;
@@ -226,8 +225,6 @@ public final class MenuBackgroundManager {
             sourceX = (imageWidth - sourceWidth) * 0.5f;
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, 0f, 0f, 1f);
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
@@ -247,8 +244,6 @@ public final class MenuBackgroundManager {
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, -0.35f, -0.35f, 0.035f);
 
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.disableBlend();
         drawBackgroundDim(context, width, height);
     }
 
@@ -263,12 +258,12 @@ public final class MenuBackgroundManager {
     private static void drawBackgroundPass(GuiGraphicsExtractor context, Identifier background, int width, int height,
                                            float sourceX, float sourceY, int sourceWidth, int sourceHeight,
                                            int imageWidth, int imageHeight, float offsetX, float offsetY, float alpha) {
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        context.pose().pushPose();
-        context.pose().translate(offsetX, offsetY, 0f);
+        int tint = (Math.max(0, Math.min(255, Math.round(alpha * 255f))) << 24) | 0x00FFFFFF;
+        context.pose().pushMatrix();
+        context.pose().translate(offsetX, offsetY);
         context.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
-                width, height, sourceWidth, sourceHeight, imageWidth, imageHeight);
-        context.pose().popPose();
+                width, height, sourceWidth, sourceHeight, imageWidth, imageHeight, tint);
+        context.pose().popMatrix();
     }
 
     public static boolean isCached(Minecraft client, Entry entry) {
