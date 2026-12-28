@@ -50,5 +50,16 @@ jobs:
             exit 1
           fi
 
-      - name: Compile main sources against Minecraft 26.3
-        run: ./gradlew compileJava --no-daemon --stacktrace
+      - name: Build distributable mod jar on Minecraft 26.3
+        run: ./gradlew build --no-daemon --stacktrace
+
+      - name: Upload built mod jar
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: enoughvisuals-mc-26.3
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+          retention-days: 14
