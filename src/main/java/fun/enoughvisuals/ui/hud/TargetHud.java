@@ -157,8 +157,10 @@ public final class TargetHud extends HudElement {
         slots.add(displayTarget.getMainHandItem());
         slots.add(displayTarget.getOffhandItem());
         List<ItemStack> armor = new ArrayList<>();
-        displayTarget.getArmorItems().forEach(armor::add);
-        Collections.reverse(armor); // helmet, chestplate, leggings, boots
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.HEAD));
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.CHEST));
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.LEGS));
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.FEET));
         while (armor.size() < 4) armor.add(ItemStack.EMPTY);
         slots.addAll(armor.subList(0, 4));
 
