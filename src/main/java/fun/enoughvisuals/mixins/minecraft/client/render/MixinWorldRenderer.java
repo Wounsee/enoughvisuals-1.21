@@ -10,7 +10,7 @@ import fun.enoughvisuals.systems.modules.modules.visual.SkyBox;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.renderer.FogParameters;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.world.phys.Vec3;
@@ -43,7 +43,7 @@ public class MixinWorldRenderer {
     }
 
     @Inject(method = "addWeatherPass", at = @At("HEAD"), cancellable = true)
-    private void onRenderWeather(FrameGraphBuilder frameGraphBuilder, Vec3 pos, float tickDelta, FogParameters fog, CallbackInfo ci) {
+    private void onRenderWeather(FrameGraphBuilder frameGraphBuilder, Vec3 pos, float tickDelta, FogData fog, CallbackInfo ci) {
         if (NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.weather.get()) {
             ci.cancel();
         }
