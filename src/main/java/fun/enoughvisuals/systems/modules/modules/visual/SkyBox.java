@@ -9,7 +9,7 @@ import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.SkyBoxRenderer;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 @Register(name = "Shader Sky", id = "skybox", description = "Шейдерное процедурное небо", category = Category.VISUAL)
 public class SkyBox extends Module {
@@ -108,7 +108,7 @@ public class SkyBox extends Module {
         stars.visibleWhen(this::isProceduralSky);
 
         if (!eventRegistered) {
-            WorldRenderEvents.BEFORE_ENTITIES.register(SkyBoxRenderer::drawOverlay);
+            LevelRenderEvents.START_MAIN.register(SkyBoxRenderer::drawOverlay);
             eventRegistered = true;
         }
     }
