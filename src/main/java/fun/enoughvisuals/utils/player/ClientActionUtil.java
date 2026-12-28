@@ -40,7 +40,7 @@ public final class ClientActionUtil {
         if (mc.gui != null) {
             MutableComponent prefix = TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
             MutableComponent body = Component.literal(message == null ? "" : message).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-            mc.gui.getChat().addMessage(prefix.append(body));
+            mc.gui.hud.getChat().addMessage(prefix.append(body));
         }
     }
 
@@ -71,7 +71,7 @@ public final class ClientActionUtil {
 
     public static void selectHotbar(int slot) {
         if (mc.player != null && slot >= 0 && slot <= 8) {
-            mc.player.getInventory().selected = slot;
+            mc.player.getInventory().setSelectedSlot(slot);
         }
     }
 
@@ -123,8 +123,8 @@ public final class ClientActionUtil {
         int screenSlot = inventoryToScreenSlot(inventorySlot);
         int syncId = mc.player.containerMenu.containerId;
         mc.gameMode.handleContainerInput(syncId, screenSlot, 0, ContainerInput.PICKUP, mc.player);
-        mc.gameMode.handleInventoryMouseClick(syncId, 45, 0, ContainerInput.PICKUP, mc.player);
-        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, 45, 0, ContainerInput.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ContainerInput.PICKUP, mc.player);
         return true;
     }
 }
