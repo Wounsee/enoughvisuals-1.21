@@ -1,10 +1,7 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
@@ -14,15 +11,11 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.Util;
-import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
-import net.minecraft.util.TriState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -33,7 +26,6 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Function;
 
 @Register(name = "Trails", id = "trails", description = "Красивый эффект сзади игрока при движении", category = Category.VISUAL)
 public class Trails extends Module {
@@ -51,44 +43,27 @@ public class Trails extends Module {
     private static final long DASH_FRAME_TIME_MS = 80L;
     private static final int[] GROUP_SIZES = {11, 23, 32, 16, 32};
 
-    private static final List<ResourceLocation> DASH_TEXTURES = new ArrayList<>();
-    private static final List<List<ResourceLocation>> DASH_ANIM_GROUPS = new ArrayList<>();
-    private static final ResourceLocation BLOOM_TEX = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/glow.png");
+    private static final List<Identifier> DASH_TEXTURES = new ArrayList<>();
+    private static final List<List<Identifier>> DASH_ANIM_GROUPS = new ArrayList<>();
+    private static final Identifier BLOOM_TEX = Identifier.fromNamespaceAndPath("enough", "textures/particles/glow.png");
 
     static {
         for (int i = 1; i <= DASH_TEX_COUNT; i++) {
-            DASH_TEXTURES.add(ResourceLocation.fromNamespaceAndPath("enough", "textures/dash_cubes/dashcubic" + i + ".png"));
+            DASH_TEXTURES.add(Identifier.fromNamespaceAndPath("enough", "textures/dash_cubes/dashcubic" + i + ".png"));
         }
         for (int g = 1; g <= GROUP_SIZES.length; g++) {
-            List<ResourceLocation> grp = new ArrayList<>();
+            List<Identifier> grp = new ArrayList<>();
             for (int f = 1; f <= GROUP_SIZES[g - 1]; f++) {
-                grp.add(ResourceLocation.fromNamespaceAndPath("enough", "textures/dash_cubes/group_dashs/group" + g + "/dashcubic" + f + ".png"));
+                grp.add(Identifier.fromNamespaceAndPath("enough", "textures/dash_cubes/group_dashs/group" + g + "/dashcubic" + f + ".png"));
             }
             DASH_ANIM_GROUPS.add(grp);
         }
     }
 
-    private static final Function<ResourceLocation, RenderType> CUBIC_LAYER = Util.memoize(tex ->
-            RenderType.create("trails_cubic_" + tex,
-                    DefaultVertexFormat.POSITION_TEX_COLOR,
-                    VertexFormat.Mode.QUADS,
-                    1536,
-                    false,
-                    true,
-                    RenderType.CompositeState.builder()
-                            .setTextureState(new RenderStateShard.TextureStateShard(tex, TriState.FALSE, false))
-                            .setShaderState(RenderStateShard.POSITION_TEXTURE_COLOR_SHADER)
-                            .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
-                            .setCullState(RenderStateShard.NO_CULL)
-                            .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
-                            .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                            .createCompositeState(false)));
-
     private final List<DashCubic> cubics = new ArrayList<>();
     private final List<DashCubic> filteredCache = new ArrayList<>();
     private final Random rng = new Random(1234567891L);
-    private final ByteBufferBuilder allocator = new ByteBufferBuilder(1 << 18);
-
+    
     private final Vector3f renderRight = new Vector3f();
     private final Vector3f renderUp = new Vector3f();
     private final Quaternionf bloomRotCache = new Quaternionf();
@@ -186,26 +161,27 @@ public class Trails extends Module {
         }
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         Trails module = active();
-        if (module == null || mc.player == null || module.stateAnim < 0.05f) return;
-        if (module.filteredCache.isEmpty()) return;
+        if (module == null || mc.player == null || mc.gameRenderer == null || context == null) return;
+        if (module.stateAnim < 0.05f || module.filteredCache.isEmpty()) return;
 
-        float ticks = context.tickCounter() != null ? context.tickCounter().getGameTimeDeltaPartialTick(true) : 1.0f;
+        PoseStack matrix = context.poseStack();
+        SubmitNodeCollector collector = context.submitNodeCollector();
+        if (matrix == null || collector == null) return;
+
+        float ticks = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float alphaPC = module.stateAnim;
         float lightPC = module.lightAnim;
         int fsz = module.filteredCache.size();
         long nowMs = System.currentTimeMillis();
 
-        PoseStack matrix = context.matrixStack();
-        Vec3 cam = context.camera().getPosition();
+        var camera = mc.gameRenderer.getMainCamera();
+        Vec3 cam = camera.getPosition();
         double camX = cam.x, camY = cam.y, camZ = cam.z;
-
-        MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(module.allocator);
-
-        float fCamYaw = context.camera().getYRot();
-        float fCamPitch = context.camera().getXRot();
-        Quaternionf camRot = context.camera().rotation();
+        float fCamYaw = camera.getYRot();
+        float fCamPitch = camera.getXRot();
+        Quaternionf camRot = camera.rotation();
         camRot.transform(module.renderRight.set(1, 0, 0));
         camRot.transform(module.renderUp.set(0, 1, 0));
         module.bloomRotCache.identity()
@@ -214,32 +190,25 @@ public class Trails extends Module {
 
         for (int i = 0; i < fsz; i++) {
             DashCubic cubic = module.filteredCache.get(i);
-            ResourceLocation tex = cubic.dashTexture.getCurrent(nowMs);
+            Identifier tex = cubic.dashTexture.getCurrent(nowMs);
             if (tex == null) continue;
             float aPC = cubic.alphaAnim * alphaPC;
             float ext = 128f * 0.033f * aPC * 0.3f;
             int col = cubic.color;
+
             matrix.pushPose();
             matrix.translate(cubic.getRenderX(ticks) - camX,
                     cubic.getRenderY(ticks) - camY,
                     cubic.getRenderZ(ticks) - camZ);
             module.applyBodyRotation(matrix, cubic.rotate, fCamYaw, fCamPitch);
             matrix.scale(-0.1f, -0.1f, 0.1f);
-            drawTexQuad(immediate.getBuffer(CUBIC_LAYER.apply(tex)),
-                    matrix.last().pose(),
-                    -ext, -ext, ext, ext,
-                    overCol(col, 0xFFFFFFFF, 0.4f), aPC);
+            collector.submitCustomGeometry(matrix, RenderTypes.entityTranslucent(tex),
+                    (pose, buffer) -> drawTexQuad(buffer, pose.pose(),
+                            -ext, -ext, ext, ext, overCol(col, 0xFFFFFFFF, 0.4f), aPC));
             matrix.popPose();
-        }
 
-        VertexConsumer bloomBuf = immediate.getBuffer(CUBIC_LAYER.apply(BLOOM_TEX));
-        for (int i = 0; i < fsz; i++) {
-            DashCubic cubic = module.filteredCache.get(i);
-            float aPC = cubic.alphaAnim * alphaPC;
             float base = 128f * 0.033f * aPC * 0.3f;
-
             float timePcOf = 1f - cubic.cachedTimePC;
-            int col = cubic.color;
             int baseCol = overCol(col, 0xFFFFFFFF, 0.18f);
             matrix.pushPose();
             matrix.translate(cubic.getRenderX(ticks) - camX,
@@ -247,20 +216,24 @@ public class Trails extends Module {
                     cubic.getRenderZ(ticks) - camZ);
             matrix.mulPose(module.bloomRotCache);
             matrix.scale(-0.1f, -0.1f, 0.1f);
-            Matrix4f mat = matrix.last().pose();
-            drawTexQuad(bloomBuf, mat, -base * 6f, -base * 6f, base * 6f, base * 6f, swapAlpha(baseCol, 15f * aPC));
-            drawTexQuad(bloomBuf, mat, -base * 2.2f, -base * 2.2f, base * 2.2f, base * 2.2f, swapAlpha(baseCol, 70f * aPC));
-            drawTexQuad(bloomBuf, mat, -base * 1.1f, -base * 1.1f, base * 1.1f, base * 1.1f, swapAlpha(baseCol, 140f * aPC));
-            if (lightPC > 0f) {
-                float aMul = aPC * lightPC;
-                float bigExt = base * (1f + 8f * timePcOf * aMul);
-                drawTexQuad(bloomBuf, mat, -bigExt, -bigExt, bigExt, bigExt,
-                        swapAlpha(multDark(baseCol, aMul / 4f), 95f * aMul));
-            }
+            collector.submitCustomGeometry(matrix, RenderTypes.entityTranslucent(BLOOM_TEX),
+                    (pose, bloomBuffer) -> {
+                        Matrix4f mat = pose.pose();
+                        drawTexQuad(bloomBuffer, mat, -base * 6f, -base * 6f, base * 6f, base * 6f,
+                                swapAlpha(baseCol, 15f * aPC));
+                        drawTexQuad(bloomBuffer, mat, -base * 2.2f, -base * 2.2f, base * 2.2f, base * 2.2f,
+                                swapAlpha(baseCol, 70f * aPC));
+                        drawTexQuad(bloomBuffer, mat, -base * 1.1f, -base * 1.1f, base * 1.1f, base * 1.1f,
+                                swapAlpha(baseCol, 140f * aPC));
+                        if (lightPC > 0f) {
+                            float aMul = aPC * lightPC;
+                            float bigExt = base * (1f + 8f * timePcOf * aMul);
+                            drawTexQuad(bloomBuffer, mat, -bigExt, -bigExt, bigExt, bigExt,
+                                    swapAlpha(multDark(baseCol, aMul / 4f), 95f * aMul));
+                        }
+                    });
             matrix.popPose();
         }
-
-        immediate.endBatch();
     }
 
     private void applyBodyRotation(PoseStack m, float[] rotate, float camYaw, float camPitch) {
@@ -405,7 +378,7 @@ public class Trails extends Module {
     }
 
     private class DashTexture {
-        private final List<ResourceLocation> textures;
+        private final List<Identifier> textures;
         private final boolean animated;
         private final long spawnTime = System.currentTimeMillis();
         private final long animDur;
@@ -424,7 +397,7 @@ public class Trails extends Module {
             }
         }
 
-        ResourceLocation getCurrent(long nowMs) {
+        Identifier getCurrent(long nowMs) {
             if (textures.isEmpty()) return null;
             if (animated && textures.size() > 1 && animDur > 0) {
                 int idx = (int) (((nowMs - spawnTime) / DASH_FRAME_TIME_MS) % textures.size());
