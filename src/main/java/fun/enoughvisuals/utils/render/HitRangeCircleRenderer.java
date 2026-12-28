@@ -48,7 +48,7 @@ public final class HitRangeCircleRenderer {
         Vec3 entityPos = new Vec3(state.x, state.y, state.z);
         int color = config.color.get();
         if (config.randomColors.get()) {
-            color = (state.name == null ? 0 : state.name.hashCode()) | 0xFF000000;
+            color = (state.nameTag == null ? 0 : state.nameTag.getString().hashCode()) | 0xFF000000;
         } else if (config.colorWhenInRange.get()
                 && state.id != player.getId()
                 && entityPos.closerThan(player.position(), config.radius.get())) {
