@@ -11,7 +11,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 public final class Emotions extends Module {
     private static Emotions instance;
     private final BindSetting wheelBind = add(new BindSetting(
-            "Клавиша колеса", "wheel_bind", "Удерживайте для выбора анимации", GLFW.GLFW_KEY_V));
+            "Клавиша колеса", "wheel_bind", "Удерживайте для выбора анимации", InputConstants.KEY_V));
 
     public Emotions() {
         instance = this;
