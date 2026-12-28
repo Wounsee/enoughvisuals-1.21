@@ -6,7 +6,6 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 
@@ -66,14 +65,14 @@ public final class AttackEffect extends Module {
         matricesReady = true;
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
+    public static void renderInWorld() {
         AttackEffect module = INSTANCE;
-        if (module == null || !module.isEnabled() || !matricesReady || context == null || context.camera() == null
-                || mc.level == null || mc.player == null) return;
+        if (module == null || !module.isEnabled() || !matricesReady || mc.level == null || mc.player == null
+                || mc.gameRenderer == null) return;
         module.syncSettings();
-        float tick = context.tickCounter() == null ? 1.0F : context.tickCounter().getGameTimeDeltaPartialTick(true);
+        float tick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         fun.enoughvisuals.port.WorldRenderCapture capture = new fun.enoughvisuals.port.WorldRenderCapture(
-                context.camera(), new Matrix4f(POSITION), new Matrix4f(PROJECTION));
+                mc.gameRenderer.getMainCamera(), new Matrix4f(POSITION), new Matrix4f(PROJECTION));
         module.renderer.onWorldRenderContext(new fun.enoughvisuals.port.WorldRenderContextEvent(
                 mc, mc.gameRenderer, capture, tick));
     }
