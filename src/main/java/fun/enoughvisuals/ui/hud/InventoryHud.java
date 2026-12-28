@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.GuiAlphaLayer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
@@ -33,7 +33,7 @@ public final class InventoryHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
@@ -64,11 +64,11 @@ public final class InventoryHud extends HudElement {
         });
     }
 
-    private static void drawSlot(GuiGraphics ctx, float x, float y, float size, float alpha) {
+    private static void drawSlot(GuiGraphicsExtractor ctx, float x, float y, float size, float alpha) {
         HudDesign.drawItemSlot(ctx, x, y, size, alpha, false);
     }
 
-    private static void drawStack(GuiGraphics ctx, Minecraft client, ItemStack stack,
+    private static void drawStack(GuiGraphicsExtractor ctx, Minecraft client, ItemStack stack,
                                   float x, float y, float scale) {
         ctx.pose().pushPose();
         ctx.pose().translate(x, y, 30f);
