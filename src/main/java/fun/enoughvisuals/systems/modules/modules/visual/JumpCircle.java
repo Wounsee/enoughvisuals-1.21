@@ -4,14 +4,20 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 @Register(name = "JumpCircle", id = "jump_circle", description = "Гравитационная линза при прыжке", category = Category.VISUAL)
 public final class JumpCircle extends Module {
     private static JumpCircle INSTANCE;
+    private static boolean renderEventRegistered;
     private final fun.enoughvisuals.port.JumpCircle renderer = new fun.enoughvisuals.port.JumpCircle();
 
     public JumpCircle() {
         INSTANCE = this;
+        if (!renderEventRegistered) {
+            LevelRenderEvents.COLLECT_SUBMITS.register(context -> JumpCircle.renderInWorld(context));
+            renderEventRegistered = true;
+        }
     }
 
     public static void onLocalPlayerJump() {
