@@ -5,13 +5,8 @@ on:
     branches:
       - port/mc-26.3
     paths:
-      - "src/main/java/**"
-      - "src/main/resources/**"
-      - "build.gradle"
-      - "gradle.properties"
-      - "gradle/wrapper/gradle-wrapper.properties"
-      - "cosmetic-build/**"
       - ".github/workflows/port-26.3-compile.yml"
+      - "port-26.3-ci-trigger.txt"
   workflow_dispatch:
 
 permissions:
@@ -28,6 +23,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: port/mc-26.3
 
       - uses: actions/setup-java@v4
         with:
