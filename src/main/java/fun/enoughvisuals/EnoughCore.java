@@ -179,6 +179,7 @@ public final class EnoughCore {
             Particles.renderInWorld(context);
             JumpCircle.renderInWorld(context);
             JumpEffect.renderInWorld(context);
+            GraffitiManager.getInstance().renderWorld(context);
         });
 
         WorldRenderEvents.BEFORE_ENTITIES.register(ShaderEspRenderer::beginWorldFrame);
@@ -194,7 +195,6 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(Svetoch::renderInWorld);
         WorldRenderEvents.LAST.register(Trails::renderInWorld);
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AttackEffect.renderInWorld());
-        WorldRenderEvents.LAST.register(GraffitiManager.getInstance()::renderWorld);
         WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
