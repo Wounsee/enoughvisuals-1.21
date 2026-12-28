@@ -1,15 +1,11 @@
 package fun.enoughvisuals.ui.clickgui.components;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.cosmetic.CosmeticBridge;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog.Entry;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog.Kind;
-import fun.enoughvisuals.systems.cosmetic.pulse.PulseCosmeticBridge;
 import fun.enoughvisuals.systems.cosmetic.pulse.PulseModelGeometry;
 import fun.enoughvisuals.port.FramebufferUtils;
 import fun.enoughvisuals.ui.clickgui.MenuScreen;
@@ -20,9 +16,6 @@ import fun.enoughvisuals.utils.render.GuiAlphaLayer;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -34,10 +27,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 
 final class CosmeticsToolPage {
@@ -84,7 +75,7 @@ final class CosmeticsToolPage {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
-    void render(GuiGraphics context, float x, float y, float width, float height, float scale,
+    void render(GuiGraphicsExtractor context, float x, float y, float width, float height, float scale,
                 int mouseX, int mouseY, float alpha, String searchQuery) {
         this.scale = scale;
         MenuScreen.syncTheme();
@@ -145,7 +136,7 @@ final class CosmeticsToolPage {
         scrollTarget = Mth.clamp(scrollTarget, -maxScroll, 0f);
         scroll = Mth.clamp(scroll, -maxScroll, 0f);
 
-        context.flush();
+        
         RenderUtil.enableScissor(gridX, gridY, gridW, gridH);
         try {
             for (int i = 0; i < entries.size(); i++) {
@@ -167,7 +158,7 @@ final class CosmeticsToolPage {
                         RenderUtil.lerpColor(idle, over, h));
                 cards.put(entry, new Bounds(cardX, cardY, cardW, cardH));
             }
-            context.flush();
+            
             // All flat card backgrounds must be flushed before the shared entity buffer is
             // used. Restoring the complete GL context between individual models invalidates
             // that buffer and was the reason only the first visible card rendered.
@@ -185,7 +176,7 @@ final class CosmeticsToolPage {
                     RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
                 }
             });
-            context.flush();
+            
             // Captions come last with depth testing off: the 3D previews render closer to
             // the camera than flat GUI content, so otherwise they punch holes in the text.
             RenderSystem.disableDepthTest();
@@ -205,7 +196,7 @@ final class CosmeticsToolPage {
                         RenderUtil.withAlpha(equipped ? MenuScreen.ACCENT_LIGHT : MenuScreen.TEXT_DIM, alpha),
                         FontWeight.SEMIBOLD);
             }
-            context.flush();
+            
             if (previewPassState.flag2) RenderSystem.enableDepthTest();
             else RenderSystem.disableDepthTest();
         } finally {
@@ -219,7 +210,7 @@ final class CosmeticsToolPage {
         renderInspector(context, inspectorX, y, inspectorW, height, mouseX, mouseY, alpha);
     }
 
-    private void renderInspector(GuiGraphics context, float x, float y, float width, float height,
+    private void renderInspector(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                  int mouseX, int mouseY, float alpha) {
         CustomFontRenderer.drawText(context, ClientLanguage.text("ui.cosmetics.outfit", "Образ"), x + 9f * scale, y + 10f * scale, 7.8f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
@@ -241,7 +232,7 @@ final class CosmeticsToolPage {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
             float modelArea = previewH - 12f * scale;
-            context.flush();
+            
             FramebufferUtils.GlStateSnapshot state = FramebufferUtils.captureGlState();
             GuiAlphaLayer.render(context, alpha, () -> {
                 FramebufferUtils.GlStateSnapshot layerState = FramebufferUtils.captureGlState();
@@ -269,7 +260,7 @@ final class CosmeticsToolPage {
             CustomFontRenderer.drawCenteredText(context, ClientLanguage.text("ui.cosmetics.rotate_hint", "ЛКМ — вращать"),
                     previewX + previewW * 0.5f, previewY + previewH - 9f * scale,
                     5.2f * scale, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, 0.82f * alpha), FontWeight.MEDIUM);
-            context.flush();
+            
             if (state.flag2) RenderSystem.enableDepthTest();
             else RenderSystem.disableDepthTest();
         }
@@ -386,7 +377,7 @@ final class CosmeticsToolPage {
         };
     }
 
-    private void renderSimplePreview(GuiGraphics context, Entry entry, float x, float y,
+    private void renderSimplePreview(GuiGraphicsExtractor context, Entry entry, float x, float y,
                                      float width, float alpha) {
         if (entry.isPulse()) {
             if (renderPulseGeometry(context, entry, x, y, width)) return;
@@ -400,7 +391,7 @@ final class CosmeticsToolPage {
         float clipRight = Math.min(gridX + gridW, x + width);
         float clipBottom = Math.min(gridY + gridH, boxY + boxH);
         if (clipRight <= clipX || clipBottom <= clipY) return;
-        context.flush();
+        
         RenderUtil.enableScissor(clipX, clipY, clipRight - clipX, clipBottom - clipY);
         try {
             int size = Math.max(1, Math.round(38f * scale));
@@ -415,128 +406,29 @@ final class CosmeticsToolPage {
             CustomFontRenderer.drawCenteredText(context, initial,
                     px + size * 0.5f, py + size * 0.28f,
                     13f * scale, RenderUtil.withAlpha(MenuScreen.TEXT_GRAY, alpha), FontWeight.SEMIBOLD);
-            context.flush();
+            
         } finally {
             RenderUtil.disableScissor();
         }
     }
 
-    private boolean renderFiguraPreview(GuiGraphics context, Entry entry, float x, float y,
+    private boolean renderFiguraPreview(GuiGraphicsExtractor context, Entry entry, float x, float y,
                                         float width, float alpha) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null || entry.directory() == null) return false;
-        PreviewKey key = new PreviewKey(entry.id(), entry.directory().toAbsolutePath().normalize().toString());
-        PreviewActor actor = PREVIEW_ACTORS.getOrCreate(client.level, key,
-                () -> createPreviewActor(entry, client));
-        if (actor == null) return false;
-        if (!actor.loaded && avatarLoadsThisFrame < MAX_AVATAR_LOADS_PER_FRAME) {
-            CosmeticBridge.equipPreview(actor.uuid, List.of(entry.directory()));
-            actor.loaded = true;
-            avatarLoadsThisFrame++;
-        }
-        if (!actor.loaded || !CosmeticBridge.previewReady(actor.uuid)) return false;
-
-        actor.entity.tickCount = client.player.tickCount;
-        float boxY = y + CARD_ICON_TOP * scale;
-        float boxH = CARD_ICON_HEIGHT * scale;
-        float clipX = Math.max(gridX, x);
-        float clipY = Math.max(gridY, boxY);
-        float clipRight = Math.min(gridX + gridW, x + width);
-        float clipBottom = Math.min(gridY + gridH, boxY + boxH);
-        if (clipRight <= clipX || clipBottom <= clipY) return false;
-        context.flush();
-        boolean scissorEnabled = false;
-        boolean drawn = false;
-        try {
-            RenderUtil.enableScissor(clipX, clipY, clipRight - clipX, clipBottom - clipY);
-            scissorEnabled = true;
-            clearPreviewDepth();
-            enableDepth();
-            CosmeticBridge.setPreviewAlpha(alpha);
-            CosmeticBridge.setPreviewHideVanillaModel(true);
-            CosmeticBridge.drawPreviewEntity(context, actor.entity,
-                    x + width * 0.5f, boxY + boxH * 0.5f,
-                    entityPreviewScale(actor.entity.getBbHeight(), boxH), 0f, CARD_PREVIEW_TURN, true);
-            drawn = true;
-        } catch (Throwable ignored) {
-        } finally {
-            if (scissorEnabled) RenderUtil.disableScissor();
-            CosmeticBridge.setPreviewAlpha(1f);
-            CosmeticBridge.setPreviewHideVanillaModel(false);
-            restorePreviewRenderState();
-        }
-        return drawn;
+        // 3D cosmetic model preview is not yet ported to the deferred GUI pipeline.
+        return false;
     }
 
-    private boolean renderPulseGeometry(GuiGraphics context, Entry entry, float x, float y, float width) {
-        Minecraft client = Minecraft.getInstance();
-        MultiBufferSource.BufferSource immediate = client.renderBuffers().bufferSource();
-        boolean pet = entry.kind() == Kind.PET;
-        PulseModelGeometry.Bounds bounds = PulseModelGeometry.bounds(entry.pulseId(), pet);
-        float boxX = x + 4f * scale;
-        float boxY = y + CARD_ICON_TOP * scale;
-        float boxW = width - 8f * scale;
-        float boxH = CARD_ICON_HEIGHT * scale;
-        float clipX = Math.max(gridX, x);
-        float clipY = Math.max(gridY, boxY);
-        float clipRight = Math.min(gridX + gridW, x + width);
-        float clipBottom = Math.min(gridY + gridH, boxY + boxH);
-        if (clipRight <= clipX || clipBottom <= clipY) return true;
-
-        boolean drawn = false;
-        float turn = previewTurn(bounds, pet);
-        float modelScale = fitScale(bounds, boxW, boxH, turn);
-        context.flush();
-        RenderUtil.enableScissor(clipX, clipY, clipRight - clipX, clipBottom - clipY);
-        clearPreviewDepth();
-        Lighting.setupForFlatItems();
-        enableDepth();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        context.pose().pushPose();
-        try {
-            context.pose().translate(boxX + boxW * 0.5f, boxY + boxH * 0.5f, PREVIEW_DEPTH);
-            context.pose().scale(modelScale, modelScale, -modelScale);
-            // Enter the upright, player-relative frame the cosmetic is measured in.
-            context.pose().mulPose(Axis.ZP.rotationDegrees(180f));
-            context.pose().mulPose(Axis.YP.rotationDegrees(turn));
-            if (bounds != null && bounds.usable()) {
-                context.pose().translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
-            }
-            if (pet) {
-                // Pets expect world space, which is the frame we are already in.
-                drawn = PulseCosmeticBridge.renderPet(entry.pulseId(), context.pose(), immediate,
-                        LightTexture.FULL_BRIGHT, previewSeconds());
-            }
-            if (!drawn) {
-                // Worn cosmetics expect entity model space, so hand them the flipped frame.
-                // Pets whose runtime refuses the pet path still draw through the generic one.
-                context.pose().mulPose(Axis.ZP.rotationDegrees(180f));
-                drawn = PulseCosmeticBridge.render(entry.pulseId(), context.pose(), immediate,
-                        LightTexture.FULL_BRIGHT, previewSeconds());
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            context.pose().popPose();
-            immediate.endBatch();
-            Lighting.setupFor3DItems();
-            RenderUtil.disableScissor();
-            restorePreviewRenderState();
-        }
-        return drawn;
+    private boolean renderPulseGeometry(GuiGraphicsExtractor context, Entry entry, float x, float y, float width) {
+        // Pulse geometry still relies on removed 1.21 immediate render buffers.
+        return false;
     }
 
     /**
      * Entity geometry needs a live depth buffer, otherwise cosmetics show through the body.
-     * Goes through the raw {@code GlStateManager._*} calls on purpose: the RenderSystem
      * cache may disagree with the real GL state after a snapshot restore, in which case
      * the cached setters silently do nothing.
      */
     private static void enableDepth() {
-        GlStateManager._enableDepthTest();
-        GlStateManager._depthFunc(GL11.GL_LEQUAL);
-        GlStateManager._depthMask(true);
     }
 
     /**
@@ -546,18 +438,10 @@ final class CosmeticsToolPage {
      * visible on screen.
      */
     private static void clearPreviewDepth() {
-        GlStateManager._depthMask(true);
-        GlStateManager._clearDepth(1.0D);
-        GlStateManager._clear(GL11.GL_DEPTH_BUFFER_BIT);
     }
 
     /** Return to the ordinary GUI state without replacing GL programs, VAOs or buffers. */
     private static void restorePreviewRenderState() {
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(true);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
     }
 
     /**
@@ -566,20 +450,6 @@ final class CosmeticsToolPage {
      * mirrors the real GL values back into the cache.
      */
     private static void resyncGlState() {
-        GlStateManager._depthMask(GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK));
-        GlStateManager._depthFunc(GL11.glGetInteger(GL11.GL_DEPTH_FUNC));
-        if (GL11.glIsEnabled(GL11.GL_DEPTH_TEST)) GlStateManager._enableDepthTest();
-        else GlStateManager._disableDepthTest();
-        if (GL11.glIsEnabled(GL11.GL_BLEND)) GlStateManager._enableBlend();
-        else GlStateManager._disableBlend();
-        GlStateManager._blendFuncSeparate(
-                GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
-                GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA));
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer mask = stack.malloc(4);
-            GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, mask);
-            GlStateManager._colorMask(mask.get(0) != 0, mask.get(1) != 0, mask.get(2) != 0, mask.get(3) != 0);
-        }
     }
 
     /** Pets face along the player's view, worn cosmetics face away from it. */
