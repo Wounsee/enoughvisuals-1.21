@@ -309,7 +309,7 @@ public class Prediction extends Module {
         ctx.pose().translate(x, y);
 
         float iconY = startY + (height - iconSize) / 2f - 0.5f;
-        ctx.pose().pushPose();
+        ctx.pose().pushMatrix();
         ctx.pose().translate(startX, iconY);
         ctx.pose().scale(iconSize / 16f, iconSize / 16f);
         ctx.item(stack, 0, 0);
@@ -319,7 +319,7 @@ public class Prediction extends Module {
         float textX = startX + iconSize + gap;
         CustomFontRenderer.drawText(ctx, name, textX, textY, nameSize, 0xFFFFFFFF, FontWeight.SEMIBOLD);
 
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
     private boolean drawPredictionTube(VertexConsumer buffer, Matrix4f matrix, Vec3 camPos,
