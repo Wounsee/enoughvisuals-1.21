@@ -7,7 +7,7 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.client.GraphicsStatus;
+import net.minecraft.client.option.GraphicsMode;
 import net.minecraft.server.level.ParticleStatus;
 
 @Register(
@@ -51,7 +51,7 @@ public final class Optimization extends Module {
     private Integer originalMaxFps;
     private Boolean originalRawMouse;
     private Boolean originalVsync;
-    private GraphicsStatus originalGraphicsMode;
+    private GraphicsMode originalGraphicsMode;
     private ParticleStatus originalParticlesMode;
     private Double originalEntityDistance;
 
@@ -171,8 +171,8 @@ public final class Optimization extends Module {
             }
             if (fastGraphics.get()) {
                 if (mc.options.ambientOcclusion().get()) mc.options.ambientOcclusion().set(false);
-                if (mc.options.graphicsMode().get() != GraphicsStatus.FAST) {
-                    mc.options.graphicsMode().set(GraphicsStatus.FAST);
+                if (mc.options.graphicsMode().get() != GraphicsMode.FAST) {
+                    mc.options.graphicsMode().set(GraphicsMode.FAST);
                     reloadRenderer = true;
                 }
             }
