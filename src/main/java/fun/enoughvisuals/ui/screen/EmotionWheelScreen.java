@@ -2,9 +2,9 @@ package fun.enoughvisuals.ui.screen;
 
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.sdl.SDLMouse;
 
 public final class EmotionWheelScreen extends Screen {
     public EmotionWheelScreen() { super(Component.empty()); }
@@ -16,9 +16,9 @@ public final class EmotionWheelScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        context.requestCursor(CursorTypes.CROSSHAIR);
         // Screen initialization unlocks the mouse; keep its coordinates for the
         // radial selector but hide the platform arrow in favour of our dot.
-        hideNativeCursor();
         EmotionWheelManager manager = EmotionWheelManager.getInstance();
         manager.updatePointer(mouseX, mouseY, width, height);
         manager.render(context);
@@ -43,10 +43,4 @@ public final class EmotionWheelScreen extends Screen {
         super.onClose();
     }
 
-    private static void hideNativeCursor() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.getWindow() != null) {
-            SDLMouse.SDL_HideCursor();
-        }
-    }
 }
