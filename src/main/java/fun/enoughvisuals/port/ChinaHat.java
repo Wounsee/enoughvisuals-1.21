@@ -12,7 +12,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
 @ModuleRegister(
    name = "ChinaHat",
@@ -72,7 +72,7 @@ public final class ChinaHat extends Module {
    }
 
    public static void renderForPlayer(
-      PlayerRenderState playerEntityRenderState,
+      AvatarRenderState playerEntityRenderState,
       PlayerModel playerEntityModel,
       PoseStack matrixStack,
       SubmitNodeCollector vertexConsumerProvider,
@@ -85,7 +85,7 @@ public final class ChinaHat extends Module {
    }
 
    private void invoke(
-      PlayerRenderState playerEntityRenderState,
+      AvatarRenderState playerEntityRenderState,
       PlayerModel playerEntityModel,
       PoseStack matrixStack,
       SubmitNodeCollector vertexConsumerProvider
