@@ -1,0 +1,28 @@
+name: Export port source snapshot
+
+on:
+  push:
+    branches:
+      - port/mc-26.3
+    paths:
+      - .github/workflows/export-port-source.yml
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/mc-26.3
+      - name: Package working tree
+        run: |
+          mkdir -p out
+          git archive --format=zip --output=out/enoughvisuals-port-26.3.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enoughvisuals-port-26.3-source
+          path: out/enoughvisuals-port-26.3.zip
+          retention-days: 7
