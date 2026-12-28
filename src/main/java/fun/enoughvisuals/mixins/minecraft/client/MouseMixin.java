@@ -28,7 +28,7 @@ public class MouseMixin {
     private static final boolean[] ENOUGH_BUTTONS_DOWN = new boolean[16];
 
     public static boolean enough$isMouseButtonDown(int button) {
-        return button >= 1 && button < ENOUGH_BUTTONS_DOWN.length && ENOUGH_BUTTONS_DOWN[button];
+        return button >= 0 && button < ENOUGH_BUTTONS_DOWN.length && ENOUGH_BUTTONS_DOWN[button];
     }
 
     @Redirect(method = "turnPlayer",
@@ -45,7 +45,7 @@ public class MouseMixin {
 
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void enough$onMouseButton(long window, int button, int action, int mods, CallbackInfo ci) {
-        if (button >= 1 && button < ENOUGH_BUTTONS_DOWN.length) {
+        if (button >= 0 && button < ENOUGH_BUTTONS_DOWN.length) {
             ENOUGH_BUTTONS_DOWN[button] = action != InputConstants.RELEASE;
         }
         Minecraft client = Minecraft.getInstance();
