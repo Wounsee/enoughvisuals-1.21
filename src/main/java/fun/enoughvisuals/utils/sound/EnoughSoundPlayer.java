@@ -2,7 +2,7 @@ package fun.enoughvisuals.utils.sound;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
 public final class EnoughSoundPlayer {
@@ -55,7 +55,7 @@ public final class EnoughSoundPlayer {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.getSoundManager() == null) return;
 
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("enough", soundPath);
+        Identifier id = Identifier.fromNamespaceAndPath("enough", soundPath);
         SoundEvent event = SoundEvent.createVariableRangeEvent(id);
         float v = Math.max(0.0f, Math.min(1.0f, volume));
         float p = Math.max(0.5f, Math.min(2.0f, pitch));
