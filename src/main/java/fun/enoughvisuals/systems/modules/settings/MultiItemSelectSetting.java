@@ -33,7 +33,7 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
         for (Identifier key : BuiltInRegistries.ITEM.keySet()) {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
-            out.add(new ItemOption(key.toString(), item.getName().getString()));
+            out.add(new ItemOption(key.toString(), item.getName(new ItemStack(item)).getString()));
         }
         out.sort(Comparator.comparing(ItemOption::label, String.CASE_INSENSITIVE_ORDER));
         return out;
