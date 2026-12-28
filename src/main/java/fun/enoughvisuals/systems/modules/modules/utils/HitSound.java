@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
@@ -36,7 +36,7 @@ public class HitSound extends Module {
         if (INSTANCE == null || !INSTANCE.isEnabled() || mc.player == null || mc.level == null) return;
 
         String soundName = "hit." + INSTANCE.sound.get().toLowerCase();
-        SoundEvent event = SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath("enough", soundName));
+        SoundEvent event = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("enough", soundName));
 
         mc.level.playLocalSound(
                 mc.player.getX(), mc.player.getY(), mc.player.getZ(),
