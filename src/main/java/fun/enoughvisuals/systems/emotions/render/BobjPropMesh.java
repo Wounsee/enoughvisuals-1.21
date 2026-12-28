@@ -142,8 +142,19 @@ final class BobjPropMesh {
             int overlay,
             float alpha
     ) {
+        render(pose, matrices.last(), vertices, light, overlay, alpha);
+    }
+
+    /** Emits this prop using the pose snapshot captured by the deferred submit callback. */
+    void render(
+            BobjRig.Pose pose,
+            PoseStack.Pose entry,
+            VertexConsumer vertices,
+            int light,
+            int overlay,
+            float alpha
+    ) {
         Map<String, Matrix3f> normalMatrices = new HashMap<>();
-        PoseStack.Pose entry = matrices.last();
         Vector4f transformedPosition = new Vector4f();
         Vector3f transformedNormal = new Vector3f();
         Vector3f finalNormal = new Vector3f();
