@@ -2,22 +2,19 @@ package fun.enoughvisuals.port;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.Generated;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.Arrow;
-import net.minecraft.world.entity.projectile.ThrownEnderpearl;
-import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -25,9 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.port.api.Module;
 import fun.enoughvisuals.port.api.ModuleRegister;
@@ -54,7 +49,6 @@ public class Particles extends Module {
    private static final int INT_VALUE = 1024;
    private long timestamp = System.nanoTime();
    private static final String PORTED = "enoughfx";
-   private static final Map<Particles.ParticlesState2, RenderType> VALUES_BY_KEY = new ConcurrentHashMap<>();
    private final List<Particles.ParticlesState> items = new ArrayList<>();
    private final List<Particles.ParticlesState> items2 = new ArrayList<>();
    private final List<Particles.ParticlesState> items3 = new ArrayList<>();
@@ -198,24 +192,20 @@ public class Particles extends Module {
    @EventHandler
    public void onRender3D(Render3DEvent render3DEvent) {
       PoseStack matrices = render3DEvent.getMatrixStack();
-      Vec3 vec3d6 = CLIENT.gameRenderer.getMainCamera().getPosition();
-      long longValue2 = System.nanoTime();
-      double doubleValue4 = (longValue2 - this.timestamp) / 1.0E9;
-      this.timestamp = longValue2;
-      ByteBufferBuilder bufferAllocator = new ByteBufferBuilder(262144);
-      BufferSource immediate2 = MultiBufferSource.immediate(bufferAllocator);
+      SubmitNodeCollector collector = render3DEvent.getSubmitNodeCollector();
+      if (matrices == null || collector == null) return;
 
-      try {
-         long longValue3 = this.compute();
-         long longValue4 = Math.min(400L, Math.max(100L, longValue3 / 5L));
-         long longValue5 = Math.max(longValue4 + 1L, (long)((float)longValue3 * 0.62F));
-         this.invoke4(matrices, immediate2, vec3d6, this.items, longValue4, longValue5, doubleValue4);
-         this.invoke4(matrices, immediate2, vec3d6, this.items3, longValue4, longValue5, doubleValue4);
-         this.invoke4(matrices, immediate2, vec3d6, this.items2, longValue4, longValue5, doubleValue4);
-         immediate2.endBatch();
-      } finally {
-         bufferAllocator.close();
-      }
+      Vec3 cameraPosition = CLIENT.gameRenderer.getMainCamera().getPosition();
+      long now = System.nanoTime();
+      double frameSeconds = (now - this.timestamp) / 1.0E9;
+      this.timestamp = now;
+
+      long lifetime = this.compute();
+      long fadeStart = Math.min(400L, Math.max(100L, lifetime / 5L));
+      long fadeEnd = Math.max(fadeStart + 1L, (long) ((float) lifetime * 0.62F));
+      this.invoke4(matrices, collector, cameraPosition, this.items, fadeStart, fadeEnd, frameSeconds);
+      this.invoke4(matrices, collector, cameraPosition, this.items3, fadeStart, fadeEnd, frameSeconds);
+      this.invoke4(matrices, collector, cameraPosition, this.items2, fadeStart, fadeEnd, frameSeconds);
    }
 
    private long compute() {
@@ -226,7 +216,7 @@ public class Particles extends Module {
       list.removeIf(particlesState -> particlesState.getStopwatch().check((double)l));
    }
 
-   private void invoke4(PoseStack matrixStack, BufferSource immediate, Vec3 vec3d, List<Particles.ParticlesState> list, long l, long m, double d) {
+   private void invoke4(PoseStack matrixStack, SubmitNodeCollector collector, Vec3 vec3d, List<Particles.ParticlesState> list, long l, long m, double d) {
       if (!list.isEmpty()) {
          matrixStack.pushPose();
 
@@ -249,7 +239,7 @@ public class Particles extends Module {
             if (intValue9 > 0) {
                int intValue10 = ColorUtils.compute29(particlesState3.getIntValue3(), intValue9);
                Vec3 vec3d7 = particlesState3.getVec3d();
-               this.invoke5(matrixStack, immediate, particlesState3, (float)vec3d7.x, (float)vec3d7.y, (float)vec3d7.z, particlesState3.floatValue, intValue10, intValue9);
+               this.invoke5(matrixStack, collector, particlesState3, (float)vec3d7.x, (float)vec3d7.y, (float)vec3d7.z, particlesState3.floatValue, intValue10, intValue9);
             }
          }
 
@@ -257,27 +247,24 @@ public class Particles extends Module {
       }
    }
 
-   private void invoke5(PoseStack matrixStack, BufferSource immediate, Particles.ParticlesState particlesState4, float f, float g, float h, float i, int j, int k) {
+   private void invoke5(PoseStack matrixStack, SubmitNodeCollector collector, Particles.ParticlesState particlesState4, float x, float y, float z, float size, int color, int alpha) {
       matrixStack.pushPose();
-      RenderManager.invoke76(matrixStack, f, g, h);
-      matrixStack.mulPose(CLIENT.gameRenderer.getMainCamera().rotation());
-      RenderType renderLayer = VALUES_BY_KEY.computeIfAbsent(
-         particlesState4.getParticlesState2(),
-         particlesState22 -> {
-            ResourceLocation identifier = particlesState22.getIdentifier();
-            return ParticlesRenderLayer.resolve(identifier);
-         }
-      );
-      Pose entry = matrixStack.last();
-      Matrix4f matrix4f2 = entry.pose();
-      Matrix3f matrix3f2 = entry.normal();
-      VertexConsumer vertexConsumer2 = immediate.getBuffer(renderLayer);
-      this.invoke6(vertexConsumer2, matrix4f2, matrix3f2, -i, -i, i * 2.0F, i * 2.0F, j, k);
-      if (particlesState4.particlesState2 == Particles.ParticlesState2.BLOOM) {
-         this.invoke6(vertexConsumer2, matrix4f2, matrix3f2, -i / 2.0F, -i / 2.0F, i, i, j, k);
+      try {
+         RenderManager.invoke76(matrixStack, x, y, z);
+         matrixStack.mulPose(CLIENT.gameRenderer.getMainCamera().rotation());
+         RenderType renderLayer = ParticlesRenderLayer.resolve(particlesState4.getParticlesState2().getIdentifier());
+         boolean bloom = particlesState4.particlesState2 == Particles.ParticlesState2.BLOOM;
+         collector.submitCustomGeometry(matrixStack, renderLayer, (pose, vertexConsumer) -> {
+            this.invoke6(vertexConsumer, pose.pose(), pose.normal(),
+               -size, -size, size * 2.0F, size * 2.0F, color, alpha);
+            if (bloom) {
+               this.invoke6(vertexConsumer, pose.pose(), pose.normal(),
+                  -size / 2.0F, -size / 2.0F, size, size, color, alpha);
+            }
+         });
+      } finally {
+         matrixStack.popPose();
       }
-
-      matrixStack.popPose();
    }
 
    private void invoke6(VertexConsumer vertexConsumer, Matrix4f matrix4f, Matrix3f matrix3f, float f, float g, float h, float i, int j, int k) {
@@ -524,16 +511,16 @@ public class Particles extends Module {
       GEMINI("genshin", false),
       SIMS("rhombus", false);
 
-      private final ResourceLocation identifier;
+      private final Identifier identifier;
       private final boolean flag;
 
       private ParticlesState2(String string2, boolean bl) {
-         this.identifier = ResourceLocation.fromNamespaceAndPath("enoughfx", "textures/world/" + string2 + ".png");
+         this.identifier = Identifier.fromNamespaceAndPath("enoughfx", "textures/world/" + string2 + ".png");
          this.flag = bl;
       }
 
       @Generated
-      public ResourceLocation getIdentifier() {
+      public Identifier getIdentifier() {
          return this.identifier;
       }
 
