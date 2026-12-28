@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 
 public final class BindsHud extends HudElement {
@@ -77,7 +77,7 @@ public final class BindsHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         if (h <= 0.5f) return;
         float s = HudDesign.scale(scale, 0.90f);
