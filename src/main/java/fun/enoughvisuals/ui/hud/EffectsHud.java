@@ -175,7 +175,6 @@ public final class EffectsHud extends HudElement {
         ctx.pose().translate(x, y);
         ctx.pose().scale(size / 16f, size / 16f);
         ctx.item(stack, 0, 0);
-        ctx.flush();
         ctx.pose().popMatrix();
     }
 
