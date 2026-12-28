@@ -122,8 +122,8 @@ public final class ClientActionUtil {
         if (!inGame() || mc.gameMode == null) return false;
         int screenSlot = inventoryToScreenSlot(inventorySlot);
         int syncId = mc.player.containerMenu.containerId;
-        mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ContainerInput.PICKUP, mc.player);
-        mc.gameMode.handleInventoryMouseClick(syncId, 45, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, screenSlot, 0, ContainerInput.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(syncId, 45, 0, ContainerInput.PICKUP, mc.player);
         mc.gameMode.handleInventoryMouseClick(syncId, screenSlot, 0, ClickType.PICKUP, mc.player);
         return true;
     }
