@@ -68,7 +68,7 @@ public abstract class InGameHudMixin {
         MotionBlur.renderExact();
         ColorPlus.renderExact();
         RenderUtil.beginFrame();
-        HudBottomInset.beginFrame(minecraft.screen instanceof ChatScreen,
+        HudBottomInset.beginFrame(minecraft.gui.screen() instanceof ChatScreen,
                 RenderUtil.getFrameDelta());
         HudTopInset.beginFrame();
         // Safety reset: prevents leaked scissor state from clipping vanilla HUD
@@ -117,8 +117,8 @@ public abstract class InGameHudMixin {
         int scaledWidth = mc.getWindow().getGuiScaledWidth();
         int scaledHeight = mc.getWindow().getGuiScaledHeight();
 
-        context.pose().pushPose();
-        context.pose().translate(0, 0, 200f);
+        context.pose().pushMatrix();
+        context.pose().translate(0, 0);
 
         for (int slot = 0; slot < 9; slot++) {
             boolean isLocked = false;
@@ -156,7 +156,7 @@ public abstract class InGameHudMixin {
             }
         }
 
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     @Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
@@ -187,12 +187,12 @@ public abstract class InGameHudMixin {
             return;
         }
 
-        context.pose().pushPose();
+        context.pose().pushMatrix();
         try {
-            context.pose().translate(0f, -HudBottomInset.current(), 0f);
+            context.pose().translate(0f, -HudBottomInset.current());
             original.call(instance, context, tickCounter);
         } finally {
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
     }
 
@@ -236,8 +236,8 @@ public abstract class InGameHudMixin {
             DeltaTracker tickCounter,
             CallbackInfo ci
     ) {
-        context.pose().pushPose();
-        context.pose().translate(0f, -HudBottomInset.current(), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(0f, -HudBottomInset.current());
     }
 
     @Inject(method = "renderExperienceLevel", at = @At("RETURN"))
@@ -246,7 +246,7 @@ public abstract class InGameHudMixin {
             DeltaTracker tickCounter,
             CallbackInfo ci
     ) {
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     @Unique
@@ -257,12 +257,12 @@ public abstract class InGameHudMixin {
             return;
         }
 
-        context.pose().pushPose();
+        context.pose().pushMatrix();
         try {
-            context.pose().translate(0f, -inset, 0f);
+            context.pose().translate(0f, -inset);
             render.run();
         } finally {
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
     }
 
@@ -281,11 +281,11 @@ public abstract class InGameHudMixin {
         // Independent from hudHidden — render even when HUD is hidden (F1)
         // Scale to virtual coordinate space so size is consistent regardless of GUI scale
         float fixedScale = ScreenScaleUtil.scale();
-        ctx.pose().pushPose();
-        ctx.pose().scale(fixedScale, fixedScale, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(fixedScale, fixedScale);
         ItemLight.renderOverlay(ctx, counter.getGameTimeDeltaPartialTick(true));
         Prediction.renderOverlay2D(ctx, counter.getGameTimeDeltaPartialTick(true));
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
 
         if (client.options != null && client.options.hideGui) {
             StencilUtil.resetRenderState();
@@ -295,7 +295,7 @@ public abstract class InGameHudMixin {
         Cooldowns.renderHotbarOverlay(ctx, counter.getGameTimeDeltaPartialTick(true));
         // Vanilla chat preview and scoreboard queue text in DrawContext. Flush it
         // before any later overlay work.
-        ctx.flush();
+        
         DragAndDrop.getInstance().renderAll(ctx, counter.getGameTimeDeltaPartialTick(true));
         MouseParticles.renderHud(ctx, counter.getGameTimeDeltaPartialTick(true));
         StencilUtil.resetRenderState();
@@ -339,16 +339,16 @@ public abstract class InGameHudMixin {
         float centerX = ctx.guiWidth() * 0.5f;
         float tabOffsetY = 24f;
         float originY = tabOffsetY - (1f - progress) * 8f;
-        ctx.pose().pushPose();
+        ctx.pose().pushMatrix();
         HudTopInset.setPlayerListTransform(originY, progress);
         try {
-            ctx.pose().translate(centerX, originY, 0f);
-            ctx.pose().scale(progress, progress, 1f);
-            ctx.pose().translate(-centerX, 0f, 0f);
+            ctx.pose().translate(centerX, originY);
+            ctx.pose().scale(progress, progress);
+            ctx.pose().translate(-centerX, 0f);
             tabList.render(ctx, ctx.guiWidth(), scoreboard, objective);
         } finally {
             HudTopInset.clearPlayerListTransform();
-            ctx.pose().popPose();
+            ctx.pose().popMatrix();
         }
 
         if (!shown && !animations.shouldRenderPlayerList()) {
@@ -394,12 +394,12 @@ public abstract class InGameHudMixin {
         float morph = enough$webPanelCrosshairMorph;
         morph = morph * morph * (3f - 2f * morph);
 
-        context.pose().pushPose();
-        context.pose().scale(fixedScale, fixedScale, 1f);
+        context.pose().pushMatrix();
+        context.pose().scale(fixedScale, fixedScale);
 
         if (!customEnabled) {
             enough$drawVanillaCrosshairMorph(context, x, y, morph);
-            context.pose().popPose();
+            context.pose().popMatrix();
             return;
         }
 
@@ -415,7 +415,7 @@ public abstract class InGameHudMixin {
             float radius = 3.35f + (2.25f - 3.35f) * morph;
             float lineWidth = 0.95f + (0.82f - 0.95f) * morph;
             enough$drawCooldownCircle(context, x, y, radius, lineWidth, color, progress);
-            context.pose().popPose();
+            context.pose().popMatrix();
             return;
         }
 
@@ -427,7 +427,7 @@ public abstract class InGameHudMixin {
         } else {
             enough$drawCsCrosshair(context, module, x, y, progress, morph);
         }
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     @Unique
