@@ -1,6 +1,5 @@
 package fun.enoughvisuals;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import fun.enoughvisuals.systems.config.ConfigSystem;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog;
 import fun.enoughvisuals.systems.hud.DragAndDrop;
@@ -31,26 +30,22 @@ import fun.enoughvisuals.utils.system.NowPlayingService;
 import fun.enoughvisuals.utils.system.TitleBarHelper;
 import fun.enoughvisuals.ui.clickgui.components.IntegratedToolPage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
 import fun.enoughvisuals.ui.screen.EmotionWheelScreen;
 import fun.enoughvisuals.ui.screen.GraffitiWheelScreen;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWImage;
-import org.lwjgl.system.MemoryUtil;
 
-import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
@@ -69,8 +64,8 @@ public final class EnoughCore {
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(
                 new SimpleSynchronousResourceReloadListener() {
                     @Override
-                    public ResourceLocation getFabricId() {
-                        return ResourceLocation.fromNamespaceAndPath("enough", "pulse_emotions");
+                    public Identifier getFabricId() {
+                        return Identifier.fromNamespaceAndPath("enough", "pulse_emotions");
                     }
 
                     @Override
@@ -80,7 +75,7 @@ public final class EnoughCore {
                         if (client != null) client.execute(IntegratedToolPage::invalidateCosmeticPreviewCache);
                     }
                 });
-        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> {
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
             IntegratedToolPage.invalidateCosmeticPreviewCache();
             GraffitiManager.getInstance().clearWorld();
         });
@@ -199,7 +194,7 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(GraffitiManager.getInstance()::renderWorld);
         WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
 
-        HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
             ModuleManager.getInstance().onRender(tickCounter.getGameTimeDeltaPartialTick(true));
             if (!(Minecraft.getInstance().screen instanceof EmotionWheelScreen)) {
                 EmotionWheelManager.getInstance().render(drawContext);
@@ -328,70 +323,13 @@ public final class EnoughCore {
         }
     }
 
+    /**
+     * SDL3 owns the native window handle on Minecraft 26.3. The old GLFW
+     * window-icon path is intentionally disabled until a SDL_Surface-backed
+     * icon adapter is added; it must not load GLFW on 26.3.
+     */
     public static void setIcon() {
-
-        if (Minecraft.getInstance().getWindow() == null) return;
-
-        Path iconPath = net.fabricmc.loader.api.FabricLoader.getInstance()
-
-                .getModContainer("enoughvisuals")
-
-                .flatMap(c -> c.findPath("assets/enough/logo/icon.png"))
-
-                .orElse(null);
-
-        if (iconPath == null) return;
-
-        ByteBuffer byteBuffer = null;
-
-        GLFWImage.Buffer imageBuffer = null;
-
-        try (InputStream in = Files.newInputStream(iconPath);
-
-             NativeImage image = NativeImage.read(in)) {
-
-            byteBuffer = MemoryUtil.memAlloc(image.getWidth() * image.getHeight() * 4);
-
-            for (int y = 0; y < image.getHeight(); y++) {
-
-                for (int x = 0; x < image.getWidth(); x++) {
-
-                    int argb = image.getPixel(x, y);
-
-                    byteBuffer.put((byte) ((argb >> 16) & 0xFF));
-
-                    byteBuffer.put((byte) ((argb >> 8) & 0xFF));
-
-                    byteBuffer.put((byte) (argb & 0xFF));
-
-                    byteBuffer.put((byte) ((argb >> 24) & 0xFF));
-                }
-            }
-
-            byteBuffer.flip();
-
-            imageBuffer = GLFWImage.malloc(1);
-
-            imageBuffer.position(0);
-
-            imageBuffer.width(image.getWidth());
-
-            imageBuffer.height(image.getHeight());
-
-            imageBuffer.pixels(byteBuffer);
-
-            long windowHandle = Minecraft.getInstance().getWindow().getWindow();
-
-            GLFW.glfwSetWindowIcon(windowHandle, imageBuffer);
-        } catch (Exception e) {
-
-            e.printStackTrace();
-        } finally {
-
-            if (byteBuffer != null) MemoryUtil.memFree(byteBuffer);
-
-            if (imageBuffer != null) imageBuffer.free();
-        }
+        // Keep the game-provided icon for the initial 26.3 port.
     }
 
     private static void tickGate(Minecraft client) {
