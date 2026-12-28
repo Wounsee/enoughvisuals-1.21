@@ -9,6 +9,7 @@ on:
       - "src/main/resources/**"
       - "build.gradle"
       - "gradle.properties"
+      - "gradle/wrapper/gradle-wrapper.properties"
       - "cosmetic-build/**"
       - ".github/workflows/port-26.3-compile.yml"
   workflow_dispatch:
@@ -43,7 +44,7 @@ jobs:
       - name: Confirm the Minecraft 26.3 target
         run: |
           grep -q '^minecraft_version=26.3$' gradle.properties
-          grep -q 'officialMojangMappings' build.gradle
+          grep -q 'net.fabricmc.fabric-loom' build.gradle
           if grep -R -nE '^import net\.minecraft\.(client\.render|client\.gl|item)\.\*;' src/main/java; then
             echo "Unmapped Yarn wildcard package imports remain."
             exit 1
