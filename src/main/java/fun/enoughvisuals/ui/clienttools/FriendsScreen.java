@@ -12,9 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class FriendsScreen extends ClientToolScreen {
     public static final String ICON = SolarIcons.FRIENDS;
@@ -67,12 +67,12 @@ public class FriendsScreen extends ClientToolScreen {
     }
 
     @Override
-    protected void drawRowIcon(GuiGraphics ctx, Layout l, ToolRow row, float x, float y,
+    protected void drawRowIcon(GuiGraphicsExtractor ctx, Layout l, ToolRow row, float x, float y,
                                boolean selected, float hover, float alpha) {
         float size = 17f * l.scale();
         float avatarX = x + 6f * l.scale();
         float avatarY = y + 6.5f * l.scale();
-        ResourceLocation skin = findOnlineSkin(row.title());
+        Identifier skin = findOnlineSkin(row.title());
         if (skin != null) {
             RenderUtil.drawRoundedRect(ctx, avatarX - 1f * l.scale(), avatarY - 1f * l.scale(),
                     size + 2f * l.scale(), size + 2f * l.scale(), 6f * l.scale(),
@@ -99,7 +99,7 @@ public class FriendsScreen extends ClientToolScreen {
     }
 
     @Override
-    protected void renderActions(GuiGraphics ctx, Layout layout, int mx, int my, float alpha) {
+    protected void renderActions(GuiGraphicsExtractor ctx, Layout layout, int mx, int my, float alpha) {
         float s = layout.scale();
         float x = layout.actionX() + 10f * s;
         float y = layout.actionY() + 10f * s;
@@ -170,17 +170,17 @@ public class FriendsScreen extends ClientToolScreen {
         }
     }
 
-    private void drawSectionTitle(GuiGraphics ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawSectionTitle(GuiGraphicsExtractor ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 7.2f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawFieldLabel(GuiGraphics ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawFieldLabel(GuiGraphicsExtractor ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 5.8f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.9f), FontWeight.REGULAR);
     }
 
-    private ResourceLocation findOnlineSkin(String name) {
+    private Identifier findOnlineSkin(String name) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.getConnection() == null || name == null || name.isBlank()) {
             return null;
