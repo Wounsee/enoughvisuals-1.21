@@ -101,7 +101,7 @@ public class JumpEffect extends Module {
         }
         if (!lineVertices.isEmpty()) {
             collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucentNoDepthWrite(), (pose, vertexConsumer) ->
-                    emitVertices(vertexConsumer, pose.pose(), lineVertices));
+                    emitLineVertices(vertexConsumer, pose.pose(), lineVertices));
         }
     }
 
@@ -110,6 +110,16 @@ public class JumpEffect extends Module {
         for (ColoredVertex vertex : vertices) {
             consumer.addVertex(matrix, vertex.x, vertex.y, vertex.z)
                     .setColor(vertex.red, vertex.green, vertex.blue, vertex.alpha);
+        }
+    }
+
+    private static void emitLineVertices(VertexConsumer consumer, org.joml.Matrix4f matrix,
+                                         List<ColoredVertex> vertices) {
+        for (ColoredVertex vertex : vertices) {
+            consumer.addVertex(matrix, vertex.x, vertex.y, vertex.z)
+                    .setColor(vertex.red, vertex.green, vertex.blue, vertex.alpha)
+                    .setNormal(0.0f, 1.0f, 0.0f)
+                    .setLineWidth(1.5f);
         }
     }
 
