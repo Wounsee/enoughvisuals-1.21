@@ -4,8 +4,6 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 
@@ -34,13 +32,6 @@ public final class MotionBlur extends Module {
         ported.onDisable();
         matricesReady = false;
         lastFrameNanos = 0L;
-    }
-
-    public static void captureWorldMatrices(WorldRenderContext context) {
-        if (active() == null || context == null || context.matrixStack() == null) return;
-        LAST_POSITION.set(context.matrixStack().last().pose());
-        LAST_PROJECTION.set(RenderSystem.getProjectionMatrix());
-        matricesReady = true;
     }
 
     public static void captureWorldMatrices(Matrix4f position, Matrix4f projection) {
