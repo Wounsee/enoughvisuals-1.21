@@ -1,5 +1,7 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -7,7 +9,6 @@ import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import net.minecraft.client.CameraType;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
 
 @Register(
         name = "FreeLook",
@@ -19,7 +20,7 @@ public final class FreeLook extends Module {
     private static FreeLook instance;
 
     private final BindSetting activationBind = add(new BindSetting(
-            "Клавиша", "activation_bind", "", GLFW.GLFW_KEY_LEFT_ALT));
+            "Клавиша", "activation_bind", "", InputConstants.KEY_LALT));
 
     private boolean active;
     private float cameraYaw;
@@ -87,10 +88,9 @@ public final class FreeLook extends Module {
 
     private static boolean isHeld(int bind) {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
-        long window = mc.getWindow().getWindow();
         if (bind >= 1000) {
-            return GLFW.glfwGetMouseButton(window, bind - 1000) == GLFW.GLFW_PRESS;
+            return MouseMixin.enough$isMouseButtonDown(bind - 1000);
         }
-        return GLFW.glfwGetKey(window, bind) == GLFW.GLFW_PRESS;
+        return InputConstants.isKeyDown(bind);
     }
 }
