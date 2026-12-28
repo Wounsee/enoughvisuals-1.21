@@ -57,7 +57,7 @@ public final class CombatSoundService {
         long now = System.currentTimeMillis();
 
         boolean attackPressed = client.options.keyAttack.isDown();
-        if (attackPressed && !lastAttackPressed && client.screen == null) {
+        if (attackPressed && !lastAttackPressed && client.gui.screen() == null) {
             if (client.mouseHandler != null && client.mouseHandler.isMouseGrabbed()) {
                 if (client.hitResult instanceof EntityHitResult hitResult) {
                     Entity target = hitResult.getEntity();
