@@ -190,7 +190,6 @@ public final class EnoughCore {
         WorldRenderEvents.LAST.register(BlockOverlay::renderInWorld);
         WorldRenderEvents.LAST.register(TargetESP::renderInWorld);
         WorldRenderEvents.LAST.register(KillEffect::renderInWorld);
-        WorldRenderEvents.LAST.register(FriendMarker::renderInWorld);
         WorldRenderEvents.LAST.register(CustomHitbox::renderInWorld);
         WorldRenderEvents.LAST.register(Svetoch::renderInWorld);
         WorldRenderEvents.LAST.register(Trails::renderInWorld);
