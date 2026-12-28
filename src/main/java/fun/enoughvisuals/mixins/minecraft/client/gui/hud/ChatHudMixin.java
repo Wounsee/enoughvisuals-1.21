@@ -22,11 +22,11 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.GuiMessage;
-import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
@@ -52,7 +52,7 @@ public abstract class ChatHudMixin {
     @Shadow private int getLineHeight() { return 0; }
     @Shadow private int getMessageEndIndexAt(double x, double y) { return -1; }
     @Shadow private int getTagIconLeft(GuiMessage.Line line) { return 0; }
-    @Shadow private void drawTagIcon(GuiGraphics context, int x, int y, GuiMessageTag.Icon icon) {}
+    @Shadow private void drawTagIcon(GuiGraphicsExtractor context, int x, int y, GuiMessageTag.Icon icon) {}
     @Shadow private void refreshTrimmedMessages() {}
 
     @Unique
@@ -99,7 +99,7 @@ public abstract class ChatHudMixin {
     }
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void enough$animatedRender(GuiGraphics context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    private void enough$animatedRender(GuiGraphicsExtractor context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
         StencilUtil.resetRenderState();
 
         Animations animations = Animations.active();
@@ -207,7 +207,7 @@ public abstract class ChatHudMixin {
     }
 
     @Inject(method = "render", at = @At("RETURN"))
-    private void enough$resetStateAfterChat(GuiGraphics context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    private void enough$resetStateAfterChat(GuiGraphicsExtractor context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
         StencilUtil.resetRenderState();
     }
 
@@ -285,7 +285,7 @@ public abstract class ChatHudMixin {
     }
 
     @Unique
-    private void enough$renderGlobalsChatLogo(GuiGraphics context, Font textRenderer,
+    private void enough$renderGlobalsChatLogo(GuiGraphicsExtractor context, Font textRenderer,
                                               FormattedCharSequence content, int textY, int textAlpha) {
         if (!Globals.chatEnabled() || content == null || textAlpha <= 3) return;
         String line = enough$orderedTextToString(content);
