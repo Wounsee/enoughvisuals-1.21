@@ -89,7 +89,6 @@ public final class BackgroundPickerScreen extends Screen {
         }
         renderHeader(ctx, l, mouseX, mouseY, panelAlpha);
 
-        ctx.flush();
         ctx.enableScissor(Math.round(l.listX), Math.round(l.listY),
                 Math.round(l.listX + l.listW), Math.round(l.listY + l.listH));
         List<Entry> entries = MenuBackgroundManager.ENTRIES;
@@ -112,7 +111,7 @@ public final class BackgroundPickerScreen extends Screen {
                     hover.get(entry).value(), stagger * panelAlpha);
         }
         renderFooter(ctx, l, scroll, panelAlpha);
-        ctx.flush();
+
         ctx.disableScissor();
         renderScrollbar(ctx, l, scroll, panelAlpha);
     }
