@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.gui.screens.Screen;
@@ -124,8 +125,8 @@ public final class AccountSwitcherScreen extends Screen {
     }
 
     @Override
-    public void resize(Minecraft client, int width, int height) {
-        super.resize(client, width, height);
+    public void resize(int width, int height) {
+        super.resize(width, height);
         updateVirtualScreen();
         layout();
     }
@@ -750,9 +751,12 @@ public final class AccountSwitcherScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (closing) return true;
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+        if (button != 0) return super.mouseClicked(event, doubleClick);
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
         float scale = layoutScale();
