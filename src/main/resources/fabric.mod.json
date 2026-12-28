@@ -19,17 +19,6 @@
   "mixins": [
     "enoughvisuals.mixins.json"
   ],
-  "jars": [
-    {
-      "file": "META-INF/jars/cosmetic.jar"
-    },
-    {
-      "file": "META-INF/jars/pulse-cosmetics.jar"
-    },
-    {
-      "file": "META-INF/jars/mcef.jar"
-    }
-  ],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
