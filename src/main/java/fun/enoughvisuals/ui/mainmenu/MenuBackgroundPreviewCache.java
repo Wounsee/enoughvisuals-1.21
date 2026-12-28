@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Small, lazy thumbnails. Full-resolution files are never fetched here. */
 public final class MenuBackgroundPreviewCache {
@@ -27,13 +27,13 @@ public final class MenuBackgroundPreviewCache {
             + "&fit=cover&output=png&q=78&url=";
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NORMAL).build();
-    private static final Map<MenuBackgroundManager.Entry, ResourceLocation> TEXTURES = new ConcurrentHashMap<>();
+    private static final Map<MenuBackgroundManager.Entry, Identifier> TEXTURES = new ConcurrentHashMap<>();
     private static final Set<MenuBackgroundManager.Entry> REQUESTED = ConcurrentHashMap.newKeySet();
     private static final Map<MenuBackgroundManager.Entry, Long> RETRY_AFTER = new ConcurrentHashMap<>();
 
     private MenuBackgroundPreviewCache() {}
 
-    public static ResourceLocation texture(MenuBackgroundManager.Entry entry) {
+    public static Identifier texture(MenuBackgroundManager.Entry entry) {
         if (entry == MenuBackgroundManager.DEFAULT) return MenuBackgroundManager.DEFAULT_TEXTURE;
         return TEXTURES.get(entry);
     }
@@ -72,7 +72,7 @@ public final class MenuBackgroundPreviewCache {
 
     private static void register(Minecraft client, MenuBackgroundManager.Entry entry, NativeImage image) {
         try {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("enough", "mainmenu/preview_" + entry.id().replace('-', '_'));
+            Identifier id = Identifier.fromNamespaceAndPath("enough", "mainmenu/preview_" + entry.id().replace('-', '_'));
             DynamicTexture texture = new DynamicTexture(image);
             texture.setFilter(true, true);
             client.getTextureManager().register(id, texture);
