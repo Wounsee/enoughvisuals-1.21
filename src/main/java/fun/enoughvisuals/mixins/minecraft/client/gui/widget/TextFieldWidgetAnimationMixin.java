@@ -39,7 +39,7 @@ public abstract class TextFieldWidgetAnimationMixin {
     @Inject(method = "extractWidgetRenderState", at = @At("HEAD"), cancellable = true)
     private void enough$renderAnimatedChatInput(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
-        if (!(client.screen instanceof ChatScreen) || Animations.active() == null) {
+        if (!(client.gui.screen() instanceof ChatScreen) || Animations.active() == null) {
             enough$lastText = value == null ? "" : value;
             return;
         }
