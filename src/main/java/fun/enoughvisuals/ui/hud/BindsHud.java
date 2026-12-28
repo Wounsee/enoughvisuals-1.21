@@ -44,7 +44,7 @@ public final class BindsHud extends HudElement {
         float frameDelta = RenderUtil.getFrameDelta();
         float s = HudDesign.scale(scale, 0.90f);
         float u = s / FIGMA_TO_HUD;
-        boolean editing = client.screen instanceof ChatScreen;
+        boolean editing = client.gui.screen() instanceof ChatScreen;
 
         Map<String, BindLine> next = new LinkedHashMap<>();
         for (Module module : ModuleManager.getInstance().getModules()) {
