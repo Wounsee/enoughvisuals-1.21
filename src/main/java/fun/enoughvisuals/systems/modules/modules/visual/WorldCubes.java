@@ -1,34 +1,25 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
-import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
-import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.Util;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.util.TriState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.function.Function;
+import java.util.ArrayList;
+import java.util.List;
 
 @Register(name = "World Cubes", id = "world_cubes", description = "Сетка по миру со свечением", category = Category.VISUAL)
 public class WorldCubes extends Module {
@@ -44,13 +35,16 @@ public class WorldCubes extends Module {
     public final SliderSetting glowBright = add(new SliderSetting("Яркость свечения", "glow_bright", "Яркость свечения", 1.8, 0.5, 4.0, 0.1));
 
     private static final int CELL = 12;
-    private final ByteBufferBuilder allocator = new ByteBufferBuilder(1 << 18);
+    private static final long SHIFT_DURATION_MS = 250L;
+    private static final Identifier GLOW_TEX_BIG =
+            Identifier.fromNamespaceAndPath("enough", "textures/particles/glow.png");
+    private static final Identifier GLOW_TEX_CIRCLE =
+            Identifier.fromNamespaceAndPath("enough", "textures/particles/circle.png");
 
     private int currOx, currOy, currOz;
     private int prevOx, prevOy, prevOz;
     private boolean firstFrame = true;
     private long shiftStartTime = 0L;
-    private static final long SHIFT_DURATION_MS = 250L;
 
     public WorldCubes() {
         INSTANCE = this;
@@ -71,9 +65,13 @@ public class WorldCubes extends Module {
         firstFrame = true;
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
+    public static void renderInWorld(LevelSubmitContext context) {
         WorldCubes module = active();
-        if (module == null || mc.player == null || mc.level == null) return;
+        if (module == null || mc.player == null || mc.level == null || context == null) return;
+
+        PoseStack poseStack = context.poseStack();
+        SubmitNodeCollector collector = context.submitNodeCollector();
+        if (poseStack == null || collector == null || mc.gameRenderer == null) return;
 
         int ox = snapDown(mc.player.getX());
         int oy = snapDown(mc.player.getY());
@@ -93,53 +91,57 @@ public class WorldCubes extends Module {
 
         float progress = Mth.clamp((float) (now - module.shiftStartTime) / SHIFT_DURATION_MS, 0f, 1f);
         float t = 1f - (1f - progress) * (1f - progress);
-
         int col = module.getColor();
         int cr = (col >> 16) & 0xFF;
         int cg = (col >> 8) & 0xFF;
         int cb = col & 0xFF;
-
         float baseAlpha = module.lineAlphaS.get().floatValue() * 255f;
         int rI = module.range.get().intValue();
         int vI = module.vRange.get().intValue();
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 
-        Vec3 cam = context.camera().getPosition();
-        PoseStack stack = context.matrixStack();
-        Matrix4f mat = stack.last().pose();
-
-        MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(module.allocator);
-        VertexConsumer lb = immediate.getBuffer(LINE_LAYER);
-
+        List<LineVertex> lines = new ArrayList<>();
         if (t < 0.999f) {
             int oldA = (int) (baseAlpha * (1f - t));
-            module.drawLines(lb, mat, cam, module.prevOx, module.prevOy, module.prevOz, cr, cg, cb, oldA, rI, vI);
+            module.drawLines(lines, cam, module.prevOx, module.prevOy, module.prevOz, cr, cg, cb, oldA, rI, vI);
         }
-
         int newA = (int) (baseAlpha * t);
-        module.drawLines(lb, mat, cam, module.currOx, module.currOy, module.currOz, cr, cg, cb, newA, rI, vI);
+        module.drawLines(lines, cam, module.currOx, module.currOy, module.currOz, cr, cg, cb, newA, rI, vI);
+
+        if (!lines.isEmpty()) {
+            collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucentNoDepthWrite(),
+                    (pose, buffer) -> emitLines(pose, buffer, lines));
+        }
 
         if (module.showGlow.get()) {
+            Camera camera = mc.gameRenderer.getMainCamera();
             float gs = module.glowSize.get().floatValue();
-            float brite = module.glowBright.get().floatValue();
+            float bright = module.glowBright.get().floatValue();
+            List<GlowVertex> largeGlows = new ArrayList<>();
+            List<GlowVertex> smallGlows = new ArrayList<>();
 
-            int newGlowA = Math.min(255, (int) (15 * t * brite));
-            module.drawGlows(context, immediate, ROMB_ESP.apply(GLOW_TEX_BIG), mat, cam, module.currOx, module.currOy, module.currOz,
-                    cr, cg, cb, newGlowA, gs * 2, rI, vI);
+            int newGlowAlpha = Math.min(255, (int) (15 * t * bright));
+            module.drawGlows(camera, cam, module.currOx, module.currOy, module.currOz,
+                    cr, cg, cb, newGlowAlpha, gs * 2, rI, vI, largeGlows);
+            newGlowAlpha = Math.min(255, (int) (255 * t * bright));
+            module.drawGlows(camera, cam, module.currOx, module.currOy, module.currOz,
+                    cr, cg, cb, newGlowAlpha, gs, rI, vI, smallGlows);
 
-            newGlowA = Math.min(255, (int) (255 * t * brite));
-            module.drawGlows(context, immediate, ROMB_ESP.apply(GLOW_TEX_CIRCLE), mat, cam, module.currOx, module.currOy, module.currOz,
-                    cr, cg, cb, newGlowA, gs, rI, vI);
+            if (!largeGlows.isEmpty()) {
+                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(GLOW_TEX_BIG),
+                        (pose, buffer) -> emitGlows(pose, buffer, largeGlows));
+            }
+            if (!smallGlows.isEmpty()) {
+                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(GLOW_TEX_CIRCLE),
+                        (pose, buffer) -> emitGlows(pose, buffer, smallGlows));
+            }
         }
-
-        immediate.endBatch();
     }
 
-    private void drawLines(VertexConsumer lb, Matrix4f mat, Vec3 cam,
-                           int ox, int oy, int oz,
-                           int cr, int cg, int cb, int alpha,
+    private void drawLines(List<LineVertex> out, Vec3 cam,
+                           int ox, int oy, int oz, int cr, int cg, int cb, int alpha,
                            int rI, int vI) {
         if (alpha <= 0) return;
-
         int xMin = ox - rI * CELL, xMax = ox + rI * CELL;
         int zMin = oz - rI * CELL, zMax = oz + rI * CELL;
         int yMin = oy - (vI - 1) * CELL;
@@ -148,48 +150,42 @@ public class WorldCubes extends Module {
         for (int x = xMin; x <= xMax; x += CELL) {
             for (int z = zMin; z <= zMax; z += CELL) {
                 float rx = (float) (x - cam.x), rz = (float) (z - cam.z);
-                lb.addVertex(mat, rx, (float) (yMin - cam.y), rz).setColor(cr, cg, cb, alpha);
-                lb.addVertex(mat, rx, (float) (yMax - cam.y), rz).setColor(cr, cg, cb, alpha);
+                out.add(new LineVertex(rx, (float) (yMin - cam.y), rz, cr, cg, cb, alpha));
+                out.add(new LineVertex(rx, (float) (yMax - cam.y), rz, cr, cg, cb, alpha));
             }
         }
-
         for (int y = yMin; y <= yMax; y += CELL) {
             float ry = (float) (y - cam.y);
             for (int z = zMin; z <= zMax; z += CELL) {
                 float rz = (float) (z - cam.z);
-                lb.addVertex(mat, (float) (xMin - cam.x), ry, rz).setColor(cr, cg, cb, alpha);
-                lb.addVertex(mat, (float) (xMax - cam.x), ry, rz).setColor(cr, cg, cb, alpha);
+                out.add(new LineVertex((float) (xMin - cam.x), ry, rz, cr, cg, cb, alpha));
+                out.add(new LineVertex((float) (xMax - cam.x), ry, rz, cr, cg, cb, alpha));
             }
         }
-
         for (int y = yMin; y <= yMax; y += CELL) {
             float ry = (float) (y - cam.y);
             for (int x = xMin; x <= xMax; x += CELL) {
                 float rx = (float) (x - cam.x);
-                lb.addVertex(mat, rx, ry, (float) (zMin - cam.z)).setColor(cr, cg, cb, alpha);
-                lb.addVertex(mat, rx, ry, (float) (zMax - cam.z)).setColor(cr, cg, cb, alpha);
+                out.add(new LineVertex(rx, ry, (float) (zMin - cam.z), cr, cg, cb, alpha));
+                out.add(new LineVertex(rx, ry, (float) (zMax - cam.z), cr, cg, cb, alpha));
             }
         }
     }
 
-    private void drawGlows(WorldRenderContext ctx, MultiBufferSource.BufferSource immediate, RenderType glowLayer,
-                           Matrix4f mat, Vec3 cam,
-                           int ox, int oy, int oz,
-                           int cr, int cg, int cb, int alpha,
-                           float gs, int rI, int vI) {
+    private void drawGlows(Camera camera, Vec3 cam, int ox, int oy, int oz,
+                           int cr, int cg, int cb, int alpha, float gs, int rI, int vI,
+                           List<GlowVertex> out) {
         if (alpha <= 0) return;
-
         int xMin = ox - rI * CELL, xMax = ox + rI * CELL;
         int zMin = oz - rI * CELL, zMax = oz + rI * CELL;
         int yMin = oy - (vI - 1) * CELL;
         int yMax = oy + vI * CELL;
 
-        Camera camera = ctx.camera();
-        Quaternionf q = camera.rotation();
-        Vector3f c0 = new Vector3f(-gs, -gs, 0).rotate(q);
-        Vector3f c1 = new Vector3f(gs, -gs, 0).rotate(q);
-        Vector3f c2 = new Vector3f(gs, gs, 0).rotate(q);
-        Vector3f c3 = new Vector3f(-gs, gs, 0).rotate(q);
+        Quaternionf rotation = camera.rotation();
+        Vector3f c0 = new Vector3f(-gs, -gs, 0).rotate(rotation);
+        Vector3f c1 = new Vector3f(gs, -gs, 0).rotate(rotation);
+        Vector3f c2 = new Vector3f(gs, gs, 0).rotate(rotation);
+        Vector3f c3 = new Vector3f(-gs, gs, 0).rotate(rotation);
 
         float yawRad = (float) Math.toRadians(camera.getYRot());
         float pitchRad = (float) Math.toRadians(camera.getXRot());
@@ -198,23 +194,39 @@ public class WorldCubes extends Module {
         float ly = (float) -Math.sin(pitchRad);
         float lz = (float) (Math.cos(yawRad) * cosPitch);
 
-        VertexConsumer gb = immediate.getBuffer(glowLayer);
-
         for (int x = xMin; x <= xMax; x += CELL) {
             for (int y = yMin; y <= yMax; y += CELL) {
                 for (int z = zMin; z <= zMax; z += CELL) {
                     float rx = (float) (x - cam.x);
                     float ry = (float) (y - cam.y);
                     float rz = (float) (z - cam.z);
-
                     if (rx * lx + ry * ly + rz * lz < -gs * 2) continue;
-
-                    gb.addVertex(mat, rx + c0.x, ry + c0.y, rz + c0.z).setUv(0, 1).setColor(cr, cg, cb, alpha);
-                    gb.addVertex(mat, rx + c1.x, ry + c1.y, rz + c1.z).setUv(1, 1).setColor(cr, cg, cb, alpha);
-                    gb.addVertex(mat, rx + c2.x, ry + c2.y, rz + c2.z).setUv(1, 0).setColor(cr, cg, cb, alpha);
-                    gb.addVertex(mat, rx + c3.x, ry + c3.y, rz + c3.z).setUv(0, 0).setColor(cr, cg, cb, alpha);
+                    out.add(new GlowVertex(rx + c0.x, ry + c0.y, rz + c0.z, 0, 1, cr, cg, cb, alpha));
+                    out.add(new GlowVertex(rx + c1.x, ry + c1.y, rz + c1.z, 1, 1, cr, cg, cb, alpha));
+                    out.add(new GlowVertex(rx + c2.x, ry + c2.y, rz + c2.z, 1, 0, cr, cg, cb, alpha));
+                    out.add(new GlowVertex(rx + c3.x, ry + c3.y, rz + c3.z, 0, 0, cr, cg, cb, alpha));
                 }
             }
+        }
+    }
+
+    private static void emitLines(PoseStack.Pose pose, VertexConsumer buffer, List<LineVertex> vertices) {
+        for (LineVertex vertex : vertices) {
+            buffer.addVertex(pose.pose(), vertex.x, vertex.y, vertex.z)
+                    .setColor(vertex.red, vertex.green, vertex.blue, vertex.alpha)
+                    .setNormal(0.0f, 1.0f, 0.0f)
+                    .setLineWidth(1.0f);
+        }
+    }
+
+    private static void emitGlows(PoseStack.Pose pose, VertexConsumer buffer, List<GlowVertex> vertices) {
+        for (GlowVertex vertex : vertices) {
+            buffer.addVertex(pose.pose(), vertex.x, vertex.y, vertex.z)
+                    .setUv(vertex.u, vertex.v)
+                    .setColor(vertex.red, vertex.green, vertex.blue, vertex.alpha)
+                    .setUv1(0, 0)
+                    .setUv2(0xF000, 0xF000)
+                    .setNormal(0.0f, 0.0f, 1.0f);
         }
     }
 
@@ -222,40 +234,10 @@ public class WorldCubes extends Module {
         return (int) Math.floor(v / CELL) * CELL;
     }
 
-    private static final ResourceLocation GLOW_TEX_BIG = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/glow.png");
-    private static final ResourceLocation GLOW_TEX_CIRCLE = ResourceLocation.fromNamespaceAndPath("enough", "textures/particles/circle.png");
+    private record LineVertex(float x, float y, float z, int red, int green, int blue, int alpha) {
+    }
 
-    public static final Function<ResourceLocation, RenderType> ROMB_ESP =
-            Util.memoize(texture -> RenderType.create(
-                    "world_cubes_glow_" + texture,
-                    DefaultVertexFormat.POSITION_TEX_COLOR,
-                    VertexFormat.Mode.QUADS,
-                    1536,
-                    false,
-                    true,
-                    RenderType.CompositeState.builder()
-                            .setTextureState(new RenderStateShard.TextureStateShard(texture, TriState.FALSE, false))
-                            .setShaderState(RenderStateShard.POSITION_TEXTURE_COLOR_SHADER)
-                            .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
-                            .setCullState(RenderStateShard.NO_CULL)
-                            .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
-                            .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                            .createCompositeState(false)
-            ));
-
-    private static final RenderType LINE_LAYER = RenderType.create(
-            "world_cubes_lines",
-            DefaultVertexFormat.POSITION_COLOR,
-            VertexFormat.Mode.DEBUG_LINES,
-            1 << 14,
-            false,
-            true,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
-                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
-                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .createCompositeState(false)
-    );
+    private record GlowVertex(float x, float y, float z, float u, float v,
+                              int red, int green, int blue, int alpha) {
+    }
 }
