@@ -24,11 +24,8 @@ concurrency:
 jobs:
   compile-26-3:
     name: Compile migrated sources on Minecraft 26.3
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,13 +36,17 @@ jobs:
           distribution: temurin
           java-version: "25"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Confirm the Minecraft 26.3 target
         run: |
           grep -q '^minecraft_version=26.3$' gradle.properties
           grep -q 'net.fabricmc.fabric-loom' build.gradle
-          if grep -R -nE '^import net\.minecraft\.(client\.render|client\.gl|item)\.\*;' src/main/java; then
+          if grep -R -nE '^import net\\.minecraft\\.(client\\.render|client\\.gl|item)\\.\\*;' src/main/java; then
             echo "Unmapped Yarn wildcard package imports remain."
             exit 1
           fi
