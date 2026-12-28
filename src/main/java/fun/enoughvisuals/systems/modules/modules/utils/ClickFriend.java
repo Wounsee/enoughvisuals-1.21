@@ -36,8 +36,7 @@ public class ClickFriend extends Module {
             return;
         }
 
-        long window = mc.getWindow().getWindow();
-        boolean pressed = isBindPressed(window);
+        boolean pressed = isBindPressed();
         if (!pressed) {
             bindPressed = false;
             return;
@@ -65,7 +64,7 @@ public class ClickFriend extends Module {
         FriendRepo.toggleFriend(playerEntity.getName().getString());
     }
 
-    private boolean isBindPressed(long window) {
+    private boolean isBindPressed() {
         if (!button.isBound()) {
             return false;
         }
@@ -75,6 +74,6 @@ public class ClickFriend extends Module {
             return MouseMixin.enough$isMouseButtonDown(bindCode - 1000);
         }
 
-        return InputConstants.isKeyDown(window, bindCode);
+        return InputConstants.isKeyDown(bindCode);
     }
 }
