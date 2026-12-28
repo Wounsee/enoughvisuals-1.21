@@ -1,6 +1,7 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
 import fun.enoughvisuals.systems.modules.Module;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
@@ -16,6 +17,7 @@ import org.joml.Matrix4f;
 @Register(name = "Atmosphere", id = "atmo_dawn_fog", description = "Кинематографичная атмосфера", category = Category.VISUAL)
 public final class AtmoDawnFog extends Module {
     private static AtmoDawnFog INSTANCE;
+    private static boolean renderEventRegistered;
     private static final Matrix4f WORLD_POSITION = new Matrix4f();
     private static final Matrix4f WORLD_PROJECTION = new Matrix4f();
     private static boolean matricesReady;
@@ -35,6 +37,10 @@ public final class AtmoDawnFog extends Module {
 
     public AtmoDawnFog() {
         INSTANCE = this;
+        if (!renderEventRegistered) {
+            LevelRenderEvents.START_MAIN.register(context -> AtmoDawnFog.renderInWorld());
+            renderEventRegistered = true;
+        }
         fun.enoughvisuals.port.VisualPortRegistry.atmoDawnFog = ported;
         rainbowBrightness.visibleWhen(rainbow::get);
         rainbowSize.visibleWhen(rainbow::get);
