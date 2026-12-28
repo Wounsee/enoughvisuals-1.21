@@ -183,19 +183,14 @@ public final class EnoughCore {
             JumpCube.renderInWorld(context);
             Svetoch.renderInWorld(context);
             FriendMarker.renderInWorld(context);
+            Trails.renderInWorld(context);
             GraffitiManager.getInstance().renderWorld(context);
         });
 
-        WorldRenderEvents.BEFORE_ENTITIES.register(ShaderEspRenderer::beginWorldFrame);
-        WorldRenderEvents.LAST.register(ShaderEspRenderer::renderInWorld);
+        // Legacy immediate-render hooks are deliberately not registered on 26.3.
+        // Their renderers are migrated individually to LevelRenderEvents before being re-enabled.
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AtmoDawnFog.renderInWorld());
-        WorldRenderEvents.LAST.register(BlockOverlay::renderInWorld);
-        WorldRenderEvents.LAST.register(TargetESP::renderInWorld);
-        WorldRenderEvents.LAST.register(KillEffect::renderInWorld);
-        WorldRenderEvents.LAST.register(CustomHitbox::renderInWorld);
-        WorldRenderEvents.LAST.register(Trails::renderInWorld);
         LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AttackEffect.renderInWorld());
-        WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
             ModuleManager.getInstance().onRender(tickCounter.getGameTimeDeltaPartialTick(true));
