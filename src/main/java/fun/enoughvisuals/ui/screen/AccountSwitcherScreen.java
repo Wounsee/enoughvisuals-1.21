@@ -1,7 +1,6 @@
 package fun.enoughvisuals.ui.screen;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.accounts.AccountProfile;
 import fun.enoughvisuals.systems.accounts.AccountRepository;
 import fun.enoughvisuals.systems.accounts.AccountSessionManager;
@@ -32,6 +31,8 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
@@ -157,16 +158,16 @@ public final class AccountSwitcherScreen extends Screen {
 
         float open = openAnimation.value();
         float alpha = Easing.clamp(open);
-        context.pose().pushPose();
-        context.pose().scale(screenScale, screenScale, 1f);
-        context.pose().pushPose();
+        context.pose().pushMatrix();
+        context.pose().scale(screenScale, screenScale);
+        context.pose().pushMatrix();
         float contentScale = 0.985f + open * 0.015f;
-        context.pose().translate(virtualWidth * 0.5f, virtualHeight * 0.5f, 0f);
-        context.pose().scale(contentScale, contentScale, 1f);
-        context.pose().translate(-virtualWidth * 0.5f, -virtualHeight * 0.5f, 0f);
+        context.pose().translate(virtualWidth * 0.5f, virtualHeight * 0.5f);
+        context.pose().scale(contentScale, contentScale);
+        context.pose().translate(-virtualWidth * 0.5f, -virtualHeight * 0.5f);
         renderPanel(context, alpha, open);
-        context.pose().popPose();
-        context.pose().popPose();
+        context.pose().popMatrix();
+        context.pose().popMatrix();
         rowAnimations.removeIf(RowAnim::isGone);
     }
 
@@ -270,15 +271,15 @@ public final class AccountSwitcherScreen extends Screen {
         for (RowAnim row : rowAnimations) {
             if (!isTransferring(row)) continue;
             float wave = (float) Math.sin(Math.PI * row.transferProgress());
-            context.pose().pushPose();
+            context.pose().pushMatrix();
             float y = visibleY(row);
             context.pose().translate(row.displayX + cardW * 0.5f,
-                    y + cardH * 0.5f, 20f);
-            context.pose().scale(1f + wave * 0.035f, 1f + wave * 0.035f, 1f);
+                    y + cardH * 0.5f);
+            context.pose().scale(1f + wave * 0.035f, 1f + wave * 0.035f);
             context.pose().translate(-(row.displayX + cardW * 0.5f),
-                    -(y + cardH * 0.5f), 0f);
+                    -(y + cardH * 0.5f));
             renderCard(context, row, row.displayX, y, alpha * row.alpha.value(), 1f);
-            context.pose().popPose();
+            context.pose().popMatrix();
         }
     }
 
@@ -296,10 +297,10 @@ public final class AccountSwitcherScreen extends Screen {
         float shiftedY = y + (1f - appear) * 3f * scale + (1f - creation) * 7f * scale;
         float grow = (0.985f + appear * 0.015f)
                 * (0.94f + creation * 0.06f) * (1f + hover * 0.008f);
-        context.pose().pushPose();
-        context.pose().translate(x + cardW * 0.5f, shiftedY + cardH * 0.5f, 0f);
-        context.pose().scale(grow, grow, 1f);
-        context.pose().translate(-(x + cardW * 0.5f), -(shiftedY + cardH * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + cardW * 0.5f, shiftedY + cardH * 0.5f);
+        context.pose().scale(grow, grow);
+        context.pose().translate(-(x + cardW * 0.5f), -(shiftedY + cardH * 0.5f));
 
         int background = RenderUtil.lerpColor(CARD, CARD_HOVER, hover);
         RenderUtil.drawRoundedRect(context, x, shiftedY, cardW, cardH, 6f * scale,
@@ -343,7 +344,7 @@ public final class AccountSwitcherScreen extends Screen {
         drawCenteredIcon(context, SolarIcons.CLOSE,
                 x + cardW - 4.4f * scale, iconCenterY, closeSize,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(MUTED, DELETE, deleteHover), alpha * (0.45f + deleteHover * 0.50f)));
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private void renderInput(GuiGraphicsExtractor context, float alpha) {
@@ -373,10 +374,10 @@ public final class AccountSwitcherScreen extends Screen {
         float scale = layoutScale();
         float hover = addHover.value();
         float grow = 1f + hover * 0.012f;
-        context.pose().pushPose();
-        context.pose().translate(addX + addW * 0.5f, inputY + inputH * 0.5f, 0f);
-        context.pose().scale(grow, grow, 1f);
-        context.pose().translate(-(addX + addW * 0.5f), -(inputY + inputH * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(addX + addW * 0.5f, inputY + inputH * 0.5f);
+        context.pose().scale(grow, grow);
+        context.pose().translate(-(addX + addW * 0.5f), -(inputY + inputH * 0.5f));
         RenderUtil.drawRoundedRect(context, addX, inputY, addW, inputH, 5f * scale,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(ACCENT, RenderUtil.lighten(ACCENT, 0.08f), hover), alpha * 0.98f));
         String label = ClientLanguage.text("ui.account.add", "Создать");
@@ -389,7 +390,7 @@ public final class AccountSwitcherScreen extends Screen {
         CustomFontRenderer.drawRightText(context, SolarIcons.USER, addX + addW - 4f * scale,
                 iconY, iconSize,
                 RenderUtil.withAlpha(TEXT, alpha), FontWeight.SOLAR_ICONS);
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private void renderScrollbar(GuiGraphicsExtractor context, float alpha) {
@@ -804,13 +805,14 @@ public final class AccountSwitcherScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         if (keyCode == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
-        if (!inputActive) return super.keyPressed(keyCode, scanCode, modifiers);
-        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_KP_ENTER) {
+        if (!inputActive) return super.keyPressed(event);
+        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
             addAccount();
             return true;
         }
@@ -818,16 +820,18 @@ public final class AccountSwitcherScreen extends Screen {
             updateInput(input.substring(0, input.length() - 1));
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (closing || !inputActive) return super.charTyped(chr, modifiers);
-        if (input.length() >= 16) return true;
-        if (Character.isLetterOrDigit(chr) || chr == '_') {
-            updateInput(input + chr);
-            return true;
+    public boolean charTyped(CharacterEvent event) {
+        if (closing || !inputActive) return super.charTyped(event);
+        String text = event.codepointAsString();
+        if (text.isEmpty() || input.length() + text.length() > 16) return true;
+        int codepoint = event.codepoint();
+        if (event.isAllowedChatCharacter()
+                && (Character.isLetterOrDigit(codepoint) || codepoint == '_')) {
+            updateInput(input + text);
         }
         return true;
     }
@@ -865,13 +869,13 @@ public final class AccountSwitcherScreen extends Screen {
         float symbolW = CustomFontRenderer.getTextWidth(removedChar, size, FontWeight.SEMIBOLD);
         float symbolX = x + CustomFontRenderer.getTextWidth(input, size, FontWeight.SEMIBOLD);
         float shrink = 1f - 0.72f * RenderUtil.easeInQuad(progress);
-        context.pose().pushPose();
-        context.pose().translate(symbolX + symbolW * 0.5f, y + size * 0.5f, 0f);
-        context.pose().mulPose(Axis.ZP.rotationDegrees(-50f * progress));
-        context.pose().scale(shrink, shrink, 1f);
+        context.pose().pushMatrix();
+        context.pose().translate(symbolX + symbolW * 0.5f, y + size * 0.5f);
+        context.pose().rotate((float) Math.toRadians(-50f * progress));
+        context.pose().scale(shrink, shrink);
         CustomFontRenderer.drawText(context, removedChar, -symbolW * 0.5f, -size * 0.5f, size,
                 RenderUtil.withAlpha(TEXT, alpha * (1f - progress)), FontWeight.SEMIBOLD);
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private static String formatDate(long createdAt) {
@@ -888,12 +892,12 @@ public final class AccountSwitcherScreen extends Screen {
 
     private static void renderScaled(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                      float scale, Runnable render) {
-        context.pose().pushPose();
-        context.pose().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        context.pose().scale(scale, scale, 1f);
-        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        context.pose().scale(scale, scale);
+        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
         render.run();
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private static boolean inside(double mouseX, double mouseY, float x, float y, float width, float height) {
