@@ -4,7 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.visual.SkyBox;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
@@ -35,7 +35,7 @@ public final class SkyBoxRenderer {
         startMillis = -1L;
     }
 
-    public static void drawOverlay(WorldRenderContext context) {
+    public static void drawOverlay(LevelRenderPassRenderContext context) {
         SkyBox module = SkyBox.active();
         Minecraft mc = Minecraft.getInstance();
         if (module == null || mc.player == null || mc.level == null) {
@@ -69,9 +69,7 @@ public final class SkyBoxRenderer {
 
         float yawRad = (float) Math.toRadians(-mc.gameRenderer.getMainCamera().getYRot());
         float pitchRad = (float) Math.toRadians(mc.gameRenderer.getMainCamera().getXRot());
-        float tickDelta = context == null || context.tickCounter() == null
-                ? 1.0f
-                : context.tickCounter().getGameTimeDeltaPartialTick(true);
+        float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float fov = ((GameRendererAccessor) mc.gameRenderer)
                 .invokeGetFov(mc.gameRenderer.getMainCamera(), tickDelta, true);
 
