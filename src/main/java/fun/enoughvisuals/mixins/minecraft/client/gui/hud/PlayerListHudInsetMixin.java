@@ -2,7 +2,7 @@ package fun.enoughvisuals.mixins.minecraft.client.gui.hud;
 
 import fun.enoughvisuals.systems.hud.HudTopInset;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.scores.Objective;
@@ -37,7 +37,7 @@ public abstract class PlayerListHudInsetMixin {
      * column and width maths.
      */
     @Inject(method = "render", at = @At("HEAD"))
-    private void enough$reportOccupiedHeight(GuiGraphics context, int scaledWindowWidth,
+    private void enough$reportOccupiedHeight(GuiGraphicsExtractor context, int scaledWindowWidth,
                                              Scoreboard scoreboard,
                                              @Nullable Objective objective,
                                              CallbackInfo ci) {
