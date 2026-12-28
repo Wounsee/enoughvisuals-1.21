@@ -1,6 +1,8 @@
 package fun.enoughvisuals.ui.mainmenu;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -32,6 +34,13 @@ public final class MenuBackgroundPreviewCache {
     private static final Map<MenuBackgroundManager.Entry, Long> RETRY_AFTER = new ConcurrentHashMap<>();
 
     private MenuBackgroundPreviewCache() {}
+
+    private static final class LinearDynamicTexture extends DynamicTexture {
+        private LinearDynamicTexture(String label, NativeImage image) {
+            super(() -> label, image);
+            this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
+        }
+    }
 
     public static Identifier texture(MenuBackgroundManager.Entry entry) {
         if (entry == MenuBackgroundManager.DEFAULT) return MenuBackgroundManager.DEFAULT_TEXTURE;
