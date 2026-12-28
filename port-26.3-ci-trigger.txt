@@ -14,3 +14,5 @@ latest full compile checkpoint for source HEAD 62d6f80032c73d387e9dd58d2304289f3
 
 compile after FriendMarker deferred submits at source HEAD 102193d135f4f6a1103ccdc8f9593cccaedab92d
 Compile checkpoint: deferred trails + latest Pulse/Svetoch/FriendMarker migration.
+
+compile checkpoint 2026-12-28T23:15:31.521Z at source HEAD ed4959f7643e68c599f34a7ac1c6635d6bd4855d
