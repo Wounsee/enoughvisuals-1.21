@@ -29,14 +29,14 @@ public final class VanillaScreenStyle {
     }
 
     public static boolean shouldStyle() {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         return screen instanceof PauseScreen;
     }
 
     public static boolean shouldStyleButton(AbstractWidget widget) {
         if (shouldStyle()) return true;
 
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (!(screen instanceof SelectWorldScreen || screen instanceof JoinMultiplayerScreen
                 || screen instanceof CreateWorldScreen)) {
             return false;
@@ -142,7 +142,7 @@ public final class VanillaScreenStyle {
     }
 
     private static void ensureScreenState() {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (screen == lastScreen) return;
         lastScreen = screen;
         screenOpenedAt = System.nanoTime();
@@ -161,7 +161,7 @@ public final class VanillaScreenStyle {
     }
 
     private static Icon iconFor(Component message) {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (!(screen instanceof PauseScreen)) return null;
         if (!(message.getContents() instanceof TranslatableContents content)) return null;
         return switch (content.getKey()) {
