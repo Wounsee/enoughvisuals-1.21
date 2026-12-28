@@ -11,8 +11,6 @@ import fun.enoughvisuals.utils.system.BindKeyUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
-import com.mojang.blaze3d.platform.InputConstants;
-import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
 
 @Register(
         name = "Click Friend",
