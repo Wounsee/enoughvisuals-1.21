@@ -16,7 +16,7 @@ public class Zoom extends Module {
             "Кнопка удержания",
             "hold_key",
             "Кнопка для зума при зажатии",
-            GLFW.GLFW_KEY_C
+            InputConstants.KEY_C
     ));
 
     private float zoomFactor = 4.0F;
