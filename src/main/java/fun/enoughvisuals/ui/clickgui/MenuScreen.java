@@ -366,7 +366,7 @@ public class MenuScreen extends Screen {
         long now = System.currentTimeMillis();
         if (closing && now - closeStart >= CLOSE_MS + 35L) {
             StencilUtil.resetRenderState();
-            if (minecraft != null && minecraft.screen == this) minecraft.setScreen(null);
+            if (minecraft != null && minecraft.gui.screen() == this) minecraft.setScreen(null);
             StencilUtil.resetRenderState();
             return;
         }
