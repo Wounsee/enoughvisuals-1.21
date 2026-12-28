@@ -56,19 +56,20 @@ public final class HitRangeCircleRenderer {
         }
 
         float y = (state.isDiscrete ? 0.125f : 0.0f) + config.height.get().floatValue();
+        final int circleColor = color;
         HitRange.Mode mode = config.mode();
 
         poseStack.pushPose();
         try {
             if (mode == HitRange.Mode.FILLED) {
                 collector.submitCustomGeometry(poseStack, TRIANGLE_FAN,
-                        (pose, vertices) -> drawCircleTriangles(pose.pose(), vertices, y, color));
+                        (pose, vertices) -> drawCircleTriangles(pose.pose(), vertices, y, circleColor));
             } else if (mode == HitRange.Mode.THICK) {
                 collector.submitCustomGeometry(poseStack, QUADS,
-                        (pose, vertices) -> drawCircleQuad(pose.pose(), vertices, y, color));
+                        (pose, vertices) -> drawCircleQuad(pose.pose(), vertices, y, circleColor));
             } else {
                 collector.submitCustomGeometry(poseStack, QUADS,
-                        (pose, vertices) -> drawCircleLines(pose.pose(), vertices, y, color));
+                        (pose, vertices) -> drawCircleLines(pose.pose(), vertices, y, circleColor));
             }
         } finally {
             poseStack.popPose();
@@ -107,14 +108,13 @@ public final class HitRangeCircleRenderer {
     }
 
     private static void drawCircleTriangles(Matrix4f matrix, VertexConsumer vertices, float y, int argb) {
-        int n = angles.size();
-        for (int i = 0; i < n; i++) {
-            Angle a = angles.get(i);
-            Angle b = angles.get((i + 1) % n);
-            vertex(vertices, matrix, 0.0F, y, 0.0F, argb);
-            vertex(vertices, matrix, a.dx, y, a.dz, argb);
-            vertex(vertices, matrix, b.dx, y, b.dz, argb);
+        if (angles.isEmpty()) return;
+        vertex(vertices, matrix, 0.0F, y, 0.0F, argb);
+        for (Angle angle : angles) {
+            vertex(vertices, matrix, angle.dx, y, angle.dz, argb);
         }
+        Angle first = angles.get(0);
+        vertex(vertices, matrix, first.dx, y, first.dz, argb);
     }
 
     private static void vertex(VertexConsumer vertices, Matrix4f matrix,
