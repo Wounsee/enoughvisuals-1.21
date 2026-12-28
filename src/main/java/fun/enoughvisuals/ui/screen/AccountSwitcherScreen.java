@@ -921,7 +921,7 @@ public final class AccountSwitcherScreen extends Screen {
     private void returnToParent() {
         if (minecraft == null) return;
         if (parent instanceof CustomMainMenuScreen menu) menu.resumeFromAccountManager();
-        else minecraft.setScreen(parent);
+        else minecraft.gui.setScreen(parent);
     }
 
     private static void drawCenteredIcon(GuiGraphicsExtractor context, String icon,
