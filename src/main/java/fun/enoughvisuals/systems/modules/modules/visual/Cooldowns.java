@@ -10,9 +10,9 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemCooldowns;
@@ -27,7 +27,7 @@ public class Cooldowns extends Module {
         INSTANCE = this;
     }
 
-    public static void renderHotbarOverlay(GuiGraphics ctx, float tickDelta) {
+    public static void renderHotbarOverlay(GuiGraphicsExtractor ctx, float tickDelta) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || mc.player == null) return;
 
         int sw = ctx.guiWidth();
@@ -42,7 +42,7 @@ public class Cooldowns extends Module {
         }
     }
 
-    public static void renderInventoryOverlay(GuiGraphics ctx, float tickDelta, AbstractContainerScreen<?> screen) {
+    public static void renderInventoryOverlay(GuiGraphicsExtractor ctx, float tickDelta, AbstractContainerScreen<?> screen) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || mc.player == null) return;
 
         HandledScreenAccessor accessor = (HandledScreenAccessor) screen;
@@ -56,7 +56,7 @@ public class Cooldowns extends Module {
         }
     }
 
-    private static void renderCooldownForSlot(GuiGraphics ctx, float tickDelta, ItemStack stack, int slotX, int slotY) {
+    private static void renderCooldownForSlot(GuiGraphicsExtractor ctx, float tickDelta, ItemStack stack, int slotX, int slotY) {
         if (stack.isEmpty()) return;
 
         float remainingSec = getRemainingSeconds(stack.getItem(), tickDelta);
@@ -74,8 +74,8 @@ public class Cooldowns extends Module {
         if (!manager.isOnCooldown(probe)) return 0f;
 
         ItemCooldownManagerAccessor accessor = (ItemCooldownManagerAccessor) manager;
-        Map<ResourceLocation, Object> entries = accessor.enough$getEntries();
-        Object entry = entries.get(item.builtInRegistryHolder().key().location());
+        Map<Identifier, Object> entries = accessor.enough$getEntries();
+        Object entry = entries.get(manager.getCooldownGroup(probe));
         if (entry == null) return 0f;
 
         int endTick = ((ItemCooldownEntryAccessor) entry).enough$getEndTick();
