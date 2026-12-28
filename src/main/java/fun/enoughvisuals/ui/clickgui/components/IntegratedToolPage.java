@@ -25,7 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.util.Util;
+import com.mojang.blaze3d.platform.Blaze3D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
@@ -404,7 +404,7 @@ public final class IntegratedToolPage {
         context.pose().translate(x + s, y + s);
         context.pose().scale(itemScale, itemScale);
         context.item(stack, 0, 0);
-        context.renderItemDecorations(Minecraft.getInstance().font, stack, 0, 0);
+        context.itemDecorations(Minecraft.getInstance().font, stack, 0, 0);
         context.pose().popMatrix();
         if (missing) {
             RenderUtil.drawRoundedRect(context, x + 0.7f * s, y + 0.7f * s, size - 1.4f * s,
@@ -975,7 +975,7 @@ public final class IntegratedToolPage {
             }
             case "config_folder" -> {
                 try {
-                    Util.getPlatform().openFile(ConfigSystem.getInstance().getConfigDirectory().toFile());
+                    Blaze3D.openUri(ConfigSystem.getInstance().getConfigDirectory().toUri());
                     notice(true, ClientLanguage.text("ui.client_tools.configs.folder_opened", "Папка открыта"), "");
                 } catch (Exception exception) {
                     notice(false, "", ClientLanguage.text("ui.client_tools.configs.folder_fail", "Не удалось открыть папку"));
