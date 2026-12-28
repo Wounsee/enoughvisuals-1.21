@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -252,7 +252,7 @@ public final class GpsSystem {
         }
     }
 
-    public void renderOverlay(GuiGraphics ctx, float tickDelta) {
+    public void renderOverlay(GuiGraphicsExtractor ctx, float tickDelta) {
         if (mc.player == null || mc.level == null || waypoints.isEmpty()) return;
 
         long now = System.currentTimeMillis();
@@ -275,7 +275,7 @@ public final class GpsSystem {
         }
     }
 
-    private void drawGpsTag(GuiGraphics ctx, String name, int distance, float x, float y) {
+    private void drawGpsTag(GuiGraphicsExtractor ctx, String name, int distance, float x, float y) {
         String distText = distance + " блоков";
         float nameSize = 8.5f;
         float distSize = 7.0f;
@@ -288,7 +288,7 @@ public final class GpsSystem {
         drawCenteredShadow(ctx, distText, x, ry + 31, distSize, 0xFFFFFFFF, CustomFontRenderer.FontWeight.REGULAR);
     }
 
-    private void drawCenteredShadow(GuiGraphics ctx, String text, float cx, float y, float size, int color, CustomFontRenderer.FontWeight weight) {
+    private void drawCenteredShadow(GuiGraphicsExtractor ctx, String text, float cx, float y, float size, int color, CustomFontRenderer.FontWeight weight) {
         float width = CustomFontRenderer.getTextWidth(text, size, weight);
         float startX = cx - width / 2f;
         CustomFontRenderer.drawText(ctx, text, startX, y, size, color, weight);
