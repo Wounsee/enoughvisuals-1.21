@@ -17,3 +17,4 @@ Compile checkpoint: deferred trails + latest Pulse/Svetoch/FriendMarker migratio
 
 compile checkpoint 2026-12-28T23:15:31.521Z at source HEAD ed4959f7643e68c599f34a7ac1c6635d6bd4855d
 checkpoint after Block Overlay and Shulker Preview migration: 9718714f9f55fd25049af575dbc675d3fe735838
+Compile checkpoint: current branch after SDL utilities, BlockOverlay and deferred FTHelper.
