@@ -35,6 +35,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -309,7 +310,7 @@ public final class AccountSwitcherScreen extends Screen {
 
         float avatar = 14f * scale;
         Identifier skin = skins.getOrDefault(row.account.uuid(),
-                DefaultPlayerSkin.get(row.account.uuid()).texture());
+                DefaultPlayerSkin.get(row.account.uuid()).body().texturePath());
         Draw.imagePlayerHeadRounded(context, skin, x + 4.5f * scale,
                 shiftedY + 5.25f * scale, avatar, 2.5f * scale, alpha);
 
@@ -652,11 +653,11 @@ public final class AccountSwitcherScreen extends Screen {
 
     private void primeSkin(AccountProfile account) {
         if (account == null || minecraft == null) return;
-        skins.putIfAbsent(account.uuid(), DefaultPlayerSkin.get(account.uuid()).texture());
+        skins.putIfAbsent(account.uuid(), DefaultPlayerSkin.get(account.uuid()).body().texturePath());
         try {
             GameProfile profile = new GameProfile(account.uuid(), account.name());
-            minecraft.getSkinManager().getOrLoad(profile).thenAccept(optional -> optional.ifPresent(skin -> {
-                if (minecraft != null) minecraft.execute(() -> skins.put(account.uuid(), skin.texture()));
+            minecraft.getSkinManager().get(profile).thenAccept(optional -> optional.ifPresent(skin -> {
+                if (minecraft != null) minecraft.execute(() -> skins.put(account.uuid(), skin.body().texturePath()));
             }));
         } catch (Throwable ignored) {
         }
