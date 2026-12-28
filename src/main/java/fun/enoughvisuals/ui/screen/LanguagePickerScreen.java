@@ -81,6 +81,7 @@ public final class LanguagePickerScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        RenderUtil.beginFrame(context);
         RenderUtil.beginFrame();
         updateVirtualScreen();
         MenuBackgroundManager.drawSelectedBackground(context, width, height);
