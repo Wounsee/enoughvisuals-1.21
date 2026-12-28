@@ -9,7 +9,7 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 
 import java.awt.Color;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Floating HSB color editor used by the click GUI.
