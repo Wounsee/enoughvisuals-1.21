@@ -33,7 +33,7 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
         for (Identifier key : BuiltInRegistries.ITEM.keySet()) {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
-            out.add(new ItemOption(key.toString(), item.getName(new ItemStack(item)).getString()));
+            out.add(new ItemOption(key.toString(), item.getName(new ItemStack(item, 1)).getString()));
         }
         out.sort(Comparator.comparing(ItemOption::label, String.CASE_INSENSITIVE_ORDER));
         return out;
@@ -58,7 +58,7 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
         Identifier id = Identifier.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
         Item item = BuiltInRegistries.ITEM.getValue(id);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+        return item == null ? ItemStack.EMPTY : new ItemStack(item, 1);
     }
 
     public void toggle(String itemId) {
