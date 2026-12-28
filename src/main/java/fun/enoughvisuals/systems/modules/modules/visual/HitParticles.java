@@ -392,7 +392,7 @@ public class HitParticles extends Module {
         ctx.pose().rotate((float) Math.toRadians(rotationDeg));
         ctx.pose().translate(-centerX, -centerY);
         ctx.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0f, 0.0f,
-                width, height, width, height, 16, 16, tint);
+                width, height, 16, 16, 16, 16, tint);
         ctx.pose().popMatrix();
     }
 
