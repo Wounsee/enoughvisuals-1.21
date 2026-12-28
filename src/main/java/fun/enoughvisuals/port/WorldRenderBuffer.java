@@ -1,34 +1,24 @@
 package fun.enoughvisuals.port;
 
-import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 
+/**
+ * Compatibility holder for the old 1.21 immediate world buffer.
+ * World effects now submit immutable geometry through SubmitNodeCollector.
+ */
 public final class WorldRenderBuffer {
-   private static final int INT_VALUE = 262144;
-   private static final ByteBufferBuilder BUFFER_ALLOCATOR = new ByteBufferBuilder(262144);
-   private static final BufferSource IMMEDIATE = MultiBufferSource.immediate(BUFFER_ALLOCATOR);
+    private WorldRenderBuffer() {
+    }
 
-   private WorldRenderBuffer() {
-   }
+    public static boolean check(Minecraft minecraft) {
+        return minecraft != null
+                && minecraft.getWindow() != null
+                && !minecraft.getWindow().isMinimized()
+                && minecraft.getWindow().getWidth() > 0
+                && minecraft.getWindow().getHeight() > 0;
+    }
 
-   public static BufferSource getIMMEDIATE() {
-      return IMMEDIATE;
-   }
-
-   public static boolean check(Minecraft minecraftClient) {
-      if (minecraftClient != null && minecraftClient.getWindow() != null) {
-         Window window = minecraftClient.getWindow();
-         return !window.isMinimized() && window.getWidth() > 0 && window.getHeight() > 0;
-      } else {
-         return false;
-      }
-   }
-
-   public static void invoke() {
-      IMMEDIATE.endBatch();
-      BUFFER_ALLOCATOR.clear();
-   }
+    /** Deferred submissions are flushed by the engine, not this compatibility class. */
+    public static void invoke() {
+    }
 }

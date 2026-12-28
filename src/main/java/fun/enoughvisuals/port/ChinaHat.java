@@ -9,10 +9,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.port.api.Module;
 import fun.enoughvisuals.port.api.ModuleRegister;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 
 @ModuleRegister(
    name = "ChinaHat",
@@ -75,7 +75,7 @@ public final class ChinaHat extends Module {
       PlayerRenderState playerEntityRenderState,
       PlayerModel playerEntityModel,
       PoseStack matrixStack,
-      MultiBufferSource vertexConsumerProvider,
+      SubmitNodeCollector vertexConsumerProvider,
       int i
    ) {
       ChinaHat chinaHat = VisualPortRegistry.chinaHat;
@@ -88,7 +88,7 @@ public final class ChinaHat extends Module {
       PlayerRenderState playerEntityRenderState,
       PlayerModel playerEntityModel,
       PoseStack matrixStack,
-      MultiBufferSource vertexConsumerProvider
+      SubmitNodeCollector vertexConsumerProvider
    ) {
       if (this.enabled
          && CLIENT != null
@@ -113,14 +113,22 @@ public final class ChinaHat extends Module {
                         Pose entry2 = matrixStack.last();
                         Matrix4f matrix4f2 = entry2.pose();
                         Matrix3f matrix3f2 = entry2.normal();
-                        VertexConsumer vertexConsumer2 = vertexConsumerProvider.getBuffer(ChinaHatRenderLayer.getRENDER_LAYER());
-                        this.invoke3(vertexConsumer2, matrix4f2, matrix3f2, floatValue);
-                        this.invoke4(vertexConsumer2, matrix4f2, matrix3f2, floatValue, false);
-                        this.invoke5(vertexConsumer2, matrix4f2, matrix3f2, floatValue);
-                        VertexConsumer vertexConsumer3 = vertexConsumerProvider.getBuffer(ChinaHatRenderLayer.getRENDER_LAYER_2());
-                        this.invoke6(vertexConsumer3, matrix4f2, matrix3f2, floatValue);
-                        this.invoke4(vertexConsumer3, matrix4f2, matrix3f2, floatValue, true);
-                        this.invoke7(vertexConsumer3, matrix4f2, matrix3f2, floatValue);
+                        vertexConsumerProvider.submitCustomGeometry(matrixStack, ChinaHatRenderLayer.getRENDER_LAYER(),
+                           (pose, vertexConsumer2) -> {
+                              Matrix4f poseMatrix = pose.pose();
+                              Matrix3f normalMatrix = pose.normal();
+                              this.invoke3(vertexConsumer2, poseMatrix, normalMatrix, floatValue);
+                              this.invoke4(vertexConsumer2, poseMatrix, normalMatrix, floatValue, false);
+                              this.invoke5(vertexConsumer2, poseMatrix, normalMatrix, floatValue);
+                           });
+                        vertexConsumerProvider.submitCustomGeometry(matrixStack, ChinaHatRenderLayer.getRENDER_LAYER_2(),
+                           (pose, vertexConsumer3) -> {
+                              Matrix4f poseMatrix = pose.pose();
+                              Matrix3f normalMatrix = pose.normal();
+                              this.invoke6(vertexConsumer3, poseMatrix, normalMatrix, floatValue);
+                              this.invoke4(vertexConsumer3, poseMatrix, normalMatrix, floatValue, true);
+                              this.invoke7(vertexConsumer3, poseMatrix, normalMatrix, floatValue);
+                           });
                      } finally {
                         entry.pose().set(this.matrix4f);
                         entry.normal().set(this.matrix3f);

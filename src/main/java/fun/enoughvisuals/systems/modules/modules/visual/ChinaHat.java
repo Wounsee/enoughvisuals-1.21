@@ -4,9 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 
 @Register(name = "ChinaHat", id = "china_hat", description = "Шляпа мелстроя", category = Category.VISUAL)
 public final class ChinaHat extends Module {
@@ -29,7 +29,7 @@ public final class ChinaHat extends Module {
     }
 
     public static void renderForPlayer(PlayerRenderState state, PlayerModel model,
-                                       PoseStack matrices, MultiBufferSource buffers, int light) {
+                                       PoseStack matrices, SubmitNodeCollector buffers, int light) {
         fun.enoughvisuals.port.ChinaHat.renderForPlayer(state, model, matrices, buffers, light);
     }
 }
