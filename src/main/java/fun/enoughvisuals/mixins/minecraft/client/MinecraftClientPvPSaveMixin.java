@@ -23,8 +23,8 @@ public abstract class MinecraftClientPvPSaveMixin {
     @Inject(method = "disconnect()V", at = @At("HEAD"), cancellable = true)
     private void enough$confirmDisconnect(CallbackInfo ci) {
         Minecraft client = (Minecraft) (Object) this;
-        Screen previous = client.screen;
-        if (PvPSave.requestExit(previous, () -> client.disconnect())) {
+        Screen previous = client.gui.screen();
+        if (PvPSave.requestExit(previous, () -> client.disconnect(new net.minecraft.client.gui.screens.TitleScreen(), false))) {
             ci.cancel();
         }
     }
