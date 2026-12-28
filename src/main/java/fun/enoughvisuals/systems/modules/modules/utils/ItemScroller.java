@@ -7,9 +7,10 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
+import com.mojang.blaze3d.platform.InputConstants;
+import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
 import net.minecraft.world.inventory.Slot;
-import org.lwjgl.glfw.GLFW;
 
 @Register(name = "Item Scroller", id = "item_scroller", description = "Быстро переносит предметы при зажатом Shift + ЛКМ", category = Category.UTILS)
 public class ItemScroller extends Module {
@@ -28,7 +29,7 @@ public class ItemScroller extends Module {
         if (mc.screen instanceof AbstractContainerScreen<?> handledScreen) {
 
             // Проверяем, зажата ли ЛКМ и Shift
-            boolean isLmbDown = GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            boolean isLmbDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
             boolean isShiftDown = Screen.hasShiftDown();
 
             if (isShiftDown && isLmbDown) {
@@ -43,11 +44,11 @@ public class ItemScroller extends Module {
                     if (now - lastClickTime >= delay.get() || hoveredSlot.index != lastSlotId) {
 
                         // Отправляем пакет клика с зажатым шифтом (QUICK_MOVE)
-                        mc.gameMode.handleInventoryMouseClick(
+                        mc.gameMode.handleContainerInput(
                                 handledScreen.getMenu().containerId,
                                 hoveredSlot.index,
-                                GLFW.GLFW_MOUSE_BUTTON_LEFT,
-                                ClickType.QUICK_MOVE,
+                                0,
+                                ContainerInput.QUICK_MOVE,
                                 mc.player
                         );
 
