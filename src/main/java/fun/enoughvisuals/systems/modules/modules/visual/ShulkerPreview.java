@@ -114,14 +114,13 @@ public final class ShulkerPreview extends Module {
         return channel < 38 ? 38 : channel;
     }
 
-    public void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY, ItemContainerContents container, ItemStack hoveredStack) {
+    public void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY,
+                              ItemContainerContents container, ItemStack hoveredStack) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.screen == null) {
-            return;
-        }
+        if (mc == null || mc.screen == null || context == null || container == null) return;
 
-        int screenW = mc.screen.width;
-        int screenH = mc.screen.height;
+        int screenW = context.guiWidth();
+        int screenH = context.guiHeight();
 
         int x = mouseX + CURSOR_OFFSET;
         if (x + PREVIEW_W > screenW) {
@@ -131,7 +130,6 @@ public final class ShulkerPreview extends Module {
         if (y < 4) y = 4;
         if (y + PREVIEW_H > screenH - 4) y = screenH - 4 - PREVIEW_H;
 
-        context.pose().pushPose();
         int tintArgb = -1;
         if (colorByShulker.get()) {
             DyeColor dye = resolveShulkerColor(hoveredStack);
@@ -146,7 +144,10 @@ public final class ShulkerPreview extends Module {
             }
         }
 
-        context.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE, x, y, PREVIEW_W, PREVIEW_H, tintArgb);
+        context.nextStratum();
+        context.pose().pushMatrix();
+        context.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
+                x, y, PREVIEW_W, PREVIEW_H, tintArgb);
 
         int tick = mc.gui != null ? mc.gui.getGuiTicks() : 0;
         if (hoveredStack != lastHoveredStack || container != lastContainer || tick != lastTick) {
@@ -171,7 +172,6 @@ public final class ShulkerPreview extends Module {
 
         int gridOriginX = x + SLOT_OFFSET_X;
         int gridOriginY = y + SLOT_OFFSET_Y;
-
         int hoveredSlot = -1;
         int relX = mouseX + 1 - x - SLOT_OFFSET_X;
         int relY = mouseY + 1 - y - SLOT_OFFSET_Y;
@@ -193,7 +193,9 @@ public final class ShulkerPreview extends Module {
             boolean highlighted = i == hoveredSlot;
 
             if (highlighted) {
-                context.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_BACK, slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
+                context.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_BACK,
+                        slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET,
+                        HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
             }
 
             context.item(stack, slotX, slotY);
@@ -202,11 +204,13 @@ public final class ShulkerPreview extends Module {
             }
 
             if (highlighted) {
-                context.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_FRONT, slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET, HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
+                context.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_FRONT,
+                        slotX - HIGHLIGHT_OFFSET, slotY - HIGHLIGHT_OFFSET,
+                        HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
             }
         }
 
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     private static boolean computeOverlayFlag(ItemStack stack, Minecraft mc) {
