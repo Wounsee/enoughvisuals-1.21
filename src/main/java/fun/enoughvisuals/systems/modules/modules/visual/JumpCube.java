@@ -10,7 +10,7 @@ import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -83,7 +83,7 @@ public class JumpCube extends Module {
         cubes.removeIf(Cube::isDead);
     }
 
-    public static void renderInWorld(LevelSubmitContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         JumpCube module = active();
         if (module == null || mc.player == null || mc.level == null || context == null) return;
         if (module.cubes.isEmpty() || mc.gameRenderer == null) return;

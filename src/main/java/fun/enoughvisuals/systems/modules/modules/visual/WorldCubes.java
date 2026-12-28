@@ -8,7 +8,7 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -65,7 +65,7 @@ public class WorldCubes extends Module {
         firstFrame = true;
     }
 
-    public static void renderInWorld(LevelSubmitContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         WorldCubes module = active();
         if (module == null || mc.player == null || mc.level == null || context == null) return;
 
