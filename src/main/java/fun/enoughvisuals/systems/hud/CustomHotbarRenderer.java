@@ -136,7 +136,7 @@ public final class CustomHotbarRenderer {
         context.pose().pushMatrix();
         try {
             context.pose().translate(slotX + SLOT * 0.5f, slotY + SLOT * 0.5f);
-            context.pose().scale(itemScale, itemScale, 1f);
+            context.pose().scale(itemScale, itemScale);
             context.pose().translate(-8f, -8f);
             context.item(player, stack, 0, 0, seed + 1);
         } finally {
