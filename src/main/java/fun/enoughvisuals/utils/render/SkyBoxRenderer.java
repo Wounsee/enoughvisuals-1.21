@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.visual.SkyBox;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
@@ -35,7 +34,7 @@ public final class SkyBoxRenderer {
         startMillis = -1L;
     }
 
-    public static void drawOverlay(LevelRenderPassRenderContext context) {
+    public static void drawOverlay() {
         SkyBox module = SkyBox.active();
         Minecraft mc = Minecraft.getInstance();
         if (module == null || mc.player == null || mc.level == null) {
