@@ -20,11 +20,11 @@ import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -301,7 +301,7 @@ public final class GraffitiManager {
         placements.putAll(received);
     }
 
-    public void renderWheel(GuiGraphics context) {
+    public void renderWheel(GuiGraphicsExtractor context) {
         long now = System.currentTimeMillis();
         float dt = lastFrame == 0 ? 1f / 60f : Mth.clamp((now - lastFrame) / 1000f, 0.001f, 0.05f);
         lastFrame = now;
@@ -383,7 +383,7 @@ public final class GraffitiManager {
         String dimension = dimensionId();
         Vec3 camera = context.camera().getPosition();
         long now = System.currentTimeMillis();
-        Map<ResourceLocation, RenderBatch> batches = new HashMap<>();
+        Map<Identifier, RenderBatch> batches = new HashMap<>();
         for (Placement placement : placements.values()) {
             if (!localEnabled && placement.owner.equalsIgnoreCase(localUuid)) continue;
             if (!placement.dimension.equals(dimension) || placement.expiresAt <= now
