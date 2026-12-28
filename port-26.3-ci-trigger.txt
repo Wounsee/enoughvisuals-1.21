@@ -1,2 +1,3 @@
 Touch this file to run the Minecraft 26.3 compile workflow against the latest port/mc-26.3 branch head.
 checkpoint 70cabd2a0a547693bc1b4c250f1743e4394ffe5a
+Build checkpoint after item identifiers/container inputs and retirement of pre-26.3 immediate shader passes.
