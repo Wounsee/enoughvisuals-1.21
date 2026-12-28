@@ -1,7 +1,7 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui;
 
 import fun.enoughvisuals.systems.modules.modules.utils.NameProtect;
-import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Mixin;
