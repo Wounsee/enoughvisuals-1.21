@@ -2,7 +2,7 @@ package fun.enoughvisuals.mixins.minecraft.client.gui.hud;
 
 import fun.enoughvisuals.systems.modules.modules.visual.Animations;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.gui.GuiGraphicsExtractorExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
