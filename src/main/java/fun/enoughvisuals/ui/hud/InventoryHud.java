@@ -70,11 +70,11 @@ public final class InventoryHud extends HudElement {
 
     private static void drawStack(GuiGraphicsExtractor ctx, Minecraft client, ItemStack stack,
                                   float x, float y, float scale) {
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 30f);
-        ctx.pose().scale(scale, scale, 1f);
-        ctx.renderItem(stack, 0, 0);
-        ctx.renderItemDecorations(client.font, stack, 0, 0);
-        ctx.pose().popPose();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(scale, scale);
+        ctx.item(stack, 0, 0);
+        ctx.itemDecorations(client.font, stack, 0, 0);
+        ctx.pose().popMatrix();
     }
 }
