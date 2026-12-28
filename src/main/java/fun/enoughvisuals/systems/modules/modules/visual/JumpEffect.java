@@ -6,7 +6,8 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -29,6 +30,7 @@ public class JumpEffect extends Module {
     private static final int MAX_RENDERED_PER_FRAME = 6000;
 
     private static JumpEffect INSTANCE;
+    private static boolean renderEventRegistered;
 
     public final SliderSetting radius = add(new SliderSetting("Radius", "radius", "Wave radius", 5.0, 5.0, 100.0, 1.0));
     public final SliderSetting speed = add(new SliderSetting("Speed", "speed", "Animation duration in ms", 800.0, 300.0, 2000.0, 10.0, "ms"));
@@ -39,9 +41,13 @@ public class JumpEffect extends Module {
 
     public JumpEffect() {
         INSTANCE = this;
+        if (!renderEventRegistered) {
+            LevelRenderEvents.COLLECT_SUBMITS.register(context -> JumpEffect.renderInWorld(context));
+            renderEventRegistered = true;
+        }
     }
 
-    public static void renderInWorld(LevelSubmitContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         if (INSTANCE == null || !INSTANCE.isEnabled() || context == null) return;
         if (mc.player == null || mc.level == null) return;
         INSTANCE.render(context);
@@ -74,7 +80,7 @@ public class JumpEffect extends Module {
         waveEffects.removeIf(WaveEffect::isExpired);
     }
 
-    private void render(LevelSubmitContext context) {
+    private void render(LevelRenderContext context) {
         if (waveEffects.isEmpty()) return;
 
         PoseStack poseStack = context.poseStack();
