@@ -2,8 +2,6 @@ package fun.enoughvisuals.systems.hud;
 
 import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import org.joml.Quaternionf;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -119,13 +117,13 @@ public abstract class HudElement {
         float finalScale = scale * runtimeScale;
         float hudScale = hudScale();
 
-        ctx.pose().pushPose();
-        ctx.pose().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(hudScale, hudScale);
         float previousScissorScale = setActiveScissorScale(hudScale);
-        ctx.pose().translate(centerX, centerY, 0);
-        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tiltAnimDeg)));
-        ctx.pose().scale(finalScale, finalScale, 1f);
-        ctx.pose().translate(-centerX, -centerY, 0);
+        ctx.pose().translate(centerX, centerY);
+        ctx.pose().rotate((float) Math.toRadians(tiltAnimDeg));
+        ctx.pose().scale(finalScale, finalScale);
+        ctx.pose().translate(-centerX, -centerY);
 
         boolean clipElement = removeTime >= 0L;
         try {
@@ -138,7 +136,7 @@ public abstract class HudElement {
                 RenderUtil.disableScissor();
             }
             setActiveScissorScale(previousScissorScale);
-            ctx.pose().popPose();
+            ctx.pose().popMatrix();
         }
     }
 
@@ -193,18 +191,18 @@ public abstract class HudElement {
         float centerY = renderY + height * 0.5f;
         float hudScale = hudScale();
 
-        ctx.pose().pushPose();
-        ctx.pose().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(hudScale, hudScale);
         float previousScissorScale = setActiveScissorScale(hudScale);
-        ctx.pose().translate(centerX, centerY, 0);
-        ctx.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tiltAnimDeg)));
-        ctx.pose().translate(-centerX, -centerY, 0);
+        ctx.pose().translate(centerX, centerY);
+        ctx.pose().rotate((float) Math.toRadians(tiltAnimDeg));
+        ctx.pose().translate(-centerX, -centerY);
 
         try {
             renderContent(ctx, x, renderY, width, height, delta, alpha);
         } finally {
             setActiveScissorScale(previousScissorScale);
-            ctx.pose().popPose();
+            ctx.pose().popMatrix();
         }
     }
 
