@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -96,7 +96,7 @@ public final class EffectsHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(GuiGraphics ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || h <= 0.5f) return;
@@ -171,19 +171,19 @@ public final class EffectsHud extends HudElement {
         return 0.84f;
     }
 
-    private static void drawItem(GuiGraphics ctx, ItemStack stack, float x, float y,
+    private static void drawItem(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y,
                                  float size, float alpha) {
-        ctx.pose().pushPose();
-        ctx.pose().translate(x, y, 0f);
-        ctx.pose().scale(size / 16f, size / 16f, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(size / 16f, size / 16f);
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
         ctx.renderItem(stack, 0, 0);
         ctx.flush();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        ctx.pose().popPose();
+        ctx.pose().popMatrix();
     }
 
-    private static void drawGradientText(GuiGraphics ctx, String text, float x, float y,
+    private static void drawGradientText(GuiGraphicsExtractor ctx, String text, float x, float y,
                                          float size, int from, int to, float alpha) {
         float cursor = x;
         int denominator = Math.max(1, text.length() - 1);
