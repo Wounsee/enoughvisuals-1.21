@@ -1,7 +1,7 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.widget;
 
 import fun.enoughvisuals.ui.screen.VanillaScreenStyle;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,8 +15,8 @@ public abstract class PressableWidgetStyleMixin {
     @Unique private float enoughvisuals$hover;
     @Unique private long enoughvisuals$lastFrame = System.nanoTime();
 
-    @Inject(method = "renderWidget", at = @At("HEAD"), cancellable = true)
-    private void enoughvisuals$renderCustomButton(GuiGraphics context, int mouseX, int mouseY,
+    @Inject(method = "extractWidgetRenderState", at = @At("HEAD"), cancellable = true)
+    private void enoughvisuals$renderCustomButton(GuiGraphicsExtractor context, int mouseX, int mouseY,
                                                    float delta, CallbackInfo ci) {
         AbstractWidget widget = (AbstractWidget) (Object) this;
         if (!VanillaScreenStyle.shouldStyleButton(widget)) return;
