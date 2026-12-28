@@ -2,9 +2,9 @@ package fun.enoughvisuals.ui.screen;
 
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.sdl.SDLMouse;
 
 public final class GraffitiWheelScreen extends Screen {
     public GraffitiWheelScreen() {
@@ -18,6 +18,7 @@ public final class GraffitiWheelScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        context.requestCursor(CursorTypes.CROSSHAIR);
         GraffitiManager manager = GraffitiManager.getInstance();
         manager.updatePointer(mouseX, mouseY, width, height);
         manager.renderWheel(context);
@@ -46,10 +47,4 @@ public final class GraffitiWheelScreen extends Screen {
         super.onClose();
     }
 
-    private static void hideNativeCursor() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.getWindow() != null) {
-            SDLMouse.SDL_HideCursor();
-        }
-    }
 }
