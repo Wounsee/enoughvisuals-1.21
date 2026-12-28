@@ -32,7 +32,7 @@ public class ItemSelectSetting extends Setting<String> {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
             String id = key.toString();
-            String label = item.getName().getString();
+            String label = item.getName(new ItemStack(item)).getString();
             out.add(new ItemOption(id, label));
         }
         out.sort(Comparator.comparing(ItemOption::label, String.CASE_INSENSITIVE_ORDER));
