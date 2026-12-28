@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.resources.Identifier;
 
@@ -257,7 +258,7 @@ public class DragAndDrop {
 
     private void applyHoverCursor(GuiGraphicsExtractor context, boolean hover) {
         if (context == null) return;
-        context.requestCursor(hover ? CursorTypes.POINTING_HAND : CursorTypes.DEFAULT);
+        context.requestCursor(hover ? CursorTypes.POINTING_HAND : CursorType.DEFAULT);
         handCursorApplied = hover;
     }
 
