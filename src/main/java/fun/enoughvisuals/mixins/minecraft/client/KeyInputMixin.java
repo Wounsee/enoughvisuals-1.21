@@ -44,7 +44,7 @@ public abstract class KeyInputMixin {
                 return;
             }
         }
-        if (key != InputConstants.UNKNOWN && key >= 0 && EmotionWheelManager.getInstance().onKey(key, action)) {
+        if (key >= 0 && EmotionWheelManager.getInstance().onKey(key, action)) {
             ci.cancel();
             return;
         }
