@@ -25,3 +25,5 @@ checkpoint screen input, resize, skin and HUD effect migrations at 5b07186759133
 
 compile branch after syntax fix ff679ce3b4ec235bc8dff58fba715f44356cccac
 checkpoint target ESP deferred submit migration at c688692d591fcab779e5196929e210c1e11d56b1
+
+manual compile checkpoint after render safety + menu optimization at 2026-12-29
