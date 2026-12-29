@@ -186,6 +186,8 @@ public final class EnoughCore {
             Trails.renderInWorld(context);
             BlockOverlay.renderInWorld(context);
             GraffitiManager.getInstance().renderWorld(context);
+            KillEffect.renderInWorld(context);
+            WebPanels.renderInWorld(context);
         });
 
         // Legacy immediate-render hooks are deliberately not registered on 26.3.

@@ -1,14 +1,10 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -34,10 +30,8 @@ import fun.enoughvisuals.utils.render.WebPanelShaders;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -229,7 +223,7 @@ public class WebPanels extends Module {
 
     public boolean handleRotationKey(int key) {
         if (!isEnabled() || key != InputConstants.KEY_R || mc.getWindow() == null) return false;
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean mouseDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT)
                 || MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         return rotatingPanel != null || mouseDown && rotationCandidate() != null;
@@ -238,7 +232,7 @@ public class WebPanels extends Module {
     /** Consumes Minecraft look deltas while LMB/RMB + R rotates the spatial panel. */
     public boolean rotateWithMouse(double yawDelta, double pitchDelta) {
         if (!isEnabled() || mc.getWindow() == null) return false;
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         boolean left = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
         boolean right = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         boolean rHeld = InputConstants.isKeyDown(InputConstants.KEY_R);
@@ -517,8 +511,7 @@ public class WebPanels extends Module {
         Identifier textureId = Identifier.fromNamespaceAndPath("enough", "webpanels/remote_"
                 + Integer.toUnsignedString(key.hashCode(), 36));
         if (panel.remoteTexture != null) client.getTextureManager().release(panel.remoteTexture);
-        DynamicTexture texture = new DynamicTexture(image);
-        texture.setFilter(true, false);
+        DynamicTexture texture = new DynamicTexture(() -> textureId.toString(), image);
         client.getTextureManager().register(textureId, texture);
         panel.remoteTexture = textureId;
         panel.remoteFrameRevision = revision;
@@ -916,213 +909,56 @@ public class WebPanels extends Module {
         return "https://" + value;
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
+    public static void renderInWorld(LevelRenderContext context) {
         if (MinecraftVirtualCamera.isRenderingVirtualView()) return;
-        if (instance == null || !instance.isEnabled()
+        if (context == null || instance == null || !instance.isEnabled()
                 || instance.panels.isEmpty() && instance.remotePanels.isEmpty()) return;
-        if (mc.player == null || mc.level == null || context.camera() == null || context.matrixStack() == null) return;
+        if (mc.player == null || mc.level == null) return;
         instance.renderPanels(context);
     }
 
-    private void renderPanels(WorldRenderContext context) {
-        Vec3 cam = context.camera().getPosition();
-        float tickDelta = context.tickCounter() != null ? context.tickCounter().getGameTimeDeltaPartialTick(true) : 1f;
+    /**
+     * Keeps browser state, spatial audio, keyboard focus and shared frames alive.
+     * Minecraft 26.3 no longer exposes the old immediate GL buffer path. Browser
+     * surfaces are not submitted until the MCEF texture is bridged to a GPU texture.
+     */
+    private void renderPanels(LevelRenderContext context) {
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         Vec3 eye = mc.player.getEyePosition();
-        Vec3 look = mc.player.getViewVector(tickDelta).normalize();
+        Vec3 look = mc.player.getViewVector(1.0f).normalize();
         long now = System.nanoTime();
         float frameDt = Mth.clamp((now - lastFrameNanos) / 1_000_000_000f, 1f / 240f, 0.05f);
         lastFrameNanos = now;
-        for (Panel p : panels) {
-            animatePanel(p, frameDt);
-        }
-        for (Panel p : remotePanels.values()) {
-            animatePanel(p, frameDt);
-        }
-        for (Panel p : panels) updatePanelVisibility(context, p, eye);
-        for (Panel p : remotePanels.values()) updatePanelVisibility(context, p, eye);
+
+        for (Panel panel : panels) animatePanel(panel, frameDt);
+        for (Panel panel : remotePanels.values()) animatePanel(panel, frameDt);
+        for (Panel panel : panels) updatePanelVisibility(panel, eye);
+        for (Panel panel : remotePanels.values()) updatePanelVisibility(panel, eye);
+
         handleInput(eye, look);
         updateSharedPanelSnapshot();
-
-        Matrix4f matrix = context.matrixStack().last().pose();
-        Matrix4f proj = context.projectionMatrix();
-
-        // Upkeep MCEF browsers and pump message loop
         WebBrowserBridge.runMessageLoop();
-        for (Panel p : panels) {
-            if (!p.closing) {
-                updateSpatialAudio(p, cam, frameDt);
-                if (p.renderVisible) {
-                    ensureBrowser(p);
-                    syncBrowserLocation(p);
-                    pumpVirtualCamera(p);
+
+        for (Panel panel : panels) {
+            if (!panel.closing) {
+                updateSpatialAudio(panel, cam, frameDt);
+                if (panel.renderVisible) {
+                    ensureBrowser(panel);
+                    syncBrowserLocation(panel);
+                    pumpVirtualCamera(panel);
                 }
-                updateBrowserVisibility(p, p.renderVisible);
+                updateBrowserVisibility(panel, panel.renderVisible);
+            } else {
+                updateBrowserVisibility(panel, false);
             }
+        }
+        for (Panel panel : remotePanels.values()) {
+            updateBrowserVisibility(panel, panel.renderVisible);
         }
         maybeCaptureSharedFrame();
-
-        List<Panel> visiblePanels = new ArrayList<>();
-        for (Panel panel : panels) if (panel.geometryVisible) visiblePanels.add(panel);
-        if (showOtherScreens.get()) {
-            for (Panel panel : remotePanels.values()) if (panel.geometryVisible) visiblePanels.add(panel);
-        }
-
-        // Capture in-world blur frame if theme blur enabled
-        if (!visiblePanels.isEmpty() && !CustomTheme.blurDisabled()) {
-            GlassUtil.BLUR_OFFSET = CustomTheme.hudBlurLevel();
-            GlassUtil.beginFrame();
-        }
-
-        int oldDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-        boolean oldDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-        boolean oldDepthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        RenderSystem.depthMask(true);
-
-        try {
-            // 1. Front face only. The back never samples the screen framebuffer;
-            // that was the cause of the mirrored/split world image on the reverse.
-            int blurTex = GlassUtil.getResultTexture();
-            if (blurTex > 0) {
-                RenderSystem.setShaderTexture(0, blurTex);
-                GlStateManager._bindTexture(blurTex);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-                for (Panel p : visiblePanels) {
-                    if (p.anim > 0.01f && p.renderVisible) {
-                        float a = ease(p.anim);
-                        double scale = 0.88 + 0.12 * a;
-                        double hw = p.halfW * scale;
-                        double hh = p.halfH * scale;
-                        WebPanelShaders.useBlur((float) (hw * 2.0), (float) (hh * 2.0),
-                                (float) smartCorner(hw, hh));
-                        BufferBuilder blurBuf = Tesselator.getInstance().begin(
-                                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                        drawCurvedFrostedBlur(blurBuf, matrix, proj, cam, p);
-                        MeshData builtBlur = blurBuf.build();
-                        if (builtBlur != null) BufferUploader.drawWithShader(builtBlur);
-                    }
-                }
-            }
-
-            // 2. Analytic SDF shell. The silhouette is evaluated per fragment,
-            // so curved corners stay smooth without polygon stair-steps.
-            for (Panel p : visiblePanels) {
-                if (p.anim <= 0.01f) continue;
-                float a = ease(p.anim);
-                double scale = 0.88 + 0.12 * a;
-                double hw = p.halfW * scale;
-                double hh = p.halfH * scale;
-                if (isFrontFacing(p, eye)) {
-                    if (blurTex <= 0 || CustomTheme.blurDisabled()) {
-                        drawSdfSurface(matrix, cam, p, hw, hh, 0.0015,
-                                0x10, 0x13, 0x1A, (int) (242 * a));
-                    }
-                } else {
-                    drawSdfSurface(matrix, cam, p, hw, hh, 0.0,
-                            0x0C, 0x0E, 0x13, (int) (248 * a));
-                }
-            }
-
-            for (Panel p : visiblePanels) {
-                if (p.anim > 0.01f && p.renderVisible) {
-                    drawPanelSdfControls(matrix, cam, p, hit(p, eye, look));
-                }
-            }
-
-            // 3. Independent controls and loading ornaments.
-            RenderSystem.setShader(CoreShaders.POSITION_COLOR);
-            BufferBuilder colorBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            for (Panel p : visiblePanels) {
-                if (p.anim > 0.01f && p.renderVisible) {
-                    drawPanelChrome(colorBuf, matrix, cam, p);
-                }
-            }
-            MeshData builtColor = colorBuf.build();
-            if (builtColor != null) {
-                BufferUploader.drawWithShader(builtColor);
-            }
-
-            // 4. Chromium content uses the same analytic SDF mask as the shell.
-            for (Panel p : visiblePanels) {
-                int glTex = panelTextureId(p);
-                if (glTex > 0 && p.anim > 0.01f && p.renderVisible) {
-                    float a = ease(p.anim);
-                    double scale = 0.88 + 0.12 * a;
-                    double hw = p.halfW * scale;
-                    double hh = p.halfH * scale;
-                    WebPanelShaders.useTexture((float) (hw * 2.0), (float) (hh * 2.0),
-                            (float) smartCorner(hw, hh));
-                    RenderSystem.setShaderTexture(0, glTex);
-                    GlStateManager._bindTexture(glTex);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-
-                    BufferBuilder texBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                    drawContent(texBuf, matrix, cam, p);
-                    MeshData builtTex = texBuf.build();
-                    if (builtTex != null) {
-                        BufferUploader.drawWithShader(builtTex);
-                    }
-                }
-            }
-
-            // 5. The controls and address use the real MTSDF atlases in world
-            // space. This pass replaces all hand-built arrow/globe/trash paths.
-            for (Panel p : visiblePanels) {
-                if (p.anim > 0.01f && p.renderVisible) {
-                    drawPanelMtsdf(matrix, cam, p, hit(p, eye, look));
-                }
-            }
-        } finally {
-            RenderSystem.depthMask(oldDepthMask);
-            RenderSystem.depthFunc(oldDepthFunc);
-            if (oldDepthEnabled) RenderSystem.enableDepthTest();
-            else RenderSystem.disableDepthTest();
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        }
-
-        panels.removeIf(p -> {
-            if (p.closing && p.anim < 0.04f) {
-                disposePanel(p);
-                return true;
-            }
-            return false;
-        });
     }
 
-    private void updateSpatialAudio(Panel panel, Vec3 listener, float frameDt) {
-        Vec3 offset = listener.subtract(panel.center);
-        double localU = Mth.clamp(offset.dot(panel.right), -panel.halfW, panel.halfW);
-        double localV = Mth.clamp(offset.dot(panel.up), -panel.halfH, panel.halfH);
-        Vec3 closest = panel.center.add(panel.right.scale(localU)).add(panel.up.scale(localV));
-        double distance = listener.distanceTo(closest);
-
-        double remaining = Mth.clamp(1.0 - distance / AUDIO_MAX_DISTANCE, 0.0, 1.0);
-        double targetGain = remaining * remaining * (3.0 - 2.0 * remaining);
-        double smoothing = 1.0 - Math.exp(-10.0 * frameDt);
-        panel.audioGain += (targetGain - panel.audioGain) * smoothing;
-        if (panel.audioGain < 0.001) panel.audioGain = 0.0;
-
-        long now = System.currentTimeMillis();
-        if (now - panel.lastAudioUpdateMs < AUDIO_UPDATE_INTERVAL_MS) return;
-        panel.lastAudioUpdateMs = now;
-        for (Tab tab : panel.tabs) {
-            if (tab.browser != null) WebBrowserBridge.setSpatialVolume(tab.browser, panel.audioGain);
-        }
-    }
-
-    private void updatePanelVisibility(WorldRenderContext context, Panel panel, Vec3 eye) {
+    private void updatePanelVisibility(Panel panel, Vec3 eye) {
         if (panel.closing || panel.anim <= 0.005f) {
             panel.geometryVisible = false;
             panel.renderVisible = false;
@@ -1130,14 +966,6 @@ public class WebPanels extends Module {
         }
         double radius = Math.sqrt(panel.halfW * panel.halfW + panel.halfH * panel.halfH) + 0.28;
         if (eye.distanceToSqr(panel.center) > (24.0 + radius) * (24.0 + radius)) {
-            panel.geometryVisible = false;
-            panel.renderVisible = false;
-            return;
-        }
-        AABB bounds = new AABB(
-                panel.center.x - radius, panel.center.y - radius, panel.center.z - radius,
-                panel.center.x + radius, panel.center.y + radius, panel.center.z + radius);
-        if (context.frustum() != null && !context.frustum().isVisible(bounds)) {
             panel.geometryVisible = false;
             panel.renderVisible = false;
             return;
@@ -1494,7 +1322,7 @@ public class WebPanels extends Module {
     }
 
     private void handleInput(Vec3 eye, Vec3 look) {
-        long win = mc.getWindow().getWindow();
+        long win = mc.getWindow().handle();
         boolean left = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
         boolean right = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         boolean rHeld = InputConstants.isKeyDown(InputConstants.KEY_R);
@@ -2404,7 +2232,7 @@ public class WebPanels extends Module {
 
     private static boolean isHeld(int bind) {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().handle();
         if (bind >= 1000) {
             return MouseMixin.enough$isMouseButtonDown(bind - 1000);
         }
