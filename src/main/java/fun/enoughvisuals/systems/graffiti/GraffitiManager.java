@@ -232,7 +232,7 @@ public final class GraffitiManager {
     static boolean overlaps(Vec3 firstPosition, Direction firstSide, float firstRotation,
                             Vec3 secondPosition, Direction secondSide, float secondRotation) {
         if (firstSide != secondSide) return false;
-        return firstPosition.distanceToSqr(secondPosition) < 0.25;
+        return firstPosition.distanceToSqr(secondPosition) <= 0.25;
     }
 
     public void appendSync(JsonObject request) {
