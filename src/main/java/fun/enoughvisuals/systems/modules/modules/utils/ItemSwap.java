@@ -54,7 +54,7 @@ public class ItemSwap extends Module {
         if (hotbar.isPresent()) {
             // Предмет в хотбаре — пошаговый свап
             targetHotbarSlot = hotbar.get();
-            originalHotbarSlot = mc.player.getInventory().selected;
+            originalHotbarSlot = mc.player.getInventory().getSelectedSlot();
             swapStep = 0;
             swapDelay = 2;
             return;
@@ -67,7 +67,7 @@ public class ItemSwap extends Module {
             pendingInvSlot = invSlot;
             invDelay = 3; // 3 тика = 0.15 сек
             ClientActionUtil.setSilentInventory(true);
-            mc.setScreen(new InventoryScreen(mc.player));
+            mc.gui.setScreen(new InventoryScreen(mc.player));
             stopMovement();
         } else {
             ClientActionUtil.clientMessage("Нет §c" + target + " §fв инвентаре");
@@ -91,7 +91,7 @@ public class ItemSwap extends Module {
         // Фаза 1: свап через инвентарь напрямую в оффхард
         if (pendingInvSlot >= 0) {
             stopMovement();
-            if (!(mc.screen instanceof InventoryScreen)) {
+            if (!(mc.gui.screen() instanceof InventoryScreen)) {
                 clearAll();
                 return;
             }
@@ -114,7 +114,7 @@ public class ItemSwap extends Module {
             switch (swapStep) {
                 case 0:
                     // Шаг 1: переключиться на слот с предметом
-                    mc.player.getInventory().selected = targetHotbarSlot;
+                    mc.player.getInventory().setSelectedSlot(targetHotbarSlot);
                     swapStep = 1;
                     swapDelay = 2;
                     break;
@@ -130,7 +130,7 @@ public class ItemSwap extends Module {
                     break;
                 case 2:
                     // Шаг 3: вернуть оригинальный слот
-                    mc.player.getInventory().selected = originalHotbarSlot;
+                    mc.player.getInventory().setSelectedSlot(originalHotbarSlot);
                     swapStep = -1;
                     break;
             }
@@ -151,9 +151,8 @@ public class ItemSwap extends Module {
     }
 
     private void stopMovement() {
-        if (mc.player == null || mc.player.input == null) return;
-        mc.player.input.forwardImpulse = 0;
-        mc.player.input.leftImpulse = 0;
+        // 26.3 exposes movement input as an immutable PlayerInput record.
+        // Do not mutate it from this inventory helper.
     }
 
     private static Predicate<ItemStack> predicateForName(String name) {

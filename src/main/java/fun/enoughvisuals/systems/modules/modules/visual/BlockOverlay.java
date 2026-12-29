@@ -107,7 +107,7 @@ public class BlockOverlay extends Module {
         tickAnimation();
         if (targetPos == null && visibility <= 0.01f) return;
 
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         BlockPos renderPos = targetPos != null ? targetPos : lastVisiblePos;
         if (renderPos != null) {
             renderBlock(context.poseStack(), context.submitNodeCollector(), camera,
@@ -199,26 +199,6 @@ public class BlockOverlay extends Module {
         shapeMaxX = bounds.maxX;
         shapeMaxY = bounds.maxY;
         shapeMaxZ = bounds.maxZ;
-    }
-
-    private void renderBlock(Matrix4f matrix, Vec3 camera, BlockPos pos, double smoothX, double smoothY, double smoothZ, float progress) {
-        BlockState state = mc.level.getBlockState(pos);
-        if (state.isAir()) return;
-
-        VoxelShape shape = state.getShape(mc.level, pos, CollisionContext.of(mc.player));
-        if (shape.isEmpty()) return;
-
-        double dx = smoothX - camera.x;
-        double dy = smoothY - camera.y;
-        double dz = smoothZ - camera.z;
-
-        VoxelShape renderShape = animatedShape(shape);
-
-        if (isNormalMode()) {
-            renderNormal(matrix, dx, dy, dz, renderShape, progress, visualScale);
-        } else {
-            renderShader(matrix, dx, dy, dz, renderShape, progress, visualScale);
-        }
     }
 
     private VoxelShape animatedShape(VoxelShape fallback) {

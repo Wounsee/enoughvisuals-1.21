@@ -119,8 +119,8 @@ public class AutoAccept extends Module {
                 continue;
             }
 
-            if (clickEvent.getAction() != ClickEvent.Action.RUN_COMMAND
-                    && clickEvent.getAction() != ClickEvent.Action.SUGGEST_COMMAND) {
+            if (clickEvent.action() != ClickEvent.Action.RUN_COMMAND
+                    && clickEvent.action() != ClickEvent.Action.SUGGEST_COMMAND) {
                 continue;
             }
 

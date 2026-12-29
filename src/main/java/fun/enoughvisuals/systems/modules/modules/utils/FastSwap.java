@@ -92,7 +92,7 @@ public class FastSwap extends Module {
         java.util.Optional<Integer> hotbar = ClientActionUtil.findHotbar(predicate);
         if (hotbar.isPresent()) {
             targetHotbarSlot = hotbar.get();
-            originalHotbarSlot = mc.player.getInventory().selected;
+            originalHotbarSlot = mc.player.getInventory().getSelectedSlot();
             swapStep = 0;
             swapDelay = 2;
             return;
@@ -105,7 +105,7 @@ public class FastSwap extends Module {
             pendingInvSlot = invSlot;
             invDelay = 3;
             ClientActionUtil.setSilentInventory(true);
-            mc.setScreen(new InventoryScreen(mc.player));
+            mc.gui.setScreen(new InventoryScreen(mc.player));
             stopMovement();
         }
     }
@@ -119,7 +119,7 @@ public class FastSwap extends Module {
 
         if (pendingInvSlot >= 0) {
             stopMovement();
-            if (!(mc.screen instanceof InventoryScreen)) {
+            if (!(mc.gui.screen() instanceof InventoryScreen)) {
                 clearAll();
                 return;
             }
@@ -133,7 +133,7 @@ public class FastSwap extends Module {
                 }
             }
             if (freeHotbar == -1) {
-                freeHotbar = mc.player.getInventory().selected;
+                freeHotbar = mc.player.getInventory().getSelectedSlot();
             }
 
             if (ClientActionUtil.swapToHotbar(pendingInvSlot, freeHotbar)) {
@@ -141,7 +141,7 @@ public class FastSwap extends Module {
                 ClientActionUtil.setSilentInventory(false);
                 mc.setScreen(null);
                 targetHotbarSlot = freeHotbar;
-                originalHotbarSlot = mc.player.getInventory().selected;
+                originalHotbarSlot = mc.player.getInventory().getSelectedSlot();
                 swapStep = 0;
                 swapDelay = 2;
             }
@@ -153,7 +153,7 @@ public class FastSwap extends Module {
             if (swapDelay-- > 0) return;
 
             if (swapStep == 0) {
-                mc.player.getInventory().selected = targetHotbarSlot;
+                mc.player.getInventory().setSelectedSlot(targetHotbarSlot);
                 swapStep = -1;
             }
         }
@@ -173,8 +173,7 @@ public class FastSwap extends Module {
     }
 
     private void stopMovement() {
-        if (mc.player == null || mc.player.input == null) return;
-        mc.player.input.forwardImpulse = 0;
-        mc.player.input.leftImpulse = 0;
+        // 26.3 exposes movement input as an immutable PlayerInput record.
+        // Do not mutate it from this inventory helper.
     }
 }

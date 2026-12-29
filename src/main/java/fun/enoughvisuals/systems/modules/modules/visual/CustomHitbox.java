@@ -52,7 +52,7 @@ public final class CustomHitbox extends Module {
     }
 
     private void renderHitboxes(PoseStack poseStack, SubmitNodeCollector collector) {
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         float tickDelta = 1.0F;
         double maxDistance = Math.max(24.0, mc.options.renderDistance().get() * 16.0 + 8.0);
         double maxDistanceSqr = maxDistance * maxDistance;

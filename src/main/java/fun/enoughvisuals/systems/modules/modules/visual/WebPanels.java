@@ -27,7 +27,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -933,7 +932,6 @@ public class WebPanels extends Module {
 
         for (Panel panel : panels) {
             if (!panel.closing) {
-                updateSpatialAudio(panel, cam, frameDt);
                 if (panel.renderVisible) {
                     ensureBrowser(panel);
                     syncBrowserLocation(panel);
@@ -1009,10 +1007,6 @@ public class WebPanels extends Module {
     }
 
     private int panelTextureId(Panel panel) {
-        if (panel.remoteTexture != null) {
-            AbstractTexture texture = mc.getTextureManager().getTexture(panel.remoteTexture);
-            return texture == null ? 0 : texture.getId();
-        }
         return panel.browser == null ? 0 : WebBrowserBridge.textureId(panel.browser);
     }
 
