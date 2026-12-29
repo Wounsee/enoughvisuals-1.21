@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
@@ -22,17 +21,6 @@ public class MixinBossBarHud {
     @Shadow
     @Final
     Map<UUID, LerpingBossEvent> events;
-
-    @ModifyVariable(
-            method = "extractRenderState",
-            at = @At(
-                    value = "STORE"
-            ),
-            ordinal = 1
-    )
-    private int moveBossBarDown(int y) {
-        return y;
-    }
 
     /**
      * Mirrors the vanilla stacking loop: bars start at y=12, advance by
