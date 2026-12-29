@@ -1,49 +1,36 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
 import fun.enoughvisuals.systems.modules.modules.visual.Animations;
-import fun.enoughvisuals.systems.modules.modules.visual.FreeLook;
 import fun.enoughvisuals.systems.modules.modules.visual.NoFluid;
+import fun.enoughvisuals.systems.modules.modules.visual.Zoom;
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.BlockGetter;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.material.FogType;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 
-    @Shadow
-    protected abstract void setRotation(float yaw, float pitch);
-
-    @Redirect(method = "setup",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
-    private void enough$applyFreeLookRotation(Camera camera, float yaw, float pitch) {
-        if (FreeLook.isActive()) {
-            setRotation(FreeLook.cameraYaw(), FreeLook.cameraPitch());
-        } else {
-            setRotation(yaw, pitch);
-        }
-    }
-
-    @Inject(method = "setup", at = @At("HEAD"))
-    private void enough$updatePerspectiveAnimation(BlockGetter area, Entity focusedEntity,
-                                                   boolean thirdPerson, boolean inverseView,
-                                                   float tickDelta, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void enough$updatePerspectiveAnimation(CameraRenderState cameraState,
+                                                   DeltaTracker deltaTracker,
+                                                   CallbackInfo ci) {
         Animations animations = Animations.active();
-        if (animations != null && animations.perspectiveAnimation.get()) {
-            animations.updatePerspective(thirdPerson);
+        Minecraft client = Minecraft.getInstance();
+        if (animations != null && animations.perspectiveAnimation.get()
+                && client != null && client.options != null) {
+            animations.updatePerspective(!client.options.getCameraType().isFirstPerson());
         }
     }
 
-    @ModifyArg(method = "setup",
+    @ModifyArg(method = "alignWithEntity",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"),
             index = 0)
     private float enough$animatePerspectiveDistance(float distance) {
@@ -55,6 +42,14 @@ public abstract class CameraMixin {
             return distance;
         }
         return animations.perspectiveDistance(distance);
+    }
+
+    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+    private void enough$applyZoom(CallbackInfoReturnable<Float> cir) {
+        Zoom zoom = Zoom.getInstance();
+        if (zoom != null) {
+            cir.setReturnValue(cir.getReturnValue() * zoom.getFovMultiplier(1.0f));
+        }
     }
 
     @Inject(method = "getFluidInCamera", at = @At("RETURN"), cancellable = true)
