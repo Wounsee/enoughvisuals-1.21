@@ -2,7 +2,7 @@ package fun.enoughvisuals.systems.modules.modules.utils;
 
 import fun.enoughvisuals.systems.friends.FriendRepo;
 import fun.enoughvisuals.systems.modules.Module;
-import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import fun.enoughvisuals.utils.system.MouseButtonState;
 import com.mojang.blaze3d.platform.InputConstants;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -71,7 +71,7 @@ public class ClickFriend extends Module {
 
         int bindCode = button.get();
         if (bindCode >= 1000) {
-            return MouseMixin.enough$isMouseButtonDown(bindCode - 1000);
+            return MouseButtonState.isMouseButtonDown(bindCode - 1000);
         }
 
         return InputConstants.isKeyDown(bindCode);

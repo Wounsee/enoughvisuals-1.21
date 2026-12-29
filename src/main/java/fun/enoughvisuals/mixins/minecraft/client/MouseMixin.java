@@ -13,6 +13,7 @@ import fun.enoughvisuals.systems.modules.modules.visual.FreeLook;
 import fun.enoughvisuals.systems.modules.modules.visual.Zoom;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
+import fun.enoughvisuals.utils.system.MouseButtonState;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -25,18 +26,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MouseHandler.class)
 public class MouseMixin {
-    private static final boolean[] ENOUGH_BUTTONS_DOWN = new boolean[16];
-
-    public static boolean enough$isMouseButtonDown(int button) {
-        return button >= 0 && button < ENOUGH_BUTTONS_DOWN.length && ENOUGH_BUTTONS_DOWN[button];
-    }
-
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void enough$onMouseButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
         int button = buttonInfo.button();
-        if (button >= 0 && button < ENOUGH_BUTTONS_DOWN.length) {
-            ENOUGH_BUTTONS_DOWN[button] = action != InputConstants.RELEASE;
-        }
+        MouseButtonState.setMouseButtonDown(button, action != InputConstants.RELEASE);
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 

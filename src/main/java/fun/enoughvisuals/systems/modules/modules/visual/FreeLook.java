@@ -1,7 +1,7 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import fun.enoughvisuals.utils.system.MouseButtonState;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -100,7 +100,7 @@ public final class FreeLook extends Module {
     private static boolean isHeld(int bind) {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
         if (bind >= 1000) {
-            return MouseMixin.enough$isMouseButtonDown(bind - 1000);
+            return MouseButtonState.isMouseButtonDown(bind - 1000);
         }
         return InputConstants.isKeyDown(bind);
     }

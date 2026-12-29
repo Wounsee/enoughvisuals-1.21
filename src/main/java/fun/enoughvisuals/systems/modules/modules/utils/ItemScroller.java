@@ -1,7 +1,7 @@
 package fun.enoughvisuals.systems.modules.modules.utils;
 
 import fun.enoughvisuals.mixins.accessors.HandledScreenAccessor;
-import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import fun.enoughvisuals.utils.system.MouseButtonState;
 import com.mojang.blaze3d.platform.InputConstants;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
@@ -28,7 +28,7 @@ public class ItemScroller extends Module {
         if (mc.gui.screen() instanceof AbstractContainerScreen<?> handledScreen) {
 
             // Проверяем, зажата ли ЛКМ и Shift
-            boolean isLmbDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
+            boolean isLmbDown = MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
             boolean isShiftDown = mc.hasShiftDown();
 
             if (isShiftDown && isLmbDown) {

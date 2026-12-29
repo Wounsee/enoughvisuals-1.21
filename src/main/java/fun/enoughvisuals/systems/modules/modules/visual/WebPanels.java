@@ -22,7 +22,7 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.SolarIcons;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
-import fun.enoughvisuals.mixins.minecraft.client.MouseMixin;
+import fun.enoughvisuals.utils.system.MouseButtonState;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
@@ -215,8 +215,8 @@ public class WebPanels extends Module {
     public boolean handleRotationKey(int key) {
         if (!isEnabled() || key != InputConstants.KEY_R || mc.getWindow() == null) return false;
         long window = mc.getWindow().handle();
-        boolean mouseDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT)
-                || MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean mouseDown = MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT)
+                || MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         return rotatingPanel != null || mouseDown && rotationCandidate() != null;
     }
 
@@ -224,8 +224,8 @@ public class WebPanels extends Module {
     public boolean rotateWithMouse(double yawDelta, double pitchDelta) {
         if (!isEnabled() || mc.getWindow() == null) return false;
         long window = mc.getWindow().handle();
-        boolean left = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
-        boolean right = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean left = MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
+        boolean right = MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         boolean rHeld = InputConstants.isKeyDown(InputConstants.KEY_R);
         if (!rHeld || (!left && !right)) {
             rotatingPanel = null;
@@ -1265,8 +1265,8 @@ public class WebPanels extends Module {
 
     private void handleInput(Vec3 eye, Vec3 look) {
         long win = mc.getWindow().handle();
-        boolean left = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
-        boolean right = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean left = MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
+        boolean right = MouseButtonState.isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
         boolean rHeld = InputConstants.isKeyDown(InputConstants.KEY_R);
         boolean queuedPress = queuedMouseAction == InputConstants.PRESS;
         boolean queuedRelease = queuedMouseAction == InputConstants.RELEASE;
@@ -1636,7 +1636,7 @@ public class WebPanels extends Module {
         if (mc.getWindow() == null || bind == BindKeyUtil.NONE) return false;
         long window = mc.getWindow().handle();
         if (bind >= 1000) {
-            return MouseMixin.enough$isMouseButtonDown(bind - 1000);
+            return MouseButtonState.isMouseButtonDown(bind - 1000);
         }
         return InputConstants.isKeyDown(bind);
     }
