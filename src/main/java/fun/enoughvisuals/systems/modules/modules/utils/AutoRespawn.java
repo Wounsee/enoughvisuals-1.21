@@ -23,9 +23,9 @@ public class AutoRespawn extends Module {
             return;
         }
 
-        if ((mc.screen instanceof DeathScreen || !mc.player.isAlive()) && !respawned) {
+        if ((mc.gui.screen() instanceof DeathScreen || !mc.player.isAlive()) && !respawned) {
             mc.player.respawn();
-            if (closeScreen.get()) mc.setScreen(null);
+            if (closeScreen.get()) mc.gui.setScreen(null);
             if (commandEnabled.get()) ClientActionUtil.sendCommand(command.get());
             respawned = true;
         }

@@ -44,7 +44,7 @@ public abstract class ClientGuiModule extends Module {
         }
         Screen screen = createScreen();
         if (screen != null) {
-            mc.setScreen(screen);
+            mc.gui.setScreen(screen);
         }
     }
 

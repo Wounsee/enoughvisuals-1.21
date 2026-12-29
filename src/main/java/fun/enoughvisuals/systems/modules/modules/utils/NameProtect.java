@@ -99,7 +99,7 @@ public class NameProtect extends Module {
         String key;
         try {
             key = (mc.getUser() == null ? "" : mc.getUser().getName()) + '|'
-                    + (mc.player == null ? "" : mc.player.getGameProfile().getName() + '|'
+                    + (mc.player == null ? "" : mc.player.getGameProfile().name() + '|'
                     + mc.player.getName().getString());
         } catch (Exception ignored) {
             key = null;
@@ -121,8 +121,8 @@ public class NameProtect extends Module {
             } catch (Exception ignored) {
             }
             try {
-                if (mc.player.getGameProfile() != null && mc.player.getGameProfile().getName() != null) {
-                    names.add(mc.player.getGameProfile().getName());
+                if (mc.player.getGameProfile() != null && mc.player.getGameProfile().name() != null) {
+                    names.add(mc.player.getGameProfile().name());
                 }
             } catch (Exception ignored) {
             }

@@ -31,7 +31,7 @@ public class ClickFriend extends Module {
 
     @Override
     public void onTick() {
-        if (!isInGame() || mc.screen != null) {
+        if (!isInGame() || mc.gui.screen() != null) {
             bindPressed = false;
             return;
         }

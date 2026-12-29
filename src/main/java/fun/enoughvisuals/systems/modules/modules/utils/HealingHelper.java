@@ -116,7 +116,7 @@ public class HealingHelper extends Module {
             return false;
         }
         for (MobEffectInstance effect : contents.getAllEffects()) {
-            if (effect.getEffect().equals(MobEffects.HEAL)) {
+            if (effect.getEffect().equals(MobEffects.INSTANT_HEALTH)) {
                 return true;
             }
         }

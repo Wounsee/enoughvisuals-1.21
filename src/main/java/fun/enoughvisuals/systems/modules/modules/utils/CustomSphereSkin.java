@@ -94,8 +94,8 @@ public class CustomSphereSkin extends Module {
     private ResolvableProfile createProfile(String value) {
         UUID id = UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
         GameProfile profile = new GameProfile(id, profileName(id));
-        profile.getProperties().put("textures", new Property("textures", value));
-        return new ResolvableProfile(profile);
+        profile.properties().put("textures", new Property("textures", value));
+        return ResolvableProfile.createResolved(profile);
     }
 
     private String profileName(UUID id) {

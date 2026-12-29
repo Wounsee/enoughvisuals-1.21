@@ -51,7 +51,6 @@ public final class Optimization extends Module {
     private Integer originalViewDistance;
     private Boolean originalAo;
     private Integer originalMaxFps;
-    private Boolean originalRawMouse;
     private Boolean originalVsync;
     private GraphicsPreset originalGraphicsPreset;
     private final Map<OptionInstance<?>, Object> originalPresetOptions = new IdentityHashMap<>();
@@ -148,7 +147,6 @@ public final class Optimization extends Module {
         if (originalViewDistance == null) originalViewDistance = mc.options.renderDistance().get();
         if (originalAo == null) originalAo = mc.options.ambientOcclusion().get();
         if (originalMaxFps == null) originalMaxFps = mc.options.framerateLimit().get();
-        if (originalRawMouse == null) originalRawMouse = mc.options.rawMouseInput().get();
         if (originalVsync == null) originalVsync = mc.options.enableVsync().get();
         if (originalGraphicsPreset == null) originalGraphicsPreset = mc.options.graphicsPreset().get();
         capturePresetOption(mc.options.biomeBlendRadius());
@@ -180,10 +178,8 @@ public final class Optimization extends Module {
     private void applyMinecraftSettings() {
         if (mc.options == null) return;
         captureOriginalOptions();
-        boolean reloadRenderer = false;
 
         if (mc.options.enableVsync().get()) mc.options.enableVsync().set(false);
-        if (!mc.options.rawMouseInput().get()) mc.options.rawMouseInput().set(true);
         if (mc.options.framerateLimit().get() != VANILLA_UNLIMITED_FPS) {
             mc.options.framerateLimit().set(VANILLA_UNLIMITED_FPS);
         }
@@ -193,13 +189,11 @@ public final class Optimization extends Module {
             // rendering options. Their original values are snapshotted above.
             if (fastGraphics.get() && mc.options.graphicsPreset().get() != GraphicsPreset.FAST) {
                 mc.options.graphicsPreset().set(GraphicsPreset.FAST);
-                reloadRenderer = true;
             }
 
             int viewDistance = chunkDistance.get().intValue();
             if (mc.options.renderDistance().get() != viewDistance) {
                 mc.options.renderDistance().set(viewDistance);
-                reloadRenderer = true;
             }
             if (fastGraphics.get() && mc.options.ambientOcclusion().get()) {
                 mc.options.ambientOcclusion().set(false);
@@ -218,18 +212,14 @@ public final class Optimization extends Module {
 
     private void restoreOptions() {
         if (mc.options == null) return;
-        boolean reloadRenderer = false;
         if (originalViewDistance != null) {
             mc.options.renderDistance().set(originalViewDistance);
-            reloadRenderer = true;
         }
         if (originalAo != null) mc.options.ambientOcclusion().set(originalAo);
         if (originalMaxFps != null) mc.options.framerateLimit().set(originalMaxFps);
-        if (originalRawMouse != null) mc.options.rawMouseInput().set(originalRawMouse);
         if (originalVsync != null) mc.options.enableVsync().set(originalVsync);
         if (originalGraphicsPreset != null) {
             mc.options.graphicsPreset().set(originalGraphicsPreset);
-            reloadRenderer = true;
         }
         for (Map.Entry<OptionInstance<?>, Object> entry : originalPresetOptions.entrySet()) {
             restorePresetOption(entry.getKey(), entry.getValue());
@@ -242,7 +232,6 @@ public final class Optimization extends Module {
         originalViewDistance = null;
         originalAo = null;
         originalMaxFps = null;
-        originalRawMouse = null;
         originalVsync = null;
         originalGraphicsPreset = null;
         originalParticlesMode = null;
