@@ -66,7 +66,7 @@ public final class KillAura extends Module {
         // Uses the standard client attack method; the server applies its
         // ordinary reach, cooldown and combat validation.
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
     }
 
     private boolean isValidTarget(LivingEntity entity) {
