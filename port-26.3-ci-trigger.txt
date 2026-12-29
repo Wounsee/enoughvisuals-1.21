@@ -29,3 +29,5 @@ checkpoint target ESP deferred submit migration at c688692d591fcab779e5196929e21
 manual compile checkpoint after render safety + menu optimization at 2026-12-29
 
 final compile checkpoint after disabling legacy AFTER_RENDER_PASS callbacks at 95a380707049c2151941afbc3ee3d35680226340
+
+compile checkpoint after removing failing EquipmentRendererMixin on 26.3
