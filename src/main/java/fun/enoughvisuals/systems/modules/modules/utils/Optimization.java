@@ -123,18 +123,6 @@ public final class Optimization extends Module {
         return optimization != null && optimization.isEnabled();
     }
 
-    public static void tickFrame() {
-        Optimization optimization = instance;
-        if (optimization == null || !optimization.isEnabled()) {
-            return;
-        }
-    }
-
-    public static boolean shouldRenderFrame() {
-        Optimization optimization = instance;
-        return true;
-    }
-
     private void captureOriginalOptions() {
         if (mc.options == null) return;
         if (originalViewDistance == null) originalViewDistance = mc.options.renderDistance().get();
