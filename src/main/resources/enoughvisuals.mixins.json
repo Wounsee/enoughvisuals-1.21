@@ -65,7 +65,7 @@
         "minecraft.client.gui.hud.MixinBossBarHud",
         "minecraft.entity.LivingEntitySwingMixin",
         "minecraft.entity.LivingEntityJumpMixin",
-        "minecraft.client.network.ClientPlayerInteractionManagerMixin",
+        "minecraft.client.network.ClientPlayerInteractionManagerMixin"
     ],
     "injectors": {
         "defaultRequire": 1
