@@ -21,8 +21,6 @@
         "minecraft.client.gui.screen.InventoryScreenHideMixin",
         "minecraft.client.gui.screen.TitleScreenMixin",
         "minecraft.client.gui.screen.SplashOverlayMixin",
-        "minecraft.client.gui.hud.ChatHudMixin",
-        "minecraft.client.gui.hud.DebugHudMixin",
         "minecraft.client.gui.hud.InGameHudMixin",
         "minecraft.client.gui.hud.PlayerListHudNameProtectMixin",
         "minecraft.client.gui.hud.PlayerListHudInsetMixin",
