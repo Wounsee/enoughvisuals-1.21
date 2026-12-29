@@ -1,7 +1,5 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.hud;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import fun.enoughvisuals.systems.gps.GpsSystem;
 import fun.enoughvisuals.systems.hud.CustomHotbarRenderer;
 import fun.enoughvisuals.systems.hud.DragAndDrop;
@@ -28,7 +26,7 @@ import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -45,7 +43,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Gui.class)
+@Mixin(Hud.class)
 public abstract class InGameHudMixin {
 
     @Shadow
@@ -63,7 +61,7 @@ public abstract class InGameHudMixin {
     @Unique
     private float enough$webPanelCrosshairVelocity = 0.0f;
 
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void enough$beginBlur(GuiGraphicsExtractor ctx, DeltaTracker counter, CallbackInfo ci) {
         MotionBlur.renderExact();
         ColorPlus.renderExact();
@@ -101,14 +99,14 @@ public abstract class InGameHudMixin {
         StencilUtil.resetRenderState();
     }
 
-    @Inject(method = "renderPortalOverlay", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractPortalOverlay", at = @At("HEAD"), cancellable = true)
     private void onRenderPortal(GuiGraphicsExtractor context, float nauseaStrength, CallbackInfo ci) {
         if (NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.portal.get()) {
             ci.cancel();
         }
     }
 
-    @Inject(method = "renderItemHotbar", at = @At("TAIL"))
+    @Inject(method = "extractItemHotbar", at = @At("TAIL"))
     private void onRenderHotbar(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         StencilUtil.resetRenderState();
         LockSlot module = LockSlot.getInstance();
@@ -167,70 +165,10 @@ public abstract class InGameHudMixin {
         ci.cancel();
     }
 
-    @WrapOperation(
-            method = "renderHotbarAndDecorations",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/Gui;renderItemHotbar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"
-            )
-    )
-    private void enough$renderVanillaHotbarAboveChat(
-            Gui instance,
-            GuiGraphicsExtractor context,
-            DeltaTracker tickCounter,
-            Operation<Void> original
-    ) {
-        // The custom renderer consumes the same shared inset in its baseY.
-        // Wrap only vanilla here so neither implementation is translated twice.
-        if (CustomHotbarRenderer.shouldRender() || HudBottomInset.current() <= 0.01f) {
-            original.call(instance, context, tickCounter);
-            return;
-        }
-
-        context.pose().pushMatrix();
-        try {
-            context.pose().translate(0f, -HudBottomInset.current());
-            original.call(instance, context, tickCounter);
-        } finally {
-            context.pose().popMatrix();
-        }
-    }
-
-    @WrapOperation(
-            method = "renderHotbarAndDecorations",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/Gui;renderPlayerHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
-            )
-    )
-    private void enough$renderStatusBarsAboveChat(
-            Gui instance,
-            GuiGraphicsExtractor context,
-            Operation<Void> original
-    ) {
-        enough$renderAboveChat(context, () -> original.call(instance, context));
-    }
-
-    @WrapOperation(
-            method = "renderHotbarAndDecorations",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/Gui;renderExperienceBar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;I)V"
-            )
-    )
-    private void enough$renderExperienceBarAboveChat(
-            Gui instance,
-            GuiGraphicsExtractor context,
-            int x,
-            Operation<Void> original
-    ) {
-        enough$renderAboveChat(context, () -> original.call(instance, context, x));
-    }
-
     // Experience level is registered as a render-layer method reference, not
     // invoked directly from renderMainHud. Inject into the layer method itself
     // so the translation survives that indirection.
-    @Inject(method = "renderExperienceLevel", at = @At("HEAD"))
+    @Inject(method = "extractExperienceLevel", at = @At("HEAD"))
     private void enough$beginExperienceLevelAboveChat(
             GuiGraphicsExtractor context,
             DeltaTracker tickCounter,
@@ -249,24 +187,7 @@ public abstract class InGameHudMixin {
         context.pose().popMatrix();
     }
 
-    @Unique
-    private void enough$renderAboveChat(GuiGraphicsExtractor context, Runnable render) {
-        float inset = HudBottomInset.current();
-        if (inset <= 0.01f) {
-            render.run();
-            return;
-        }
-
-        context.pose().pushMatrix();
-        try {
-            context.pose().translate(0f, -inset);
-            render.run();
-        } finally {
-            context.pose().popMatrix();
-        }
-    }
-
-    @Inject(method = "renderTextureOverlay", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractTextureOverlay", at = @At("HEAD"), cancellable = true)
     private void onRenderOverlay(GuiGraphicsExtractor context, Identifier texture, float opacity, CallbackInfo ci) {
         if (texture.getPath().contains("pumpkinblur") && NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.pumpkin.get()) {
             ci.cancel();
@@ -301,7 +222,7 @@ public abstract class InGameHudMixin {
         StencilUtil.resetRenderState();
     }
 
-    @Inject(method = "renderTabList", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
     private void enough$renderAnimatedVanillaPlayerList(GuiGraphicsExtractor ctx, DeltaTracker counter, CallbackInfo ci) {
         Animations animations = Animations.active();
         if (animations == null || !animations.vanillaTabAnimation.get()) {
@@ -356,7 +277,7 @@ public abstract class InGameHudMixin {
         }
     }
 
-    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void onRenderCrosshair(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         Crosshair module = ModuleManager.getInstance().get(Crosshair.class);
         boolean customEnabled = module != null && module.isEnabled();
