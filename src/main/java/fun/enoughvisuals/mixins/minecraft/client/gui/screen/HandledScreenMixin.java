@@ -105,7 +105,7 @@ public abstract class HandledScreenMixin {
         ci.cancel();
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void enough$drawShulkerPreview(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview module = fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview.getInstance();
         if (module == null || !module.isEnabled() || !module.shouldShow()) {
@@ -123,7 +123,7 @@ public abstract class HandledScreenMixin {
     }
 
     // Отрисовка текстовой подсказки на экране
-    @Inject(method = "render", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void onRender(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         LockSlot module = LockSlot.getInstance();
         if (module != null && module.isEnabled()) {
