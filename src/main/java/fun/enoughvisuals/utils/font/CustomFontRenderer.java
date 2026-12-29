@@ -209,7 +209,7 @@ public final class CustomFontRenderer {
 
             if (glyphs.isEmpty()) return null;
 
-            Identifier textureId = Identifier.of("enough", "fonts/msdf/" + weight.atlasName + ".png");
+            Identifier textureId = Identifier.fromNamespaceAndPath("enough", "fonts/msdf/" + weight.atlasName + ".png");
             RenderPipeline pipeline = createPipeline(weight, distanceRange, isMtsdf, iconAtlas);
             return new MsdfAtlas(textureId, pipeline, distanceRange, ascender, lineHeight,
                     atlasWidth, atlasHeight, iconAtlas, glyphs);
@@ -222,9 +222,9 @@ public final class CustomFontRenderer {
     private static RenderPipeline createPipeline(FontWeight weight, float distanceRange,
                                                    boolean mtsdf, boolean iconAtlas) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
-                .withLocation(Identifier.of("enough", "pipeline/msdf_" + weight.atlasName))
-                .withVertexShader(Identifier.of("enough", "core/enough_msdf"))
-                .withFragmentShader(Identifier.of("enough", "core/enough_msdf"))
+                .withLocation(Identifier.fromNamespaceAndPath("enough", "pipeline/msdf_" + weight.atlasName))
+                .withVertexShader(Identifier.fromNamespaceAndPath("enough", "core/enough_msdf"))
+                .withFragmentShader(Identifier.fromNamespaceAndPath("enough", "core/enough_msdf"))
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
