@@ -51,15 +51,15 @@ public abstract class TextFieldWidgetAnimationMixin {
         }
 
         ci.cancel();
-        String value = value == null ? "" : value;
-        enough$updateInputAnimation(value);
+        String currentValue = this.value == null ? "" : this.value;
+        enough$updateInputAnimation(currentValue);
 
         Font textRenderer = client.font;
         int x = self.getX();
         int y = self.getY();
         int maxWidth = Math.max(4, getInnerWidth());
-        int first = Math.max(0, Math.min(displayPos, value.length()));
-        String visible = value.substring(first);
+        int first = Math.max(0, Math.min(displayPos, currentValue.length()));
+        String visible = currentValue.substring(first);
         String clipped = textRenderer.plainSubstrByWidth(visible, maxWidth);
         int color = enough$opaque(isEditable ? textColor : textColorUneditable);
 
@@ -71,7 +71,7 @@ public abstract class TextFieldWidgetAnimationMixin {
         enough$drawVanillaAnimatedInput(ctx, textRenderer, clipped, x, y, color, typedVisibleIndex, enough$typedStartMs);
         enough$drawRemovedChar(ctx, textRenderer, clipped, x, y, color, first);
         enough$drawSuggestion(ctx, textRenderer, clipped, x, y);
-        enough$drawCursor(ctx, textRenderer, self, value, clipped, x, y, color, first);
+        enough$drawCursor(ctx, textRenderer, self, currentValue, clipped, x, y, color, first);
         enough$cleanupAnimationTimers();
     }
 

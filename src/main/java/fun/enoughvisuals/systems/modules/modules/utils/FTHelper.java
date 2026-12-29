@@ -83,7 +83,7 @@ public class FTHelper extends Module {
         SubmitNodeCollector collector = context.submitNodeCollector();
         if (collector == null || context.poseStack() == null) return;
 
-        Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camPos = mc.gameRenderer.mainCamera().position();
         ItemStack handStack = mc.player.getMainHandItem();
         Item heldItem = handStack.getItem();
         String itemName = handStack.getHoverName().getString().toLowerCase();
@@ -442,7 +442,7 @@ public class FTHelper extends Module {
 
     // Проекция 3D -> 2D
     private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
         Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();

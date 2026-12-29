@@ -5,6 +5,7 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
 @Register(name = "Low Armor Notify", id = "low_armor_notify", description = "Предупреждает о низкой прочности брони", category = Category.UTILS)
@@ -22,7 +23,8 @@ public class LowArmorNotify extends Module {
         if (now - lastNotify < delaySec.get().intValue() * 1000L) return;
 
         int thresholdPercent = threshold.get().intValue();
-        for (ItemStack armor : mc.player.getArmorSlots()) {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD}) {
+            ItemStack armor = mc.player.getItemBySlot(slot);
             if (armor.isEmpty()) continue;
             int max = armor.getMaxDamage();
             int current = max - armor.getDamageValue();

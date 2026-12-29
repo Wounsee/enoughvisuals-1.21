@@ -41,7 +41,7 @@ public final class AutoSprint extends Module {
 
         // Force player sprint state if moving forward, not sneaking/using item, and has food
         if (mc.player.input != null
-                && mc.player.input.forwardImpulse > 0.8F
+                && mc.player.input.hasForwardImpulse()
                 && !mc.player.isSprinting()
                 && !mc.player.isShiftKeyDown()
                 && !mc.player.isUsingItem()

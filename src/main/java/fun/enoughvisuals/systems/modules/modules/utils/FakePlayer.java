@@ -161,7 +161,7 @@ public class FakePlayer extends Module {
         fakePlayer.animateHurt(fakePlayer.getYRot());
         suppressSwingHitModules = true;
         try {
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
         } finally {
             suppressSwingHitModules = false;
         }
@@ -200,7 +200,7 @@ public class FakePlayer extends Module {
         removeFakePlayer(false);
 
         GameProfile profile = new GameProfile(FAKE_UUID, "FakePlayer");
-        profile.getProperties().putAll(mc.player.getGameProfile().getProperties());
+        profile.properties().putAll(mc.player.getGameProfile().properties());
         fakePlayer = new RemotePlayer(mc.level, profile);
         Vec3 look = mc.player.getViewVector(1.0f).multiply(1.0, 0.0, 1.0);
         look = look.lengthSqr() < 1.0E-6 ? new Vec3(0.0, 0.0, 1.0) : look.normalize();

@@ -22,10 +22,10 @@ public class ItemScroller extends Module {
 
     @Override
     public void onTick() {
-        if (!isInGame() || mc.screen == null) return;
+        if (!isInGame() || mc.gui.screen() == null) return;
 
         // Работаем только если мы в каком-то инвентаре (сундук, инвентарь игрока и т.д.)
-        if (mc.screen instanceof AbstractContainerScreen<?> handledScreen) {
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> handledScreen) {
 
             // Проверяем, зажата ли ЛКМ и Shift
             boolean isLmbDown = MouseMixin.enough$isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);

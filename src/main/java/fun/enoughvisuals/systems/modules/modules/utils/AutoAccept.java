@@ -124,7 +124,7 @@ public class AutoAccept extends Module {
                 continue;
             }
 
-            String command = clickEvent.getValue();
+            String command = clickEvent.value();
             if (command == null || command.isBlank()) {
                 continue;
             }
@@ -155,7 +155,7 @@ public class AutoAccept extends Module {
         String lower = rawMessage.toLowerCase(Locale.ROOT);
         if (mc.getConnection() != null) {
             for (var entry : mc.getConnection().getOnlinePlayers()) {
-                String playerName = entry.getProfile().getName();
+                String playerName = entry.getProfile().name();
                 if (playerName != null && lower.contains(playerName.toLowerCase(Locale.ROOT))) {
                     return playerName;
                 }
