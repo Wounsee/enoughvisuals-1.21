@@ -24,7 +24,7 @@ public class MixinBossBarHud {
     Map<UUID, LerpingBossEvent> events;
 
     @ModifyVariable(
-            method = "render",
+            method = "extractRenderState",
             at = @At(
                     value = "STORE"
             ),
