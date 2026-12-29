@@ -16,7 +16,7 @@ import fun.enoughvisuals.utils.system.BindKeyUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.input.MouseButtonInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -31,20 +31,9 @@ public class MouseMixin {
         return button >= 0 && button < ENOUGH_BUTTONS_DOWN.length && ENOUGH_BUTTONS_DOWN[button];
     }
 
-    @Redirect(method = "turnPlayer",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/player/LocalPlayer;changeLookDirection(DD)V"))
-    private void enough$redirectFreeLook(LocalPlayer player, double yawDelta, double pitchDelta) {
-        WebPanels webPanels = WebPanels.getInstance();
-        if (webPanels != null && webPanels.rotateWithMouse(yawDelta, pitchDelta)) return;
-        if (webPanels != null && webPanels.isAddressEditing()) return;
-        if (!FreeLook.handleLookDelta(yawDelta, pitchDelta)) {
-            player.turn(yawDelta, pitchDelta);
-        }
-    }
-
-    @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
-    private void enough$onMouseButton(long window, int button, int action, int mods, CallbackInfo ci) {
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void enough$onMouseButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        int button = buttonInfo.button();
         if (button >= 0 && button < ENOUGH_BUTTONS_DOWN.length) {
             ENOUGH_BUTTONS_DOWN[button] = action != InputConstants.RELEASE;
         }
