@@ -11,14 +11,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(InventoryScreen.class)
 public abstract class InventoryScreenHideMixin {
 
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void enough$hideRender(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (ClientActionUtil.isSilentInventory()) {
             ci.cancel();
         }
     }
 
-    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true, require = 0)
     private void enough$hideBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (ClientActionUtil.isSilentInventory()) {
             ci.cancel();
