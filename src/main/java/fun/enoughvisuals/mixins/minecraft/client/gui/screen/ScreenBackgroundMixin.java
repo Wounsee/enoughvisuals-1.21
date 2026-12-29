@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Screen.class)
 public abstract class ScreenBackgroundMixin {
-    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
     private void enough$skipInGameScreenBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (enough$useSelectedMenuBackground()) {
             Minecraft client = Minecraft.getInstance();
@@ -31,7 +31,7 @@ public abstract class ScreenBackgroundMixin {
         }
     }
 
-    @Inject(method = "renderTransparentBackground", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "extractTransparentBackground", at = @At("HEAD"), cancellable = true, require = 0)
     private void enough$skipInGameGradient(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (enough$hasWorld()) {
             enough$drawBlurredBackground(context);
