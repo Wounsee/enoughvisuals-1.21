@@ -94,6 +94,35 @@ processResources {
     from("src/main/resources") {
         exclude "META-INF/jars/**"
     }
+
+    // The JSON descriptors live beside the original atlas sources, but
+    // TextureManager resolves an Identifier such as enough:fonts/msdf/regular
+    // from assets/enough/textures/fonts/msdf/regular.png. Copy the atlas PNGs
+    // into the actual texture resource directory for Minecraft 26.3.
+    from("src/main/resources/assets/enough/fonts/msdf") {
+        include "*.png"
+        into "assets/enough/textures/fonts/msdf"
+    }
+
+    // MSDF/MTSDF atlases require linear filtering. Minecraft otherwise samples
+    // standalone PNG textures with nearest filtering, producing jagged or
+    // apparently clipped glyphs. Clamp avoids sampling across atlas edges.
+    doLast {
+        def msdfTextureDir = new File(destinationDir, "assets/enough/textures/fonts/msdf")
+        def atlasNames = [
+                "regular", "medium", "semibold", "bold", "extrabold",
+                "solar_icons", "hud_icons", "logo", "menu", "click_gui"
+        ]
+        def metadata = '{"texture":{"blur":true,"clamp":true}}' + System.lineSeparator()
+        atlasNames.each { atlasName ->
+            def texture = new File(msdfTextureDir, atlasName + ".png")
+            if (!texture.isFile() || texture.length() == 0L) {
+                throw new GradleException("Missing runtime MSDF texture: ${texture}")
+            }
+            new File(msdfTextureDir, atlasName + ".png.mcmeta").setText(metadata, "UTF-8")
+        }
+    }
+
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
     inputs.property "loader_version", project.loader_version
@@ -119,8 +148,35 @@ tasks.register("auditFontAssets", Exec) {
     commandLine "python", file("scripts/font-assets/audit_font_assets.py")
 }
 
+tasks.register("auditMsdfRuntimeAssets") {
+    group = "verification"
+    description = "Checks that every MSDF/MTSDF atlas is packaged as a filtered Minecraft texture"
+    dependsOn tasks.named("processResources")
+    doLast {
+        def textureDir = layout.buildDirectory.dir("resources/main/assets/enough/textures/fonts/msdf").get().asFile
+        def atlasNames = [
+                "regular", "medium", "semibold", "bold", "extrabold",
+                "solar_icons", "hud_icons", "logo", "menu", "click_gui"
+        ]
+        atlasNames.each { atlasName ->
+            def texture = new File(textureDir, atlasName + ".png")
+            def metadataFile = new File(textureDir, atlasName + ".png.mcmeta")
+            if (!texture.isFile() || texture.length() == 0L) {
+                throw new GradleException("MSDF runtime texture was not packaged: ${texture}")
+            }
+            if (!metadataFile.isFile()
+                    || !metadataFile.getText("UTF-8").contains('"blur":true')
+                    || !metadataFile.getText("UTF-8").contains('"clamp":true')) {
+                throw new GradleException("MSDF texture must use blur and clamp: ${metadataFile}")
+            }
+        }
+        println("MSDF runtime texture audit passed: ${atlasNames.size()} atlases, PNG + blur/clamp metadata")
+    }
+}
+
 tasks.named("check") {
     dependsOn tasks.named("auditFontAssets")
+    dependsOn tasks.named("auditMsdfRuntimeAssets")
 }
 
 def targetJavaVersion = 25
