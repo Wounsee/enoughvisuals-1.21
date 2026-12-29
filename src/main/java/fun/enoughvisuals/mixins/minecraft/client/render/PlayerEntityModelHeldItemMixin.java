@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fun.enoughvisuals.systems.emotions.render.EmotionAttachmentContext;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerEntityModelHeldItemMixin {
     @Inject(method = "translateToHand", at = @At("HEAD"))
     private void enough$useEmotionForearm(
+            AvatarRenderState state,
             HumanoidArm arm,
             PoseStack matrices,
             CallbackInfo ci,
@@ -26,6 +28,7 @@ public abstract class PlayerEntityModelHeldItemMixin {
 
     @Inject(method = "translateToHand", at = @At("RETURN"))
     private void enough$restoreUpperArm(
+            AvatarRenderState state,
             HumanoidArm arm,
             PoseStack matrices,
             CallbackInfo ci,
