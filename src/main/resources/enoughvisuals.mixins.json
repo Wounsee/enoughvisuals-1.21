@@ -48,7 +48,6 @@
         "accessors.CreativeSlotAccessor",
         "minecraft.client.MouseMixin",
         "minecraft.client.render.item.HeldItemRendererMixin",
-        "minecraft.client.render.item.HeadModelRendererMixin",
         "minecraft.client.render.entity.ItemEntityRendererMixin",
         "minecraft.client.render.entity.NametagLogoMixin",
         "minecraft.client.particle.MixinParticleManager",
