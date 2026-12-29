@@ -231,7 +231,10 @@ public final class CustomFontRenderer {
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS);
+                // Glyphs are extracted as GUI blits and can be mirrored by callers;
+                // disable face culling so the quad remains visible in either orientation.
+                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withCull(false);
 
         builder.withShaderDefine("PX_RANGE", Math.max(1, Math.round(distanceRange)));
         if (mtsdf) builder.withShaderDefine("IS_MTSDF");
