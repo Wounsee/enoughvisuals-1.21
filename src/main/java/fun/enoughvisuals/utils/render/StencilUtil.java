@@ -1,6 +1,5 @@
 package fun.enoughvisuals.utils.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.hud.HudElement;
 import org.lwjgl.opengl.GL11;
 
@@ -112,12 +111,11 @@ public class StencilUtil {
         GL11.glStencilFunc(GL11.GL_ALWAYS, 1, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
         GL11.glColorMask(true, true, true, true);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableBlend();
-        RenderSystem.disableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableDepthTest();
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glDepthMask(true);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
     }
 
     public static void beginStencil() {
