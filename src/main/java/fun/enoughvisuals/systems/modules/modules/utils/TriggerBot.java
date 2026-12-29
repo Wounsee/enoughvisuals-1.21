@@ -58,6 +58,6 @@ public final class TriggerBot extends Module {
         if (mc.player.getAttackStrengthScale(0.5F) < 1.0F) return;
 
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
     }
 }
