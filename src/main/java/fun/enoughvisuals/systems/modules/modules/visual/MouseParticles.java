@@ -80,7 +80,7 @@ public class MouseParticles extends Module {
             module.hasScreenCursor = false;
             return;
         }
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             module.renderAtWindowCursor(ctx);
             return;
         }

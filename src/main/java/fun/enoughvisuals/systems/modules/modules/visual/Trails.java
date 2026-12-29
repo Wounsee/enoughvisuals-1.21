@@ -131,7 +131,7 @@ public class Trails extends Module {
             if (c.alphaAnim > 0.05f) filteredCache.add(c);
         }
 
-        float cameraPitch = mc.gameRenderer.getMainCamera().getXRot();
+        float cameraPitch = mc.gameRenderer.mainCamera().getXRot();
         boolean smooth = motionSmooth.get();
         int fsz = filteredCache.size();
         for (int i = 0; i < fsz; i++) {
@@ -176,11 +176,11 @@ public class Trails extends Module {
         int fsz = module.filteredCache.size();
         long nowMs = System.currentTimeMillis();
 
-        var camera = mc.gameRenderer.getMainCamera();
-        Vec3 cam = camera.getPosition();
+        var camera = mc.gameRenderer.mainCamera();
+        Vec3 cam = camera.position();
         double camX = cam.x, camY = cam.y, camZ = cam.z;
-        float fCamYaw = camera.getYRot();
-        float fCamPitch = camera.getXRot();
+        float fCamYaw = camera.yRot();
+        float fCamPitch = camera.xRot();
         Quaternionf camRot = camera.rotation();
         camRot.transform(module.renderRight.set(1, 0, 0));
         camRot.transform(module.renderUp.set(0, 1, 0));
@@ -214,7 +214,7 @@ public class Trails extends Module {
             matrix.translate(cubic.getRenderX(ticks) - camX,
                     cubic.getRenderY(ticks) - camY,
                     cubic.getRenderZ(ticks) - camZ);
-            matrix.mulPose(module.bloomRotCache);
+            matrix.mulPose(new Matrix4f().rotation(module.bloomRotCache));
             matrix.scale(-0.1f, -0.1f, 0.1f);
             collector.submitCustomGeometry(matrix, RenderTypes.entityTranslucent(BLOOM_TEX),
                     (pose, bloomBuffer) -> {
@@ -238,11 +238,11 @@ public class Trails extends Module {
 
     private void applyBodyRotation(PoseStack m, float[] rotate, float camYaw, float camPitch) {
         if (rotateMode.is("Движение")) {
-            m.mulPose(Axis.YP.rotationDegrees(-rotate[0]));
-            m.mulPose(Axis.XP.rotationDegrees(rotate[1]));
+            m.rotateDegrees(Axis.YP, -rotate[0]);
+            m.rotateDegrees(Axis.XP, rotate[1]);
         } else {
-            m.mulPose(Axis.YP.rotationDegrees(-camYaw));
-            m.mulPose(Axis.XP.rotationDegrees(camPitch));
+            m.rotateDegrees(Axis.YP, -camYaw);
+            m.rotateDegrees(Axis.XP, camPitch);
         }
     }
 
@@ -311,7 +311,7 @@ public class Trails extends Module {
             this.base = base;
             this.color = getDashColor();
             this.dashTexture = new DashTexture();
-            recomputeRotate(mc.gameRenderer.getMainCamera().getXRot());
+            recomputeRotate(mc.gameRenderer.mainCamera().getXRot());
         }
 
         void recomputeRotate(float cameraPitch) {

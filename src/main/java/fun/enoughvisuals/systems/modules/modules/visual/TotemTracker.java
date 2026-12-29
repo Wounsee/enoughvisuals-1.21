@@ -73,7 +73,7 @@ public class TotemTracker extends Module {
                     .append(Component.literal("(-" + newCount + ")").withStyle(ChatFormatting.RED));
             client.execute(() -> {
                 if (client.gui != null) {
-                    client.gui.getChat().addMessage(line);
+                    client.gui.hud.getChat().addMessage(line);
                 }
             });
         }

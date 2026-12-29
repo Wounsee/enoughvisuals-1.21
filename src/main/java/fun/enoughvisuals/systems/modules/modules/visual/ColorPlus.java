@@ -34,11 +34,11 @@ public final class ColorPlus extends Module {
     public static void renderExact() {
         ColorPlus module = active();
         Minecraft client = Minecraft.getInstance();
-        if (module == null || client.level == null || client.player == null || client.getMainRenderTarget() == null
+        if (module == null || client.level == null || client.player == null || client.gameRenderer.mainRenderTarget() == null
                 || client.getWindow() == null) return;
         int width = client.getWindow().getWidth();
         int height = client.getWindow().getHeight();
-        int texture = client.getMainRenderTarget().getColorTextureId();
+        int texture = client.gameRenderer.mainRenderTarget().getColorTextureId();
         if (texture <= 0 || width <= 1 || height <= 1) return;
 
         Values values = module.values();

@@ -29,12 +29,12 @@ public final class SwingAnimation extends Module {
     public void applyTransform(PoseStack matrices,float swing,HumanoidArm arm){
         int side=arm==HumanoidArm.RIGHT?1:-1;float f=Mth.clamp(swing,0,1);float sin=(float)Math.sin(f*Math.PI);float root=Mth.sin(Mth.sqrt(f)*(float)Math.PI);float amount=animationSize.get().floatValue();
         switch(mode.get()){
-            case "Swipe"->{matrices.translate(side*.67F,-.32F,-1);matrices.mulPose(Axis.YP.rotationDegrees(90*side));matrices.mulPose(Axis.ZP.rotationDegrees(-60*side));matrices.mulPose(Axis.XP.rotationDegrees(sin*-amount*10));matrices.mulPose(Axis.XP.rotationDegrees(-90));}
-            case "Swipe back"->{matrices.translate(side*.67F,-.32F,-1);matrices.mulPose(Axis.YP.rotationDegrees(90*side));matrices.mulPose(Axis.ZP.rotationDegrees(-60*side));matrices.mulPose(Axis.XP.rotationDegrees(sin*amount*10));matrices.mulPose(Axis.XP.rotationDegrees(-90));}
-            case "SwipeD"->{matrices.translate(side*.67F,-.32F,-1);matrices.translate(root*-amount/35F,0,root*-amount/35F);matrices.mulPose(Axis.YP.rotationDegrees(25));matrices.mulPose(Axis.XP.rotationDegrees(root*-amount*5));matrices.mulPose(Axis.YP.rotationDegrees(30));matrices.mulPose(Axis.XP.rotationDegrees(-90));matrices.mulPose(Axis.YP.rotationDegrees(50));}
-            case "Down"->{matrices.translate(side*.67F,-.32F,-1);matrices.mulPose(Axis.YP.rotationDegrees(80*side));matrices.mulPose(Axis.ZP.rotationDegrees(-30*side));matrices.mulPose(Axis.XP.rotationDegrees(sin*-amount*10));matrices.mulPose(Axis.XP.rotationDegrees(-100));}
-            case "Spin"->{matrices.translate(side*.56F,-.42F,-.72F);matrices.mulPose(Axis.XP.rotationDegrees(f*360));matrices.translate(0,-.1,0);}
-            default->{matrices.translate(side*.56F,-.42F,-.72F);matrices.mulPose(Axis.YP.rotationDegrees(side*(45+sin*-amount*3)));matrices.mulPose(Axis.ZP.rotationDegrees(side*sin*-amount*2));matrices.mulPose(Axis.XP.rotationDegrees(sin*-amount*10));matrices.mulPose(Axis.YP.rotationDegrees(side*-45));matrices.translate(0,-.1,0);}
+            case "Swipe"->{matrices.translate(side*.67F,-.32F,-1);matrices.rotateDegrees(Axis.YP, 90*side);matrices.rotateDegrees(Axis.ZP, -60*side);matrices.rotateDegrees(Axis.XP, sin*-amount*10);matrices.rotateDegrees(Axis.XP, -90);}
+            case "Swipe back"->{matrices.translate(side*.67F,-.32F,-1);matrices.rotateDegrees(Axis.YP, 90*side);matrices.rotateDegrees(Axis.ZP, -60*side);matrices.rotateDegrees(Axis.XP, sin*amount*10);matrices.rotateDegrees(Axis.XP, -90);}
+            case "SwipeD"->{matrices.translate(side*.67F,-.32F,-1);matrices.translate(root*-amount/35F,0,root*-amount/35F);matrices.rotateDegrees(Axis.YP, 25);matrices.rotateDegrees(Axis.XP, root*-amount*5);matrices.rotateDegrees(Axis.YP, 30);matrices.rotateDegrees(Axis.XP, -90);matrices.rotateDegrees(Axis.YP, 50);}
+            case "Down"->{matrices.translate(side*.67F,-.32F,-1);matrices.rotateDegrees(Axis.YP, 80*side);matrices.rotateDegrees(Axis.ZP, -30*side);matrices.rotateDegrees(Axis.XP, sin*-amount*10);matrices.rotateDegrees(Axis.XP, -100);}
+            case "Spin"->{matrices.translate(side*.56F,-.42F,-.72F);matrices.rotateDegrees(Axis.XP, f*360);matrices.translate(0,-.1,0);}
+            default->{matrices.translate(side*.56F,-.42F,-.72F);matrices.rotateDegrees(Axis.YP, side*(45+sin*-amount*3));matrices.rotateDegrees(Axis.ZP, side*sin*-amount*2);matrices.rotateDegrees(Axis.XP, sin*-amount*10);matrices.rotateDegrees(Axis.YP, side*-45);matrices.translate(0,-.1,0);}
         }
     }
     public void applyHandOffset(PoseStack matrices,HumanoidArm arm){}

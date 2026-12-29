@@ -117,7 +117,7 @@ public final class ShulkerPreview extends Module {
     public void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY,
                               ItemContainerContents container, ItemStack hoveredStack) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.screen == null || context == null || container == null) return;
+        if (mc == null || mc.gui.screen() == null || context == null || container == null) return;
 
         int screenW = context.guiWidth();
         int screenH = context.guiHeight();
@@ -149,14 +149,14 @@ public final class ShulkerPreview extends Module {
         context.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
                 x, y, PREVIEW_W, PREVIEW_H, tintArgb);
 
-        int tick = mc.gui != null ? mc.gui.getGuiTicks() : 0;
+        int tick = mc.gui != null ? mc.gui.hud.getGuiTicks() : 0;
         if (hoveredStack != lastHoveredStack || container != lastContainer || tick != lastTick) {
             lastHoveredStack = hoveredStack;
             lastContainer = container;
             lastTick = tick;
             int idx = 0;
             int cap = GRID_COLS * GRID_ROWS;
-            java.util.Iterator<ItemStack> iter = container.nonEmptyStream().iterator();
+            java.util.Iterator<ItemStack> iter = container.nonEmptyItemCopyStream().iterator();
             while (iter.hasNext() && idx < cap) {
                 ItemStack stack = iter.next();
                 CACHED_STACKS[idx] = stack;

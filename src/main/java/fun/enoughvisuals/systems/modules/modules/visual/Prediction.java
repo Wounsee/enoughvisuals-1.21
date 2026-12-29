@@ -44,6 +44,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Quaternionf;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -113,7 +114,7 @@ public class Prediction extends Module {
         long now = System.currentTimeMillis();
 
         float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         Vec3 camPos = stableCameraPos(tickDelta);
 
         AABB projectileSearchBox = mc.player.getBoundingBox().inflate(96.0);
@@ -198,7 +199,7 @@ public class Prediction extends Module {
     }
 
     private void render2D(GuiGraphicsExtractor ctx, float tickDelta) {
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         Vec3 camPos = stableCameraPos(tickDelta);
         long now = System.currentTimeMillis();
 
@@ -598,8 +599,8 @@ public class Prediction extends Module {
         if (mc.player != null) {
             return mc.player.getEyePosition(tickDelta);
         }
-        Camera camera = mc.gameRenderer == null ? null : mc.gameRenderer.getMainCamera();
-        return camera == null ? Vec3.ZERO : camera.getPosition();
+        Camera camera = mc.gameRenderer == null ? null : mc.gameRenderer.mainCamera();
+        return camera == null ? Vec3.ZERO : camera.position();
     }
 
     private static float snapHalf(float value) {

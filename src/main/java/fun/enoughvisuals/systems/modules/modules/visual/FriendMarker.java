@@ -50,7 +50,7 @@ public class FriendMarker extends Module {
         if (poseStack == null || collector == null) return;
 
         float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         int colorA = module.color.get();
         int red = (colorA >> 16) & 0xFF;
         int green = (colorA >> 8) & 0xFF;
