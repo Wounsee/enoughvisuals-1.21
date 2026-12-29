@@ -157,7 +157,7 @@ public abstract class InGameHudMixin {
         context.pose().popMatrix();
     }
 
-    @Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractItemHotbar", at = @At("HEAD"), cancellable = true)
     private void enough$renderCustomHotbar(GuiGraphicsExtractor context, DeltaTracker tickCounter,
                                            CallbackInfo ci) {
         if (!CustomHotbarRenderer.shouldRender()) return;
@@ -172,7 +172,7 @@ public abstract class InGameHudMixin {
         }
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void enough$renderHud(GuiGraphicsExtractor ctx, DeltaTracker counter, CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         StencilUtil.resetRenderState();
