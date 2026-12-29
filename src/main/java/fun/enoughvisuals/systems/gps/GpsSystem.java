@@ -4,7 +4,6 @@ import fun.enoughvisuals.Info;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.SolarIcons;
 import org.joml.Quaternionf;
@@ -303,8 +302,7 @@ public final class GpsSystem {
 
         if (pos.z >= 0) return null;
 
-        GameRendererAccessor accessor = (GameRendererAccessor) mc.gameRenderer;
-        double fov = accessor.invokeGetFov(camera, tickDelta, true);
+        double fov = camera.getFov();
         float halfFovTan = (float) Math.tan(Math.toRadians(fov) / 2.0);
 
         float screenHeight = mc.getWindow().getGuiScaledHeight();
