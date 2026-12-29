@@ -30,7 +30,7 @@ public final class AutoGapple extends Module {
     ));
     private final BooleanSetting allowMultiplayer = add(new BooleanSetting(
             "Разрешить мультиплеер", "allow_multiplayer",
-            "Включать только на серверах, где автоматизация прямо разрешена", false
+            "Разрешать этот модуль в сетевой игре только там, где он согласован с администрацией сервера", false
     ));
 
     private int eatingSlot = -1;
