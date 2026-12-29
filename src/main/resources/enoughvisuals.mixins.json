@@ -35,7 +35,6 @@
         "minecraft.client.render.LivingEntityRendererMixin",
         "minecraft.client.render.PlayerEntityModelHeldItemMixin",
         "minecraft.client.render.LivingEntityRendererHitColorMixin",
-        "minecraft.client.render.EquipmentRendererMixin",
         "minecraft.client.render.BackgroundRendererMixin",
         "accessors.GameOptionsAccessor",
         "accessors.MinecraftClientAccessor",
