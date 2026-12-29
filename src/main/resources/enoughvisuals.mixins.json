@@ -50,7 +50,6 @@
         "accessors.ItemCooldownEntryAccessor",
         "accessors.CreativeSlotAccessor",
         "minecraft.client.MouseMixin",
-        "minecraft.client.render.MixinWorldRenderer",
         "minecraft.client.render.item.HeldItemRendererMixin",
         "minecraft.client.render.item.HeadModelRendererMixin",
         "minecraft.client.render.entity.ItemEntityRendererMixin",
