@@ -21,11 +21,11 @@ final class CombatAutomationGuard {
             return false;
         }
 
-        // Safe default: automation is disabled on multiplayer servers until
-        // the user explicitly enables it on a server where it is permitted.
-        if (mc.getConnection() != null
-                && mc.getConnection().getServerData() != null
-                && (allowMultiplayer == null || !allowMultiplayer.get())) {
+        // Singleplayer works without an extra switch. Any remote/LAN server
+        // requires explicit opt-in in the module settings; ServerData can be
+        // null for some connection types, so use Minecraft's actual local-server flag.
+        boolean multiplayer = !mc.isLocalServer();
+        if (multiplayer && (allowMultiplayer == null || !allowMultiplayer.get())) {
             return false;
         }
         return true;
