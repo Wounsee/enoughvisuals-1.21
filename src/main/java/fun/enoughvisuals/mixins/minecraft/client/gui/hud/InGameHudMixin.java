@@ -165,28 +165,6 @@ public abstract class InGameHudMixin {
         ci.cancel();
     }
 
-    // Experience level is registered as a render-layer method reference, not
-    // invoked directly from renderMainHud. Inject into the layer method itself
-    // so the translation survives that indirection.
-    @Inject(method = "extractExperienceLevel", at = @At("HEAD"))
-    private void enough$beginExperienceLevelAboveChat(
-            GuiGraphicsExtractor context,
-            DeltaTracker tickCounter,
-            CallbackInfo ci
-    ) {
-        context.pose().pushMatrix();
-        context.pose().translate(0f, -HudBottomInset.current());
-    }
-
-    @Inject(method = "renderExperienceLevel", at = @At("RETURN"))
-    private void enough$endExperienceLevelAboveChat(
-            GuiGraphicsExtractor context,
-            DeltaTracker tickCounter,
-            CallbackInfo ci
-    ) {
-        context.pose().popMatrix();
-    }
-
     @Inject(method = "extractTextureOverlay", at = @At("HEAD"), cancellable = true)
     private void onRenderOverlay(GuiGraphicsExtractor context, Identifier texture, float opacity, CallbackInfo ci) {
         if (texture.getPath().contains("pumpkinblur") && NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.pumpkin.get()) {
