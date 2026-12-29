@@ -1,30 +1,26 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.systems.modules.modules.visual.HitColor;
-import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(EquipmentLayerRenderer.class)
-public class EquipmentRendererMixin {
+public abstract class EquipmentRendererMixin {
 
-    @WrapOperation(
-            method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/resources/ResourceLocation;)V",
+    @ModifyArg(
+            method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"
-            )
+                    target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V",
+                    ordinal = 0
+            ),
+            index = 6
     )
-    private void enough$hitColorWrapArmorRender(Model model, PoseStack matrices, VertexConsumer vertexConsumer, int light, int overlay, int color, Operation<Void> original) {
+    private int enough$hitColorArmor(int tintColor) {
         HitColor module = HitColor.active();
-        if (module != null && module.shouldColorArmor() && HitColor.isEntityHurt()) {
-            color = module.getHitColor();
-        }
-        original.call(model, matrices, vertexConsumer, light, overlay, color);
+        return module != null && module.shouldColorArmor() && HitColor.isEntityHurt()
+                ? module.getHitColor() : tintColor;
     }
 }
