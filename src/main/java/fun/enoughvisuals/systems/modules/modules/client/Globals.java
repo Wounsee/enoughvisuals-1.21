@@ -98,8 +98,8 @@ public class Globals extends Module {
             if (mc == null || mc.getConnection() == null) return;
             for (net.minecraft.client.multiplayer.PlayerInfo entry : mc.getConnection().getOnlinePlayers()) {
                 if (entry == null || entry.getProfile() == null) continue;
-                String name = entry.getProfile().getName();
-                String uuid = entry.getProfile().getId().toString();
+                String name = entry.getProfile().name();
+                String uuid = entry.getProfile().id().toString();
                 if (!isEnoughUser(name) && !isEnoughUuid(uuid)) continue;
                 Component display = entry.getTabListDisplayName();
                 rememberVisibleAlias(display == null ? name : display.getString(), name, uuid);

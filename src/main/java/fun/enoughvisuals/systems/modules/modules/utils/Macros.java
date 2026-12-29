@@ -88,7 +88,7 @@ public class Macros extends Module {
     private void openMenu() {
         if (mc != null) {
             EnoughSoundPlayer.playMenuOpen();
-            mc.setScreen(new MenuScreen(IntegratedToolPage.Type.MACROS));
+            mc.gui.setScreen(new MenuScreen(IntegratedToolPage.Type.MACROS));
         }
     }
 

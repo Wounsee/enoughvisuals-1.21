@@ -101,7 +101,7 @@ public class ItemSwap extends Module {
             if (ClientActionUtil.swapToOffhand(pendingInvSlot)) {
                 pendingInvSlot = -1;
                 ClientActionUtil.setSilentInventory(false);
-                mc.setScreen(null);
+                mc.gui.setScreen(null);
             }
             return;
         }

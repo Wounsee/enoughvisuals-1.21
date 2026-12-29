@@ -139,7 +139,7 @@ public class FastSwap extends Module {
             if (ClientActionUtil.swapToHotbar(pendingInvSlot, freeHotbar)) {
                 pendingInvSlot = -1;
                 ClientActionUtil.setSilentInventory(false);
-                mc.setScreen(null);
+                mc.gui.setScreen(null);
                 targetHotbarSlot = freeHotbar;
                 originalHotbarSlot = mc.player.getInventory().getSelectedSlot();
                 swapStep = 0;

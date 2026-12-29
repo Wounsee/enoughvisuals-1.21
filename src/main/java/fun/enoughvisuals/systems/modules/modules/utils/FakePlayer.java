@@ -293,7 +293,7 @@ public class FakePlayer extends Module {
         fakePlayer.setXRot(fakePlayer.getXRot() + Mth.clamp(targetPitch - fakePlayer.getXRot(), -15.0f, 15.0f));
         if (swingCooldown > 0) swingCooldown--;
         if (swings.get() && swingCooldown == 0 && distance < 3.2 && random.nextFloat() < 0.3f) {
-            fakePlayer.swing(InteractionHand.MAIN_HAND);
+            fakePlayer.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
             swingCooldown = random.nextInt(11, 22);
         }
     }

@@ -50,7 +50,7 @@ public final class CustomHotbarRenderer {
         Player player = client.player;
         if (player == null) return;
 
-        int selected = Mth.clamp(player.getInventory().selected, 0, 8);
+        int selected = Mth.clamp(player.getInventory().getSelectedSlot(), 0, 8);
         float frameDelta = RenderUtil.getFrameDelta();
         if (lastSelected < 0) {
             selectedPosition = selected;

@@ -411,7 +411,7 @@ public final class EmotionWheelManager {
             applyBone(pose, "left_arm", leftArm);
             applyBone(pose, "right_leg", rightLeg);
             applyBone(pose, "left_leg", leftLeg);
-            hat.copyFrom(head);
+            hat.loadPose(head.storePose());
             return pose;
         } catch (IOException exception) {
             LOGGER.error("Unable to evaluate Pulse attachment pose", exception);
