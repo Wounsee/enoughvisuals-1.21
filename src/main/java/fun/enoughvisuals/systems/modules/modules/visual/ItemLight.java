@@ -1,6 +1,5 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -194,8 +193,7 @@ public class ItemLight extends Module {
 
         if (pos.z >= 0) return null;
 
-        GameRendererAccessor gameRendererAccessor = (GameRendererAccessor) mc.gameRenderer;
-        double fov = gameRendererAccessor.invokeGetFov(camera, tickDelta, true);
+        double fov = camera.getFov();
         float halfFovTan = (float) Math.tan(Math.toRadians(fov) / 2.0);
 
         float screenWidth = ScreenScaleUtil.virtualWidth();
