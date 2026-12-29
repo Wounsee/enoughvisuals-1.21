@@ -19,7 +19,6 @@ import net.minecraft.server.level.ParticleStatus;
         category = Category.UTILS
 )
 public final class Optimization extends Module {
-    private static final int VANILLA_UNLIMITED_FPS = 260;
     private static Optimization instance;
 
     public final BooleanSetting minecraftSettings = add(new BooleanSetting(
@@ -87,7 +86,6 @@ public final class Optimization extends Module {
     protected void onDisable() {
         restoreOptions();
         restoreThreadPriorities();
-        frameScheduler.allowAll();
     }
 
     @Override
@@ -254,13 +252,6 @@ public final class Optimization extends Module {
     }
 
     private void restoreThreadPriorities() {
-        if (renderThread != null) {
-            try {
-                renderThread.setPriority(originalRenderThreadPriority);
-            } catch (Throwable ignored) {
-            }
-            renderThread = null;
-        }
         for (Map.Entry<Thread, Integer> entry : originalWorkerPriorities.entrySet()) {
             try {
                 if (entry.getKey().isAlive()) entry.getKey().setPriority(entry.getValue());
