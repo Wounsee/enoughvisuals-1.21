@@ -78,6 +78,14 @@ dependencies {
 // Keep their Java bridge out of the initial 26.3 compilation.
 sourceSets.main.java.exclude "fun/wounsee/cosmetic/**"
 
+// The remaining renderer regression tests still use Yarn 1.21.4 test APIs.
+// They are kept in the tree but excluded until ported to the 26.3 GPU/render-state contracts.
+sourceSets.test.java.exclude(
+        "fun/enoughvisuals/systems/emotions/render/EmotionPlayerModelScopeTest.java",
+        "fun/enoughvisuals/systems/emotions/render/BobjSimpleVaoParityTest.java",
+        "fun/enoughvisuals/utils/render/GuiAlphaLayerTest.java"
+)
+
 // Resource inputs are declared explicitly; old 1.21.4 nested jars must not be
 // copied into the 26.3 artifact.
 sourceSets.main.resources.setSrcDirs([])
