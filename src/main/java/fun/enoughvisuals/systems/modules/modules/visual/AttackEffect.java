@@ -78,7 +78,7 @@ public final class AttackEffect extends Module {
         module.syncSettings();
         float tick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         fun.enoughvisuals.port.WorldRenderCapture capture = new fun.enoughvisuals.port.WorldRenderCapture(
-                mc.gameRenderer.getMainCamera(), new Matrix4f(POSITION), new Matrix4f(PROJECTION));
+                mc.gameRenderer.mainCamera(), new Matrix4f(POSITION), new Matrix4f(PROJECTION));
         module.renderer.onWorldRenderContext(new fun.enoughvisuals.port.WorldRenderContextEvent(
                 mc, mc.gameRenderer, capture, tick));
     }
