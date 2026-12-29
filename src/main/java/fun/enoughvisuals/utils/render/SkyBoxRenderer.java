@@ -1,7 +1,6 @@
 package fun.enoughvisuals.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.visual.SkyBox;
 import net.minecraft.client.Minecraft;
@@ -69,8 +68,7 @@ public final class SkyBoxRenderer {
         float yawRad = (float) Math.toRadians(-mc.gameRenderer.mainCamera().yRot());
         float pitchRad = (float) Math.toRadians(mc.gameRenderer.mainCamera().xRot());
         float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        float fov = ((GameRendererAccessor) mc.gameRenderer)
-                .invokeGetFov(mc.gameRenderer.mainCamera(), tickDelta, true);
+        float fov = mc.gameRenderer.mainCamera().getFov();
 
         int color1 = module.getSkyColor1();
         int color2 = module.getSkyColor2();
