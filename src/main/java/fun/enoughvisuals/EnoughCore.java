@@ -195,10 +195,11 @@ public final class EnoughCore {
             WebPanels.renderInWorld(context);
         });
 
-        // Legacy immediate-render hooks are deliberately not registered on 26.3.
-        // Their renderers are migrated individually to LevelRenderEvents before being re-enabled.
-        LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AtmoDawnFog.renderInWorld());
-        LevelRenderEvents.AFTER_RENDER_PASS.register(context -> AttackEffect.renderInWorld());
+        // Do not register legacy post-processing callbacks on Minecraft 26.3.
+        // The old immediate framebuffer path is incompatible with the deferred
+        // RenderPearl graph and can leave the entire world framebuffer black.
+        // AtmoDawnFog and AttackEffect remain visible in ClickGUI but their
+        // post-processing is intentionally dormant until migrated.
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
             Prediction.renderOverlay2D(drawContext, tickCounter.getGameTimeDeltaPartialTick(true));
