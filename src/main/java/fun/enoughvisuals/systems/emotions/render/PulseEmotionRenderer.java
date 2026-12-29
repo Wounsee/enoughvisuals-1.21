@@ -159,7 +159,7 @@ public final class PulseEmotionRenderer {
                 CachedProp cached = cachedProp(prop);
                 RenderType layer = alpha < 0.999f
                         ? RenderTypes.entityTranslucent(cached.texture)
-                        : RenderTypes.entityCutoutNoCull(cached.texture);
+                        : RenderTypes.entityCutout(cached.texture);
                 collector.submitCustomGeometry(matrices, layer,
                         (entry, vertices) -> cached.mesh.render(pose, entry,
                                 vertices, light, overlay, alpha));
@@ -185,7 +185,7 @@ public final class PulseEmotionRenderer {
             Identifier textureId = Identifier.fromNamespaceAndPath(
                     "enough", "emotions/generated/prop_" + contentHash(prop.objSource(), png));
             NativeImage image = NativeImage.read(png);
-            DynamicTexture texture = new DynamicTexture(image);
+            DynamicTexture texture = new DynamicTexture(() -> textureId.toString(), image);
             try {
                 Minecraft.getInstance().getTextureManager().register(textureId, texture);
             } catch (RuntimeException exception) {

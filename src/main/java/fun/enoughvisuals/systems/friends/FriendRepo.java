@@ -50,7 +50,7 @@ public final class FriendRepo {
 
         Minecraft client = Minecraft.getInstance();
         if (client != null && addToHistory && client.gui != null) {
-            client.gui.getChat().addRecentChat(message);
+            client.gui.hud.getChat().addRecentChat(message);
         }
 
         String tail = trimmed.length() > 7 ? trimmed.substring(7).trim() : "";
@@ -321,7 +321,7 @@ public final class FriendRepo {
 
         MutableComponent prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
         MutableComponent message = Component.literal(text).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-        client.gui.getChat().addMessage(prefix.append(message));
+        client.gui.hud.getChat().addMessage(prefix.append(message));
     }
 
     private static List<String> getOnlinePlayerNames() {
@@ -332,7 +332,7 @@ public final class FriendRepo {
 
         return client.getConnection().getOnlinePlayers().stream()
                 .map(PlayerInfo::getProfile)
-                .map(profile -> profile.getName())
+                .map(profile -> profile.name())
                 .filter(name -> name != null && !name.isBlank())
                 .filter(name -> client.player == null || !name.equalsIgnoreCase(client.player.getName().getString()))
                 .distinct()

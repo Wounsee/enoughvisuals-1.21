@@ -4,7 +4,7 @@ import fun.enoughvisuals.Info;
 import fun.enoughvisuals.utils.font.TextGradientUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import java.util.List;
-import net.minecraft.util.Util;
+import java.awt.Desktop;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -24,7 +24,7 @@ public final class CfgCommand {
 
         Minecraft mc = Minecraft.getInstance();
         if (addToHistory && mc.gui != null) {
-            mc.gui.getChat().addRecentChat(chatText);
+            mc.gui.hud.getChat().addRecentChat(chatText);
         }
 
         ConfigSystem cfg = ConfigSystem.getInstance();
@@ -101,7 +101,8 @@ public final class CfgCommand {
             }
             case "dir" -> {
                 try {
-                    Util.getPlatform().openFile(cfg.getConfigDirectory().toFile());
+                    if (!Desktop.isDesktopSupported()) throw new UnsupportedOperationException("Desktop integration is unavailable");
+                    Desktop.getDesktop().open(cfg.getConfigDirectory().toFile());
                     sendMessage(String.format(ClientLanguage.text("chat.cfg.dir_opened", "Открыта папка конфигов: §d%s"), cfg.getConfigDirectory().toAbsolutePath()));
                 } catch (Exception e) {
                     sendMessage(ClientLanguage.text("chat.cfg.dir_fail", "§cНе удалось открыть папку конфигов."));
@@ -141,6 +142,6 @@ public final class CfgCommand {
 
         MutableComponent prefix = TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
         MutableComponent message = Component.literal(text).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-        mc.gui.getChat().addMessage(prefix.append(message));
+        mc.gui.hud.getChat().addMessage(prefix.append(message));
     }
 }

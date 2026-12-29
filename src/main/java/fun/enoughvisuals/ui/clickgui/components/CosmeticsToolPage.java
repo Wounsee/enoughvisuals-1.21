@@ -247,10 +247,8 @@ final class CosmeticsToolPage {
                     FramebufferUtils.restoreGlState(layerState);
                     resyncGlState();
                     CosmeticBridge.setPreviewAlpha(1f);
-                    RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
                 }
             });
-            RenderSystem.disableDepthTest();
             CustomFontRenderer.drawCenteredText(context, ClientLanguage.text("ui.cosmetics.rotate_hint", "ЛКМ — вращать"),
                     previewX + previewW * 0.5f, previewY + previewH - 9f * scale,
                     5.2f * scale, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, 0.82f * alpha), FontWeight.MEDIUM);

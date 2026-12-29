@@ -78,14 +78,14 @@ public final class GraffitiManager {
         Graffiti module = Graffiti.getInstance();
         if (module == null || !module.isEnabled()) return false;
         if (key == module.quickKey() && action == InputConstants.PRESS
-                && key != module.wheelKey() && mc.player != null && mc.level != null && mc.screen == null) {
+                && key != module.wheelKey() && mc.player != null && mc.level != null && mc.gui.screen() == null) {
             GraffitiCatalog.Entry last = GraffitiCatalog.find(module.lastAsset());
             if (last == null) return false;
             place(last);
             return true;
         }
         if (key != module.wheelKey()) return false;
-        if (action == InputConstants.PRESS && mc.player != null && mc.level != null && mc.screen == null) {
+        if (action == InputConstants.PRESS && mc.player != null && mc.level != null && mc.gui.screen() == null) {
             open = true;
             page = 0;
             hoveredSlot = -1;
@@ -99,7 +99,7 @@ public final class GraffitiManager {
             GraffitiCatalog.Entry selected = selectedEntry();
             open = false;
             hoveredSlot = -1;
-            if (mc.screen instanceof GraffitiWheelScreen) mc.gui.setScreen(null);
+            if (mc.gui.screen() instanceof GraffitiWheelScreen) mc.gui.setScreen(null);
             if (selected != null) place(selected);
             return true;
         }
@@ -109,7 +109,7 @@ public final class GraffitiManager {
     public void cancelWheel() {
         open = false;
         hoveredSlot = -1;
-        if (mc.screen instanceof GraffitiWheelScreen) mc.gui.setScreen(null);
+        if (mc.gui.screen() instanceof GraffitiWheelScreen) mc.gui.setScreen(null);
     }
 
     public void tick() {
@@ -119,7 +119,7 @@ public final class GraffitiManager {
             pendingActions.clear();
             return;
         }
-        if (open && mc.screen != null && !(mc.screen instanceof GraffitiWheelScreen)) {
+        if (open && mc.gui.screen() != null && !(mc.gui.screen() instanceof GraffitiWheelScreen)) {
             cancelWheel();
         }
         long now = System.currentTimeMillis();
@@ -185,7 +185,7 @@ public final class GraffitiManager {
     public boolean deleteLookedAtOwn() {
         Graffiti module = Graffiti.getInstance();
         if (module == null || !module.isEnabled() || mc.player == null || mc.level == null
-                || mc.screen != null) return false;
+                || mc.gui.screen() != null) return false;
         String owner = mc.player.getUUID().toString();
         Vec3 origin = mc.player.getEyePosition();
         Vec3 direction = mc.player.getViewVector(1f).normalize();
@@ -372,7 +372,7 @@ public final class GraffitiManager {
         boolean localEnabled = module != null && module.isEnabled();
         String localUuid = mc.player == null ? "" : mc.player.getStringUUID();
         String dimension = dimensionId();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         long now = System.currentTimeMillis();
         Map<Identifier, RenderBatch> batches = new HashMap<>();
 
@@ -472,7 +472,7 @@ public final class GraffitiManager {
     }
 
     private String dimensionId() {
-        return mc.level == null ? "" : mc.level.dimension().location().toString();
+        return mc.level == null ? "" : mc.level.dimension().identifier().toString();
     }
 
     private static String string(JsonObject object, String key) {

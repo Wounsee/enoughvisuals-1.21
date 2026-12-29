@@ -33,8 +33,7 @@ public final class AccountSessionManager {
                 profile.uuid(),
                 "",
                 Optional.empty(),
-                Optional.empty(),
-                User.Type.LEGACY
+                Optional.empty()
         );
         apply(client, session, ProfileKeyPairManager.EMPTY_KEY_MANAGER);
         AccountRepository.saveSelected(profile.name());

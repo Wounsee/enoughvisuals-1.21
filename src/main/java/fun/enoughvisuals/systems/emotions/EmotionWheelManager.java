@@ -84,7 +84,7 @@ public final class EmotionWheelManager {
         Emotions module = Emotions.getInstance();
         if (module == null || !module.isEnabled() || key != module.wheelKey()) return false;
 
-        if (action == InputConstants.PRESS && mc.player != null && mc.level != null && mc.screen == null) {
+        if (action == InputConstants.PRESS && mc.player != null && mc.level != null && mc.gui.screen() == null) {
             open();
             return true;
         }
@@ -92,7 +92,7 @@ public final class EmotionWheelManager {
             updateHovered();
             EmotionType selected = hovered;
             close(false);
-            if (mc.screen instanceof EmotionWheelScreen) mc.gui.setScreen(null);
+            if (mc.gui.screen() instanceof EmotionWheelScreen) mc.gui.setScreen(null);
             if (selected != null) play(selected);
             return true;
         }
@@ -121,7 +121,7 @@ public final class EmotionWheelManager {
             stopAll();
             return;
         }
-        if (mc.screen != null && !(mc.screen instanceof EmotionWheelScreen) && open) close(true);
+        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof EmotionWheelScreen) && open) close(true);
 
         long now = System.currentTimeMillis();
         UUID localId = mc.player.getUUID();
@@ -143,7 +143,7 @@ public final class EmotionWheelManager {
 
     public void stopAll() {
         close(true);
-        if (mc.screen instanceof EmotionWheelScreen) mc.gui.setScreen(null);
+        if (mc.gui.screen() instanceof EmotionWheelScreen) mc.gui.setScreen(null);
         restorePerspective();
         active.clear();
     }
@@ -151,7 +151,7 @@ public final class EmotionWheelManager {
     /** Stops only this client's playback; remote users must remain visible even when the module is off. */
     public void stopLocalOnly() {
         close(true);
-        if (mc.screen instanceof EmotionWheelScreen) mc.gui.setScreen(null);
+        if (mc.gui.screen() instanceof EmotionWheelScreen) mc.gui.setScreen(null);
         if (mc.player != null) {
             UUID uuid = mc.player.getUUID();
             ActiveEmotion emotion = active.get(uuid);
