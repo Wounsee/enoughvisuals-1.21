@@ -17,11 +17,6 @@ base {
 }
 
 loom {
-    mixin {
-        // Loom 1.12+ remaps Mixin selectors through TinyRemapper and writes
-        // this refmap into the distributable jar.
-        defaultRefmapName = "enoughvisuals.refmap.json"
-    }
     mods {
         "enoughvisuals" {
             sourceSet sourceSets.main
