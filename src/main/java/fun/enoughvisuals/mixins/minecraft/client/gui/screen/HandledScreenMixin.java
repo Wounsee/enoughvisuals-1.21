@@ -5,6 +5,7 @@ import fun.enoughvisuals.systems.modules.modules.visual.Cooldowns;
 import fun.enoughvisuals.systems.modules.modules.visual.MouseParticles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -21,14 +22,15 @@ public abstract class HandledScreenMixin {
     @Shadow
     protected Slot hoveredSlot;
 
-    @Inject(method = "render", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void enough$renderCooldowns(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         Cooldowns.renderInventoryOverlay(context, delta, (AbstractContainerScreen<?>) (Object) this);
         MouseParticles.renderScreen(context, mouseX, mouseY, delta);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-    private void onMouseClicked(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
+    private void onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        int button = event.button();
         LockSlot module = LockSlot.getInstance();
         if (module != null && module.isEnabled() && button == InputConstants.MOUSE_BUTTON_MIDDLE) {
 
@@ -43,8 +45,8 @@ public abstract class HandledScreenMixin {
     }
 
     // Рисуем красный оверлей на заблокированных слотах
-    @Inject(method = "renderSlot", at = @At("TAIL"))
-    private void onDrawSlot(GuiGraphicsExtractor context, Slot slot, CallbackInfo ci) {
+    @Inject(method = "extractSlot", at = @At("TAIL"))
+    private void onDrawSlot(GuiGraphicsExtractor context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         LockSlot module = LockSlot.getInstance();
         boolean isLocked = false;
         if (module != null && module.isEnabled()) {
@@ -86,7 +88,7 @@ public abstract class HandledScreenMixin {
         }
     }
 
-    @Inject(method = "renderTooltip", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
     private void enough$suppressShulkerVanillaTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY, CallbackInfo ci) {
         fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview module = fun.enoughvisuals.systems.modules.modules.visual.ShulkerPreview.getInstance();
         if (module == null || !module.isEnabled() || !module.shouldShow()) {
