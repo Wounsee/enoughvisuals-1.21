@@ -27,7 +27,7 @@ public class MixinBossBarHud {
      * {@code 10 + fontHeight} each, and stop once a third of the screen is
      * used. Reporting the result lets client widgets avoid the same strip.
      */
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void enough$reportOccupiedHeight(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (events.isEmpty()) {
             return;
