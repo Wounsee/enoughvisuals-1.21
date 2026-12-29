@@ -93,7 +93,7 @@ public class JumpCube extends Module {
         if (pose == null || collector == null) return;
 
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 cam = mc.gameRenderer.mainCamera().getPosition();
         float size = module.size.get().floatValue();
         int base = module.tintColor.get();
         int cr = (base >> 16) & 0xFF;
@@ -115,8 +115,8 @@ public class JumpCube extends Module {
             if (cube.jumpTicksMax > 0) {
                 float tLerped = Mth.lerp(pt, (float) cube.prevJumpTicks, (float) cube.jumpTicks);
                 float phase = 1.0f - tLerped / (float) cube.jumpTicksMax;
-                pose.mulPose(Axis.YP.rotationDegrees(cube.jumpYaw));
-                pose.mulPose(Axis.XP.rotationDegrees(90.0f * phase));
+                pose.rotateDegrees(Axis.YP, cube.jumpYaw);
+                pose.rotateDegrees(Axis.XP, 90.0f * phase);
             }
             pose.scale(alpha, alpha, alpha);
             cube.cubeMatrix.set(pose.last().pose());
@@ -124,7 +124,7 @@ public class JumpCube extends Module {
 
             pose.pushPose();
             pose.translate(wx, wy, wz);
-            pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
+            pose.mulPose(new Matrix4f().rotation(mc.gameRenderer.mainCamera().rotation()));
             pose.scale(alpha, alpha, alpha);
             cube.glowMatrix.set(pose.last().pose());
             pose.popPose();

@@ -53,7 +53,7 @@ public class Zoom extends Module {
     }
     public boolean isZoomKeyHeld() {
         if (!isEnabled() || mc.player == null || mc.getWindow() == null) return false;
-        if (mc.screen != null) return false;
+        if (mc.gui.screen() != null) return false;
 
         return holdKey.isBound()
                 && InputConstants.isKeyDown(holdKey.get());

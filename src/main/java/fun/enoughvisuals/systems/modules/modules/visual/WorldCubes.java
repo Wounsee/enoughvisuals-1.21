@@ -98,7 +98,7 @@ public class WorldCubes extends Module {
         float baseAlpha = module.lineAlphaS.get().floatValue() * 255f;
         int rI = module.range.get().intValue();
         int vI = module.vRange.get().intValue();
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 cam = mc.gameRenderer.mainCamera().getPosition();
 
         List<LineVertex> lines = new ArrayList<>();
         if (t < 0.999f) {
@@ -114,7 +114,7 @@ public class WorldCubes extends Module {
         }
 
         if (module.showGlow.get()) {
-            Camera camera = mc.gameRenderer.getMainCamera();
+            Camera camera = mc.gameRenderer.mainCamera();
             float gs = module.glowSize.get().floatValue();
             float bright = module.glowBright.get().floatValue();
             List<GlowVertex> largeGlows = new ArrayList<>();
@@ -187,8 +187,8 @@ public class WorldCubes extends Module {
         Vector3f c2 = new Vector3f(gs, gs, 0).rotate(rotation);
         Vector3f c3 = new Vector3f(-gs, gs, 0).rotate(rotation);
 
-        float yawRad = (float) Math.toRadians(camera.getYRot());
-        float pitchRad = (float) Math.toRadians(camera.getXRot());
+        float yawRad = (float) Math.toRadians(camera.yRot());
+        float pitchRad = (float) Math.toRadians(camera.xRot());
         float cosPitch = (float) Math.cos(pitchRad);
         float lx = (float) (-Math.sin(yawRad) * cosPitch);
         float ly = (float) -Math.sin(pitchRad);

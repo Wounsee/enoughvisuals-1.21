@@ -340,8 +340,8 @@ public class HitParticles extends Module {
         long now = System.currentTimeMillis();
         updateParticles(now);
 
-        Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 eye = camera.getPosition();
+        Camera camera = mc.gameRenderer.mainCamera();
+        Vec3 eye = camera.position();
         float tickDelta = tickCounter.getGameTimeDeltaPartialTick(true);
         for (HitParticle particle : particles) {
             if (!isPointVisible(eye, particle.pos)) continue;
@@ -354,7 +354,7 @@ public class HitParticles extends Module {
             if (fade <= 0.01f) continue;
 
             float progress = 1f - lifeRatio;
-            float distance = (float) camera.getPosition().distanceTo(particle.pos);
+            float distance = (float) camera.position().distanceTo(particle.pos);
             float distanceScale = Mth.clamp(1.38f - distance * 0.065f, 0.66f, 1.28f);
             float appear = easeOutCubic(particle.appearFactor());
             float size = particle.baseSize * distanceScale * (0.96f + progress * 0.55f) * (0.34f + appear * 0.66f);
@@ -472,7 +472,7 @@ public class HitParticles extends Module {
     }
 
     private Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
         Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();

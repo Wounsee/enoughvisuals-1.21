@@ -39,7 +39,7 @@ public class ItemPhysics extends Module {
     public void applyTransform(PoseStack matrices) {
         float scaleValue = scale.get().floatValue();
         matrices.translate(0.0f, yOffset.get().floatValue(), 0.0f);
-        matrices.mulPose(Axis.XP.rotationDegrees(90.0f));
+        matrices.rotateDegrees(Axis.XP, 90.0f);
         matrices.scale(scaleValue, scaleValue, scaleValue);
     }
 }

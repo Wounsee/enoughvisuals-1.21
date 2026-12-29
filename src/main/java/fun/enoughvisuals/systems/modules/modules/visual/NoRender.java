@@ -53,7 +53,7 @@ public class NoRender extends Module {
         }
 
         if (nausea.get()) {
-            mc.player.removeEffect(MobEffects.CONFUSION);
+            mc.player.removeEffect(MobEffects.NAUSEA);
         }
     }
 }

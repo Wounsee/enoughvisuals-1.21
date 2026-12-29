@@ -55,8 +55,8 @@ public class ItemLight extends Module {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
         if (mc.level == null || mc.player == null) return;
 
-        Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 camPos = camera.getPosition();
+        Camera camera = mc.gameRenderer.mainCamera();
+        Vec3 camPos = camera.position();
 
         List<ItemEntity> validItems = new ArrayList<>();
 
@@ -186,7 +186,7 @@ public class ItemLight extends Module {
     }
 
     private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
         Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();
