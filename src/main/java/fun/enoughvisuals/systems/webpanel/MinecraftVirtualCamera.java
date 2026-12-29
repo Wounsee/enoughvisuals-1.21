@@ -120,7 +120,7 @@ public final class MinecraftVirtualCamera {
         }
         long byteSize = Math.multiplyExact(Math.multiplyExact((long) width, height), 4L);
         readbackBuffer = RenderSystem.getDevice().createBuffer(
-                "Enough Visuals virtual camera readback",
+                () -> "Enough Visuals virtual camera readback",
                 GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
                 byteSize
         );
