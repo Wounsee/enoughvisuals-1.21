@@ -38,8 +38,6 @@
         "minecraft.client.render.EquipmentRendererMixin",
         "minecraft.client.render.BackgroundRendererMixin",
         "minecraft.client.world.ClientWorldPropertiesMixin",
-        "accessors.FramebufferAccessor",
-        "accessors.GameRendererAccessor",
         "accessors.GameOptionsAccessor",
         "accessors.MinecraftClientAccessor",
         "accessors.HandledScreenAccessor",
