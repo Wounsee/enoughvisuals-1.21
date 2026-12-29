@@ -44,8 +44,8 @@ public class ViewModel extends Module {
 
         float direction = isMain ? 1.0f : -1.0f;
         matrices.translate(translateX * direction, translateY, translateZ);
-        matrices.mulPose(Axis.XP.rotationDegrees(rotateX));
-        matrices.mulPose(Axis.YP.rotationDegrees(rotateY));
-        matrices.mulPose(Axis.ZP.rotationDegrees(rotateZ));
+        matrices.rotateDegrees(Axis.XP, rotateX);
+        matrices.rotateDegrees(Axis.YP, rotateY);
+        matrices.rotateDegrees(Axis.ZP, rotateZ);
     }
 }
