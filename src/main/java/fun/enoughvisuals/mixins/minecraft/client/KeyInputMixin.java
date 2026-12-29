@@ -67,7 +67,7 @@ public abstract class KeyInputMixin {
             return;
         }
 
-        if (minecraft.screen == null) {
+        if (minecraft.gui.screen() == null) {
             if (GpsSystem.getInstance().openGuiIfBound(key, minecraft)) {
                 return;
             }
