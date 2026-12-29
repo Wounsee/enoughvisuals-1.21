@@ -186,7 +186,7 @@ public class FriendsScreen extends ClientToolScreen {
             return null;
         }
         for (PlayerInfo entry : client.getConnection().getOnlinePlayers()) {
-            if (entry.getProfile() != null && name.equalsIgnoreCase(entry.getProfile().getName())) {
+            if (entry.getProfile() != null && name.equalsIgnoreCase(entry.getProfile().name())) {
                 try {
                     return entry.getSkin().body().texturePath();
                 } catch (Exception ignored) {
