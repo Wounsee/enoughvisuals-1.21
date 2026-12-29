@@ -55,7 +55,7 @@ public final class FreeLook extends Module {
     @Override
     public void onTick() {
         boolean shouldBeActive = isInGame()
-                && mc.screen == null
+                && mc.gui.screen() == null
                 && activationBind.isBound()
                 && isHeld(activationBind.get());
 
