@@ -55,8 +55,6 @@ public final class Optimization extends Module {
     private ParticleStatus originalParticlesMode;
     private Double originalEntityDistance;
 
-    private Thread renderThread;
-    private int originalRenderThreadPriority = Thread.NORM_PRIORITY;
     private final Map<Thread, Integer> originalWorkerPriorities = new ConcurrentHashMap<>();
     private int tickCounter;
     private int currentParticleCount;
@@ -94,9 +92,9 @@ public final class Optimization extends Module {
         currentParticleCount = 0;
         if (tickCounter % 20 == 0) applyMinecraftSettings();
         if (threadBoost.get()) {
-            if (renderThread == null) applyThreadBoost();
-            else if (tickCounter % 100 == 0) tuneWorkerThreads();
-        } else if (renderThread != null || !originalWorkerPriorities.isEmpty()) {
+            // Scan worker threads at a low cadence instead of at every activation.
+            if (tickCounter % 100 == 0) tuneWorkerThreads();
+        } else if (!originalWorkerPriorities.isEmpty()) {
             restoreThreadPriorities();
         }
     }
@@ -119,8 +117,8 @@ public final class Optimization extends Module {
     }
 
     public static boolean forceUnlimitedFps() {
-        Optimization optimization = instance;
-        return optimization != null && optimization.isEnabled();
+        // Respect the player's frame-rate and VSync settings.
+        return false;
     }
 
     private void captureOriginalOptions() {
@@ -211,13 +209,6 @@ public final class Optimization extends Module {
         originalGraphicsPreset = null;
         originalParticlesMode = null;
         originalEntityDistance = null;
-    }
-
-    private void applyThreadBoost() {
-        // Never alter the Minecraft render-thread priority. Raising this thread
-        // can starve the OS compositor and the Intel/NVIDIA driver queues.
-        // Chunk worker tuning remains opt-in and is handled separately.
-        tuneWorkerThreads();
     }
 
     private void tuneWorkerThreads() {
