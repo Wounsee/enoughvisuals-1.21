@@ -37,7 +37,6 @@
         "minecraft.client.render.LivingEntityRendererHitColorMixin",
         "minecraft.client.render.EquipmentRendererMixin",
         "minecraft.client.render.BackgroundRendererMixin",
-        "minecraft.client.world.ClientWorldPropertiesMixin",
         "accessors.GameOptionsAccessor",
         "accessors.MinecraftClientAccessor",
         "accessors.HandledScreenAccessor",
