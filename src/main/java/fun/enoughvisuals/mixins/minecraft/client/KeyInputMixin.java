@@ -24,6 +24,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Optional;
 import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.Minecraft;
 
 @Mixin(KeyboardHandler.class)
@@ -32,7 +34,10 @@ public abstract class KeyInputMixin {
     @Shadow @Final private Minecraft minecraft;
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
-    private void enough$onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
+    private void enough$onKey(long window, int action, KeyEvent event, CallbackInfo ci) {
+        int key = event.key();
+        int scancode = event.keycode();
+        int modifiers = event.modifiers();
         WebPanels webPanels = WebPanels.getInstance();
         if (webPanels != null && minecraft.gui.screen() == null && webPanels.handleRotationKey(key)) {
             ci.cancel();
@@ -91,7 +96,9 @@ public abstract class KeyInputMixin {
     }
 
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
-    private void enough$onChar(long window, int codepoint, int modifiers, CallbackInfo ci) {
+    private void enough$onChar(long window, CharacterEvent event, CallbackInfo ci) {
+        int codepoint = event.codepoint();
+        int modifiers = 0;
         WebPanels webPanels = WebPanels.getInstance();
         if (webPanels != null && webPanels.isBrowserFocused()) {
             webPanels.forwardChar(codepoint, modifiers);
