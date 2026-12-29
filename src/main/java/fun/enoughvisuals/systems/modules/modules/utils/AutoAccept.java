@@ -124,7 +124,14 @@ public class AutoAccept extends Module {
                 continue;
             }
 
-            String command = clickEvent.value();
+            String command;
+            if (clickEvent instanceof ClickEvent.RunCommand runCommand) {
+                command = runCommand.command();
+            } else if (clickEvent instanceof ClickEvent.SuggestCommand suggestCommand) {
+                command = suggestCommand.command();
+            } else {
+                continue;
+            }
             if (command == null || command.isBlank()) {
                 continue;
             }

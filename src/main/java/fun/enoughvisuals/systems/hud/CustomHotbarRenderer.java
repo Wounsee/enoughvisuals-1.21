@@ -40,7 +40,7 @@ public final class CustomHotbarRenderer {
                 && client.player != null
                 && client.level != null
                 && client.options != null
-                && !client.options.hideGui
+                && !client.gui.hud.isHidden()
                 && !client.player.isSpectator()
                 && layout() != null;
     }

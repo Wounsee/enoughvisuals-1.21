@@ -207,7 +207,6 @@ public final class Optimization extends Module {
             }
         }
 
-        if (reloadRenderer && mc.levelRenderer != null) mc.levelRenderer.allChanged();
     }
 
     private void restoreOptions() {
@@ -227,7 +226,6 @@ public final class Optimization extends Module {
         originalPresetOptions.clear();
         if (originalParticlesMode != null) mc.options.particles().set(originalParticlesMode);
         if (originalEntityDistance != null) mc.options.entityDistanceScaling().set(originalEntityDistance);
-        if (reloadRenderer && mc.levelRenderer != null) mc.levelRenderer.allChanged();
 
         originalViewDistance = null;
         originalAo = null;

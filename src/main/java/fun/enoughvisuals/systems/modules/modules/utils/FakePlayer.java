@@ -205,7 +205,9 @@ public class FakePlayer extends Module {
         Vec3 look = mc.player.getViewVector(1.0f).multiply(1.0, 0.0, 1.0);
         look = look.lengthSqr() < 1.0E-6 ? new Vec3(0.0, 0.0, 1.0) : look.normalize();
         float yaw = mc.player.getYRot() + 180.0f;
-        fakePlayer.moveTo(mc.player.getX() + look.x * 2.5, mc.player.getY(), mc.player.getZ() + look.z * 2.5, yaw, 0.0f);
+        fakePlayer.setPos(mc.player.getX() + look.x * 2.5, mc.player.getY(), mc.player.getZ() + look.z * 2.5);
+        fakePlayer.setYRot(yaw);
+        fakePlayer.setXRot(0.0f);
         fakePlayer.setYHeadRot(yaw);
         fakePlayer.setYBodyRot(yaw);
         fakePlayer.setHealth(20.0f);
@@ -246,7 +248,8 @@ public class FakePlayer extends Module {
         double distance = Math.hypot(dx, dz);
         if (fakePlayer.getY() < mc.player.getY() - 24.0 || distance > 16.0) {
             double angle = random.nextDouble(Math.PI * 2.0);
-            fakePlayer.moveTo(mc.player.getX() + Math.cos(angle) * 3.0, mc.player.getY(), mc.player.getZ() + Math.sin(angle) * 3.0, fakePlayer.getYRot(), 0.0f);
+            fakePlayer.setPos(mc.player.getX() + Math.cos(angle) * 3.0, mc.player.getY(), mc.player.getZ() + Math.sin(angle) * 3.0);
+            fakePlayer.setXRot(0.0f);
             moveX = moveY = moveZ = 0.0;
             return;
         }
