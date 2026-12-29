@@ -87,7 +87,7 @@ public class JumpEffect extends Module {
         SubmitNodeCollector collector = context.submitNodeCollector();
         if (poseStack == null || collector == null) return;
 
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         List<ColoredVertex> fillVertices = new ArrayList<>();
         List<ColoredVertex> lineVertices = new ArrayList<>();
 
