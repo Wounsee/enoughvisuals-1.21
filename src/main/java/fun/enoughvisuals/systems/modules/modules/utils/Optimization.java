@@ -76,7 +76,7 @@ public final class Optimization extends Module {
         tickCounter = 0;
         currentParticleCount = 0;
         captureOriginalOptions();
-        applyThreadBoost();
+        if (threadBoost.get()) tuneWorkerThreads();
         applyMinecraftSettings();
     }
 
