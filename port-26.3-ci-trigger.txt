@@ -31,3 +31,5 @@ manual compile checkpoint after render safety + menu optimization at 2026-12-29
 final compile checkpoint after disabling legacy AFTER_RENDER_PASS callbacks at 95a380707049c2151941afbc3ee3d35680226340
 
 compile checkpoint after removing failing EquipmentRendererMixin on 26.3
+
+compile checkpoint after adding Loom remapped Mixin refmap and disabling EquipmentRendererMixin
