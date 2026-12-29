@@ -1,7 +1,6 @@
 package fun.enoughvisuals.ui.clickgui.components;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.cosmetic.CosmeticBridge;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog;
 import fun.enoughvisuals.systems.cosmetic.CosmeticCatalog.Entry;
@@ -72,7 +71,6 @@ final class CosmeticsToolPage {
         rotatingPreview = false;
         CosmeticBridge.setPreviewAlpha(1f);
         CosmeticBridge.setPreviewHideVanillaModel(false);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
     void render(GuiGraphicsExtractor context, float x, float y, float width, float height, float scale,
@@ -173,13 +171,11 @@ final class CosmeticsToolPage {
                 } finally {
                     FramebufferUtils.restoreGlState(layerState);
                     resyncGlState();
-                    RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
                 }
             });
             
             // Captions come last with depth testing off: the 3D previews render closer to
             // the camera than flat GUI content, so otherwise they punch holes in the text.
-            RenderSystem.disableDepthTest();
             for (Map.Entry<Entry, Bounds> card : cards.entrySet()) {
                 Entry entry = card.getKey();
                 Bounds bounds = card.getValue();
@@ -197,8 +193,6 @@ final class CosmeticsToolPage {
                         FontWeight.SEMIBOLD);
             }
             
-            if (previewPassState.flag2) RenderSystem.enableDepthTest();
-            else RenderSystem.disableDepthTest();
         } finally {
             RenderUtil.disableScissor();
         }
@@ -261,8 +255,6 @@ final class CosmeticsToolPage {
                     previewX + previewW * 0.5f, previewY + previewH - 9f * scale,
                     5.2f * scale, RenderUtil.withAlpha(MenuScreen.TEXT_DIM, 0.82f * alpha), FontWeight.MEDIUM);
             
-            if (state.flag2) RenderSystem.enableDepthTest();
-            else RenderSystem.disableDepthTest();
         }
 
         float slotY = previewY + previewH + 7f * scale;
