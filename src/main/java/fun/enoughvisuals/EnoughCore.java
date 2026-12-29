@@ -146,6 +146,7 @@ public final class EnoughCore {
                 new KillAura(),
                 new TriggerBot(),
                 new AutoTotem(),
+                new AutoGapple(),
                 new SendCord(),
                 new CustomSphereSkin(),
                 new FastSearch(),
