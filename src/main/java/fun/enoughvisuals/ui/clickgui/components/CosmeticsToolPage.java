@@ -475,7 +475,7 @@ final class CosmeticsToolPage {
                     + entry.directory().toAbsolutePath().normalize())
                     .getBytes(StandardCharsets.UTF_8));
             GameProfile profile = new GameProfile(uuid, "CosmeticPreview");
-            profile.getProperties().putAll(client.player.getGameProfile().getProperties());
+            profile.properties().putAll(client.player.getGameProfile().properties());
             RemotePlayer entity = new RemotePlayer(client.level, profile);
             entity.setId(-1_000_000 - (uuid.hashCode() & 0x7FFFF));
             entity.setInvisible(false);
