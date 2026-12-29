@@ -22,9 +22,9 @@ public class MixinSoundSystem {
 
         String id = sound.getIdentifier().getPath();
 
-        if (NoRender.INSTANCE.beaconSound.get() && id.contains("beacon")) ci.cancel();
-        if (NoRender.INSTANCE.phantomSound.get() && id.contains("phantom")) ci.cancel();
-        if (NoRender.INSTANCE.weatherSound.get() && (id.contains("rain") || id.contains("thunder"))) ci.cancel();
+        if (NoRender.INSTANCE.beaconSound.get() && id.contains("beacon")) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+        if (NoRender.INSTANCE.phantomSound.get() && id.contains("phantom")) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+        if (NoRender.INSTANCE.weatherSound.get() && (id.contains("rain") || id.contains("thunder"))) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
     }
 
     private static boolean isAttackSound(String id) {
