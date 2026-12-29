@@ -10,14 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Level.class)
 public class WorldCustomWeatherMixin {
 
-    @Inject(method = "getDayTime", at = @At("HEAD"), cancellable = true)
-    private void enough$customTimeOfDay(CallbackInfoReturnable<Long> cir) {
-        WorldTweaks wt = WorldTweaks.active();
-        if (wt != null && wt.overridesTime()) {
-            cir.setReturnValue(wt.timeOfDay());
-        }
-    }
-
     @Inject(method = "getRainLevel", at = @At("HEAD"), cancellable = true)
     private void enough$customRainGradient(float delta, CallbackInfoReturnable<Float> cir) {
         WorldTweaks wt = WorldTweaks.active();
