@@ -121,7 +121,7 @@ public class Svetoch extends Module {
         float ticks = (float) Math.min((nanoNow - module.lastFrameTime) / 1_000_000_000.0, 0.1) * 60F;
         module.lastFrameTime = nanoNow;
 
-        Vec3 cam = mc.gameRenderer.mainCamera().getPosition();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         Matrix4f base = matrices.last().pose();
         Quaternionf camRotation = mc.gameRenderer.mainCamera().rotation();
 

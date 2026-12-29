@@ -93,7 +93,7 @@ public class JumpCube extends Module {
         if (pose == null || collector == null) return;
 
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Vec3 cam = mc.gameRenderer.mainCamera().getPosition();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         float size = module.size.get().floatValue();
         int base = module.tintColor.get();
         int cr = (base >> 16) & 0xFF;

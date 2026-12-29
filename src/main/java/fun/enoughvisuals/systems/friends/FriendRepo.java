@@ -321,7 +321,7 @@ public final class FriendRepo {
 
         MutableComponent prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
         MutableComponent message = Component.literal(text).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-        client.gui.hud.getChat().addMessage(prefix.append(message));
+        client.gui.hud.getChat().addClientSystemMessage(prefix.append(message));
     }
 
     private static List<String> getOnlinePlayerNames() {

@@ -98,7 +98,7 @@ public class WorldCubes extends Module {
         float baseAlpha = module.lineAlphaS.get().floatValue() * 255f;
         int rI = module.range.get().intValue();
         int vI = module.vRange.get().intValue();
-        Vec3 cam = mc.gameRenderer.mainCamera().getPosition();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
 
         List<LineVertex> lines = new ArrayList<>();
         if (t < 0.999f) {

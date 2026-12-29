@@ -131,7 +131,7 @@ public class Trails extends Module {
             if (c.alphaAnim > 0.05f) filteredCache.add(c);
         }
 
-        float cameraPitch = mc.gameRenderer.mainCamera().getXRot();
+        float cameraPitch = mc.gameRenderer.mainCamera().xRot();
         boolean smooth = motionSmooth.get();
         int fsz = filteredCache.size();
         for (int i = 0; i < fsz; i++) {
@@ -311,7 +311,7 @@ public class Trails extends Module {
             this.base = base;
             this.color = getDashColor();
             this.dashTexture = new DashTexture();
-            recomputeRotate(mc.gameRenderer.mainCamera().getXRot());
+            recomputeRotate(mc.gameRenderer.mainCamera().xRot());
         }
 
         void recomputeRotate(float cameraPitch) {

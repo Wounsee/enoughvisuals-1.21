@@ -142,6 +142,6 @@ public final class CfgCommand {
 
         MutableComponent prefix = TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
         MutableComponent message = Component.literal(text).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-        mc.gui.hud.getChat().addMessage(prefix.append(message));
+        mc.gui.hud.getChat().addClientSystemMessage(prefix.append(message));
     }
 }
