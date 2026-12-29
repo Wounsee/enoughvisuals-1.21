@@ -36,7 +36,7 @@ public abstract class PlayerListHudInsetMixin {
      * ends. Only the bottom edge is needed, which keeps this independent of the
      * column and width maths.
      */
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void enough$reportOccupiedHeight(GuiGraphicsExtractor context, int scaledWindowWidth,
                                              Scoreboard scoreboard,
                                              @Nullable Objective objective,
