@@ -2,12 +2,6 @@ package fun.enoughvisuals.systems.friends;
 
 import fun.enoughvisuals.Info;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,6 +13,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
 public final class FriendRepo {
 
@@ -49,9 +48,9 @@ public final class FriendRepo {
             return false;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client != null && addToHistory && client.inGameHud != null) {
-            client.inGameHud.getChatHud().addToMessageHistory(message);
+        Minecraft client = Minecraft.getInstance();
+        if (client != null && addToHistory && client.gui != null) {
+            client.gui.hud.getChat().addRecentChat(message);
         }
 
         String tail = trimmed.length() > 7 ? trimmed.substring(7).trim() : "";
@@ -218,13 +217,13 @@ public final class FriendRepo {
 
     private static void ensureLoaded() {
         try {
-            MinecraftClient client = MinecraftClient.getInstance();
+            Minecraft client = Minecraft.getInstance();
             if (client == null) {
                 return;
             }
 
             if (friendsFile == null) {
-                friendsFile = client.runDirectory.toPath()
+                friendsFile = client.gameDirectory.toPath()
                         .resolve("enoughvisuals")
                         .resolve("friends.txt");
             }
@@ -315,25 +314,25 @@ public final class FriendRepo {
     }
 
     private static void sendMessage(String text) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.inGameHud == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.gui == null) {
             return;
         }
 
-        MutableText prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
-        MutableText message = Text.literal(text).setStyle(Style.EMPTY.withColor(0xFFFFFF));
-        client.inGameHud.getChatHud().addMessage(prefix.append(message));
+        MutableComponent prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
+        MutableComponent message = Component.literal(text).setStyle(Style.EMPTY.withColor(0xFFFFFF));
+        client.gui.hud.getChat().addClientSystemMessage(prefix.append(message));
     }
 
     private static List<String> getOnlinePlayerNames() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.getNetworkHandler() == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.getConnection() == null) {
             return Collections.emptyList();
         }
 
-        return client.getNetworkHandler().getPlayerList().stream()
-                .map(PlayerListEntry::getProfile)
-                .map(profile -> profile.getName())
+        return client.getConnection().getOnlinePlayers().stream()
+                .map(PlayerInfo::getProfile)
+                .map(profile -> profile.name())
                 .filter(name -> name != null && !name.isBlank())
                 .filter(name -> client.player == null || !name.equalsIgnoreCase(client.player.getName().getString()))
                 .distinct()

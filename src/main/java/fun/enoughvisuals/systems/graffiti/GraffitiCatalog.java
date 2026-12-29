@@ -4,8 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.util.Identifier;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -15,6 +13,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
 
 /** Immutable resource-backed catalog produced by {@code scripts/import_graffiti.py}. */
 public final class GraffitiCatalog {
@@ -37,7 +36,7 @@ public final class GraffitiCatalog {
                 Entry entry = new Entry(
                         id,
                         item.get("title").getAsString(),
-                        Identifier.of("enough", texturePath),
+                        Identifier.fromNamespaceAndPath("enough", texturePath),
                         Math.max(1, item.get("frames").getAsInt()),
                         Math.max(0f, item.get("fps").getAsFloat()),
                         Math.max(1, item.get("columns").getAsInt()),

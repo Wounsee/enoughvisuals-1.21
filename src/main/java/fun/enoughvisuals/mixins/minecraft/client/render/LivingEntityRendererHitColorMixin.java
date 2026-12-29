@@ -1,67 +1,59 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.PoseStack;
 import fun.enoughvisuals.systems.modules.modules.visual.HitColor;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/** Applies the configured hurt flash at the deferred model-submit point used by Minecraft 26.3. */
 @Mixin(LivingEntityRenderer.class)
-public class LivingEntityRendererHitColorMixin {
-
+public abstract class LivingEntityRendererHitColorMixin {
     @Unique
-    private static final Identifier WHITE_TEXTURE = Identifier.of("minecraft", "textures/misc/white.png");
+    private boolean enough$hitColorHurt;
 
-    @Unique
-    private boolean enough$hitColorHurt = false;
-
-    @Unique
-    private VertexConsumerProvider enough$hitColorVcp = null;
-
-    @Inject(
-            method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
-            at = @At("HEAD")
-    )
-    private void enough$hitColorCaptureState(LivingEntityRenderState state, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
-        enough$hitColorHurt = state.hurt;
-        enough$hitColorVcp = vertexConsumers;
-        HitColor.setEntityHurt(state.hurt);
+    @Inject(method = "submit", at = @At("HEAD"))
+    private void enough$hitColorCaptureState(
+            LivingEntityRenderState state,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            CameraRenderState camera,
+            CallbackInfo ci
+    ) {
+        enough$hitColorHurt = state.hasRedOverlay;
+        HitColor.setEntityHurt(state.hasRedOverlay);
     }
 
-    @Inject(
-            method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
-            at = @At("RETURN")
-    )
-    private void enough$hitColorClearState(LivingEntityRenderState state, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
+    @Inject(method = "submit", at = @At("RETURN"))
+    private void enough$hitColorClearState(
+            LivingEntityRenderState state,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            CameraRenderState camera,
+            CallbackInfo ci
+    ) {
         enough$hitColorHurt = false;
-        enough$hitColorVcp = null;
         HitColor.setEntityHurt(false);
     }
 
-    @WrapOperation(
-            method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
+    @ModifyArg(
+            method = "submit",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/render/entity/model/EntityModel;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V"
-            )
+                    target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V"
+            ),
+            index = 6
     )
-    private void enough$hitColorWrapModelRender(EntityModel<?> model, MatrixStack matrices, VertexConsumer vertexConsumer, int light, int overlay, int color, Operation<Void> original) {
+    private int enough$hitColorTint(int tintedColor) {
         HitColor module = HitColor.active();
-        if (module != null && module.shouldColorBody() && enough$hitColorHurt && enough$hitColorVcp != null) {
-            vertexConsumer = enough$hitColorVcp.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE_TEXTURE));
-            color = module.getHitColor();
-        }
-        original.call(model, matrices, vertexConsumer, light, overlay, color);
+        return module != null && module.shouldColorBody() && enough$hitColorHurt
+                ? module.getHitColor() : tintedColor;
     }
 }

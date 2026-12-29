@@ -8,11 +8,10 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.SolarIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Util;
-
 import java.util.ArrayList;
 import java.util.List;
+import com.mojang.blaze3d.Blaze3D;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class ConfigsScreen extends ClientToolScreen {
     public static final String ICON = SolarIcons.FOLDER;
@@ -77,7 +76,7 @@ public class ConfigsScreen extends ClientToolScreen {
     }
 
     @Override
-    protected void renderActions(DrawContext ctx, Layout layout, int mx, int my, float alpha) {
+    protected void renderActions(GuiGraphicsExtractor ctx, Layout layout, int mx, int my, float alpha) {
         float s = layout.scale();
         float x = layout.actionX() + 10f * s;
         float y = layout.actionY() + 10f * s;
@@ -208,19 +207,19 @@ public class ConfigsScreen extends ClientToolScreen {
 
     private void openFolder() {
         try {
-            Util.getOperatingSystem().open(ConfigSystem.getInstance().getConfigDirectory().toFile());
+            Blaze3D.openUri(ConfigSystem.getInstance().getConfigDirectory().toUri());
             notifyStatus(ClientLanguage.text("ui.client_tools.configs.folder_opened", "Folder opened"), true);
         } catch (Exception ignored) {
             notifyStatus(ClientLanguage.text("ui.client_tools.configs.folder_fail", "Cannot open folder"), false);
         }
     }
 
-    private void drawSectionTitle(DrawContext ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawSectionTitle(GuiGraphicsExtractor ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 7.2f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_WHITE, alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawFieldLabel(DrawContext ctx, float x, float y, String text, float alpha, float scale) {
+    private void drawFieldLabel(GuiGraphicsExtractor ctx, float x, float y, String text, float alpha, float scale) {
         CustomFontRenderer.drawText(ctx, text, x, y, 5.8f * scale,
                 RenderUtil.withAlpha(MenuScreen.TEXT_DIM, alpha * 0.9f), FontWeight.REGULAR);
     }

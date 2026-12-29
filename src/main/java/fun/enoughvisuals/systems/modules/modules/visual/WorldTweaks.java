@@ -7,13 +7,9 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.block.enums.CameraSubmersionType;
-import net.minecraft.client.render.BackgroundRenderer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Fog;
-import net.minecraft.client.render.FogShape;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.client.Camera;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import org.joml.Vector4f;
 
 @Register(
@@ -93,35 +89,30 @@ public class WorldTweaks extends Module {
         return customTime.get();
     }
 
-    public Fog applyFog(Fog vanilla) {
-        if (!customFog.get() || vanilla == null) return vanilla;
+    public net.minecraft.client.renderer.fog.FogData applyFog(net.minecraft.client.renderer.fog.FogData fog) {
+        if (!customFog.get() || fog == null) return fog;
 
         Vector4f color = fogColorVector();
-
         float end = Math.max(1.0f, fogDistance.get().floatValue());
         float start = end * (1.0f - fogDensity.get().floatValue());
 
-        return new Fog(start, end, FogShape.CYLINDER, color.x, color.y, color.z, color.w);
+        fog.color.set(color);
+        fog.renderDistanceStart = start;
+        fog.renderDistanceEnd = end;
+        if (affectSky.get()) {
+            fog.skyEnd = end;
+            fog.cloudEnd = end;
+        }
+        return fog;
     }
 
-    public boolean shouldApplyFog(Camera camera, BackgroundRenderer.FogType fogType) {
+    public boolean shouldApplyFog(Camera camera) {
         if (!customFog.get() || camera == null) return false;
-
-        if (camera.getSubmersionType() != CameraSubmersionType.NONE) {
+        if (camera.getFluidInCamera() != net.minecraft.world.level.material.FogType.NONE) return false;
+        if (camera.entity() instanceof LivingEntity living
+                && (living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS))) {
             return false;
         }
-
-        if (fogType == BackgroundRenderer.FogType.FOG_SKY && !affectSky.get()) {
-            return false;
-        }
-
-        if (camera.getFocusedEntity() instanceof LivingEntity living) {
-            if (living.hasStatusEffect(StatusEffects.BLINDNESS)
-                    || living.hasStatusEffect(StatusEffects.DARKNESS)) {
-                return false;
-            }
-        }
-
         return true;
     }
 

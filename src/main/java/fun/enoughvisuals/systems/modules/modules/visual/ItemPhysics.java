@@ -1,11 +1,11 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
 
 @Register(name = "Item Physics", id = "item_physics", description = "Делает dropped items более живыми и физичными", category = Category.VISUAL)
 public class ItemPhysics extends Module {
@@ -36,10 +36,10 @@ public class ItemPhysics extends Module {
         INSTANCE = this;
     }
 
-    public void applyTransform(MatrixStack matrices) {
+    public void applyTransform(PoseStack matrices) {
         float scaleValue = scale.get().floatValue();
         matrices.translate(0.0f, yOffset.get().floatValue(), 0.0f);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90.0f));
+        matrices.rotateDegrees(Axis.XP, 90.0f);
         matrices.scale(scaleValue, scaleValue, scaleValue);
     }
 }

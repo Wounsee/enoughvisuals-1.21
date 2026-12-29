@@ -12,15 +12,15 @@ import fun.enoughvisuals.utils.render.ScreenScaleUtil;
 import fun.enoughvisuals.utils.render.blur.GlassUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import fun.enoughvisuals.utils.system.ClientLanguage.LanguageInfo;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
-
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 
 public final class LanguagePickerScreen extends Screen {
     private static final int ACCENT = 0xFF7F94DD;
@@ -52,7 +52,7 @@ public final class LanguagePickerScreen extends Screen {
     private String status;
 
     public LanguagePickerScreen(CustomMainMenuScreen parent) {
-        super(Text.literal(ClientLanguage.text("ui.language.title", "Языки")));
+        super(Component.literal(ClientLanguage.text("ui.language.title", "Языки")));
         this.parent = parent;
         for (LanguageInfo language : ClientLanguage.availableLanguages()) {
             hover.put(language, new AnimatedFloat(0f, 180L, Easing.OUT_CUBIC));
@@ -61,7 +61,7 @@ public final class LanguagePickerScreen extends Screen {
 
     @Override
     protected void init() {
-        MenuBackgroundManager.initialize(client);
+        MenuBackgroundManager.initialize(minecraft);
         openedAt = System.currentTimeMillis();
         closeStartedAt = 0L;
         closeFrom = 1f;
@@ -71,17 +71,18 @@ public final class LanguagePickerScreen extends Screen {
     }
 
     @Override
-    public void resize(MinecraftClient client, int width, int height) {
-        super.resize(client, width, height);
+    public void resize(int width, int height) {
+        super.resize(width, height);
         updateVirtualScreen();
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        RenderUtil.beginFrame(context);
         RenderUtil.beginFrame();
         updateVirtualScreen();
         MenuBackgroundManager.drawSelectedBackground(context, width, height);
@@ -100,24 +101,24 @@ public final class LanguagePickerScreen extends Screen {
         updateScroll(layout);
         updateHover(layout, mouseVirtualX, mouseVirtualY);
 
-        context.getMatrices().push();
-        context.getMatrices().scale(screenScale, screenScale, 1f);
-        context.getMatrices().push();
+        context.pose().pushMatrix();
+        context.pose().scale(screenScale, screenScale);
+        context.pose().pushMatrix();
         float contentScale = 0.985f + reveal * 0.015f;
-        context.getMatrices().translate(virtualWidth * 0.5f, virtualHeight * 0.5f, 0f);
-        context.getMatrices().scale(contentScale, contentScale, 1f);
-        context.getMatrices().translate(-virtualWidth * 0.5f, -virtualHeight * 0.5f, 0f);
+        context.pose().translate(virtualWidth * 0.5f, virtualHeight * 0.5f);
+        context.pose().scale(contentScale, contentScale);
+        context.pose().translate(-virtualWidth * 0.5f, -virtualHeight * 0.5f);
         renderPanel(context, layout, reveal);
-        context.getMatrices().pop();
-        context.getMatrices().pop();
+        context.pose().popMatrix();
+        context.pose().popMatrix();
 
         if (!closing && reopenAfterNanos != 0L && System.nanoTime() >= reopenAfterNanos) {
             reopenAfterNanos = 0L;
-            close();
+            onClose();
         }
     }
 
-    private void renderPanel(DrawContext context, Layout layout, float alpha) {
+    private void renderPanel(GuiGraphicsExtractor context, Layout layout, float alpha) {
         GlassUtil.drawGlassPanel(context, layout.x, layout.y, layout.w, layout.h,
                 6.5f * layout.scale, 0x151515, 0.72f * alpha, alpha);
 
@@ -141,8 +142,8 @@ public final class LanguagePickerScreen extends Screen {
             float x = layout.listX + (index % COLUMNS) * (layout.cardW + layout.gap);
             float y = layout.listY + (index / COLUMNS) * (layout.cardH + layout.gap) - scroll;
             if (y + layout.cardH < layout.listY || y > layout.listY + layout.listH) continue;
-            float topFade = MathHelper.clamp((y + layout.cardH - layout.listY) / (layout.cardH * 0.72f), 0f, 1f);
-            float bottomFade = MathHelper.clamp((layout.listY + layout.listH - y) / (layout.cardH * 0.72f), 0f, 1f);
+            float topFade = Mth.clamp((y + layout.cardH - layout.listY) / (layout.cardH * 0.72f), 0f, 1f);
+            float bottomFade = Mth.clamp((layout.listY + layout.listH - y) / (layout.cardH * 0.72f), 0f, 1f);
             float cardAlpha = alpha * cardReveal(index) * Easing.OUT_CUBIC.apply(Math.min(topFade, bottomFade));
             renderLanguage(context, language, x, y, layout, hover.get(language).value(), cardAlpha);
         }
@@ -169,11 +170,11 @@ public final class LanguagePickerScreen extends Screen {
                 ClientLanguage.text("ui.language.auto", "Авто"), SolarIcons.ROBOT,
                 "auto".equals(ClientLanguage.selectedLanguageCode()), autoHover.value(), alpha, layout.scale);
         renderFooterButton(context, layout.closeX, layout.buttonY, layout.closeW, layout.buttonH,
-                Text.translatable("gui.back").getString(), SolarIcons.CLOSE,
+                Component.translatable("gui.back").getString(), SolarIcons.CLOSE,
                 false, closeHover.value(), alpha, layout.scale);
     }
 
-    private void renderSectionLabel(DrawContext context, String label, String icon,
+    private void renderSectionLabel(GuiGraphicsExtractor context, String label, String icon,
                                     float x, float y, float scale, float alpha) {
         float size = 5.2f * scale;
         String trimmed = CustomFontRenderer.trimToWidth(label, 112f * scale, size, FontWeight.SEMIBOLD);
@@ -187,17 +188,17 @@ public final class LanguagePickerScreen extends Screen {
                 RenderUtil.withAlpha(MUTED, alpha * 0.62f), FontWeight.SOLAR_ICONS);
     }
 
-    private void renderLanguage(DrawContext context, LanguageInfo language, float x, float y,
+    private void renderLanguage(GuiGraphicsExtractor context, LanguageInfo language, float x, float y,
                                 Layout layout, float hoverValue, float alpha) {
         if (alpha <= 0.004f) return;
         String configured = ClientLanguage.selectedLanguageCode();
         boolean selected = language.code().equals(configured)
                 || ("auto".equals(configured) && language.code().equals(ClientLanguage.activeLanguageCode()));
         float grow = 1f + hoverValue * 0.008f;
-        context.getMatrices().push();
-        context.getMatrices().translate(x + layout.cardW * 0.5f, y + layout.cardH * 0.5f, 0f);
-        context.getMatrices().scale(grow, grow, 1f);
-        context.getMatrices().translate(-(x + layout.cardW * 0.5f), -(y + layout.cardH * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + layout.cardW * 0.5f, y + layout.cardH * 0.5f);
+        context.pose().scale(grow, grow);
+        context.pose().translate(-(x + layout.cardW * 0.5f), -(y + layout.cardH * 0.5f));
 
         int background = RenderUtil.lerpColor(CARD, CARD_HOVER, hoverValue);
         RenderUtil.drawRoundedRect(context, x, y, layout.cardW, layout.cardH, 6f * layout.scale,
@@ -235,17 +236,17 @@ public final class LanguagePickerScreen extends Screen {
                     4.6f * layout.scale, RenderUtil.withAlpha(ACCENT, alpha),
                     FontWeight.SOLAR_ICONS);
         }
-        context.getMatrices().pop();
+        context.pose().popMatrix();
     }
 
-    private void renderFooterButton(DrawContext context, float x, float y, float width, float height,
+    private void renderFooterButton(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                     String label, String icon, boolean active, float hover,
                                     float alpha, float scale) {
         float grow = 1f + hover * 0.012f;
-        context.getMatrices().push();
-        context.getMatrices().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        context.getMatrices().scale(grow, grow, 1f);
-        context.getMatrices().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        context.pose().scale(grow, grow);
+        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
         int base = active ? ACCENT : CARD;
         int hoverColor = active ? RenderUtil.lighten(ACCENT, 0.08f) : CARD_HOVER;
         RenderUtil.drawRoundedRect(context, x, y, width, height, 5f * scale,
@@ -260,7 +261,7 @@ public final class LanguagePickerScreen extends Screen {
         CustomFontRenderer.drawRightText(context, icon, x + width - 4f * scale,
                 iconY, iconSize,
                 RenderUtil.withAlpha(TEXT, alpha), FontWeight.SOLAR_ICONS);
-        context.getMatrices().pop();
+        context.pose().popMatrix();
     }
 
     private void updateHover(Layout layout, float mouseX, float mouseY) {
@@ -284,7 +285,7 @@ public final class LanguagePickerScreen extends Screen {
                 virtualWidth * screenScale, layout.listH * screenScale);
     }
 
-    private void renderScrollbar(DrawContext context, Layout layout, float alpha) {
+    private void renderScrollbar(GuiGraphicsExtractor context, Layout layout, float alpha) {
         float max = maxScroll(layout);
         if (max <= 0.5f) return;
         float contentH = layout.listH + max;
@@ -298,22 +299,25 @@ public final class LanguagePickerScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0 || closing || applyingSelection) return true;
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if (button != 1 || closing || applyingSelection) return true;
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
         Layout layout = layout().offsetY((1f - reveal()) * 4f * layoutScale());
         if (inside(mx, my, layout.closeX, layout.buttonY, layout.closeW, layout.buttonH)) {
-            close();
+            onClose();
             return true;
         }
         if (inside(mx, my, layout.autoX, layout.buttonY, layout.autoW, layout.buttonH)) {
             ClientLanguage.useAutomaticLanguage();
-            close();
+            onClose();
             return true;
         }
         if (!inside(mx, my, layout.x, layout.y, layout.w, layout.h)) {
-            close();
+            onClose();
             return true;
         }
         if (my < layout.listY || my > layout.listY + layout.listH) return true;
@@ -332,8 +336,8 @@ public final class LanguagePickerScreen extends Screen {
                     ? ClientLanguage.text("ui.language.applying", "Применение...")
                     : ClientLanguage.text("ui.language.connecting", "Перевод через Google...");
             ClientLanguage.selectLanguage(language.code()).whenComplete((success, error) -> {
-                if (client == null) return;
-                client.execute(() -> {
+                if (minecraft == null) return;
+                minecraft.execute(() -> {
                     if (Boolean.TRUE.equals(success)) reopenAfterNanos = Math.max(System.nanoTime(), animationEndsAt);
                     else {
                         applyingSelection = false;
@@ -352,14 +356,14 @@ public final class LanguagePickerScreen extends Screen {
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
         if (inside(mx, my, layout.listX, layout.listY, layout.listW, layout.listH)) {
-            targetScroll = MathHelper.clamp(targetScroll - (float) verticalAmount * 29f * layout.scale,
+            targetScroll = Mth.clamp(targetScroll - (float) verticalAmount * 29f * layout.scale,
                     0f, maxScroll(layout));
         }
         return true;
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         if (closing) return;
         closeFrom = reveal();
         closeStartedAt = System.currentTimeMillis();
@@ -367,24 +371,24 @@ public final class LanguagePickerScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
     private float reveal() {
         long now = System.currentTimeMillis();
         if (closing) {
-            float progress = MathHelper.clamp((now - closeStartedAt) / (float) CLOSE_MS, 0f, 1f);
+            float progress = Mth.clamp((now - closeStartedAt) / (float) CLOSE_MS, 0f, 1f);
             return closeFrom * (1f - Easing.IN_OUT_CUBIC.apply(progress));
         }
-        float progress = MathHelper.clamp((now - openedAt) / (float) OPEN_MS, 0f, 1f);
+        float progress = Mth.clamp((now - openedAt) / (float) OPEN_MS, 0f, 1f);
         return Easing.OUT_CUBIC.apply(progress);
     }
 
     private float cardReveal(int index) {
         if (closing) return reveal();
         long delay = Math.min(index, 12) * 14L;
-        float progress = MathHelper.clamp((System.currentTimeMillis() - openedAt - delay)
+        float progress = Mth.clamp((System.currentTimeMillis() - openedAt - delay)
                 / (float) CARD_APPEAR_MS, 0f, 1f);
         return Easing.OUT_CUBIC.apply(progress);
     }
@@ -393,7 +397,7 @@ public final class LanguagePickerScreen extends Screen {
         long now = System.nanoTime();
         float dt = Math.min(0.05f, Math.max(0f, (now - lastFrameNanos) / 1_000_000_000f));
         lastFrameNanos = now;
-        targetScroll = MathHelper.clamp(targetScroll, 0f, maxScroll(layout));
+        targetScroll = Mth.clamp(targetScroll, 0f, maxScroll(layout));
         scroll += (targetScroll - scroll) * (1f - (float) Math.exp(-14f * dt));
         if (Math.abs(targetScroll - scroll) < 0.01f) scroll = targetScroll;
     }
@@ -439,14 +443,14 @@ public final class LanguagePickerScreen extends Screen {
                 cardW, cardH, gap, autoX, autoW, closeX, closeW, buttonY, buttonH, scale);
     }
 
-    private static void renderScaled(DrawContext context, float x, float y, float width, float height,
+    private static void renderScaled(GuiGraphicsExtractor context, float x, float y, float width, float height,
                                      float scale, Runnable render) {
-        context.getMatrices().push();
-        context.getMatrices().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        context.getMatrices().scale(scale, scale, 1f);
-        context.getMatrices().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        context.pose().scale(scale, scale);
+        context.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
         render.run();
-        context.getMatrices().pop();
+        context.pose().popMatrix();
     }
 
     private static boolean inside(double mouseX, double mouseY, float x, float y, float width, float height) {

@@ -1,43 +1,27 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import fun.enoughvisuals.systems.modules.modules.visual.HitRange;
 import fun.enoughvisuals.utils.render.HitRangeCircleRenderer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.BufferBuilderStorage;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import org.spongepowered.asm.mixin.Final;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.List;
-
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
 
-    @Shadow @Final private BufferBuilderStorage bufferBuilders;
-    @Shadow @Final private EntityRenderDispatcher entityRenderDispatcher;
-
-    @Inject(method = "renderEntities", at = @At(value = "TAIL"))
+    @Inject(method = "submitEntities", at = @At("TAIL"))
     private void enough$drawHitRangeSelf(
-            MatrixStack matrices,
-            VertexConsumerProvider.Immediate immediate,
-            Camera camera,
-            RenderTickCounter tickCounter,
-            List<Entity> entities,
+            PoseStack poseStack,
+            LevelRenderState levelRenderState,
+            SubmitNodeCollector submitNodeCollector,
             CallbackInfo ci
     ) {
         HitRange config = HitRange.getInstance();
@@ -45,25 +29,35 @@ public abstract class WorldRendererMixin {
             return;
         }
 
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
-        if (player == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || levelRenderState.cameraRenderState == null
+                || levelRenderState.cameraRenderState.pos == null) {
             return;
         }
 
-        float tickDelta = tickCounter.getTickDelta(false);
-        double px = MathHelper.lerp(tickDelta, player.lastRenderX, player.getX());
-        double py = MathHelper.lerp(tickDelta, player.lastRenderY, player.getY());
-        double pz = MathHelper.lerp(tickDelta, player.lastRenderZ, player.getZ());
+        int playerId = client.player.getId();
+        AvatarRenderState playerState = null;
+        for (var entityState : levelRenderState.entityRenderStates) {
+            if (entityState instanceof AvatarRenderState avatarState && avatarState.id == playerId) {
+                playerState = avatarState;
+                break;
+            }
+        }
+        if (playerState == null) {
+            return;
+        }
 
-        Vec3d playerPos = new Vec3d(px, py, pz).subtract(camera.getPos());
-
-        EntityRenderer<? super ClientPlayerEntity, ?> renderer = this.entityRenderDispatcher.getRenderer(player);
-        PlayerEntityRenderState state = (PlayerEntityRenderState) renderer.getAndUpdateRenderState(player, tickDelta);
-
-        matrices.push();
-        matrices.translate(playerPos.x, playerPos.y, playerPos.z);
-        VertexConsumerProvider vertexConsumers = this.bufferBuilders.getEntityVertexConsumers();
-        HitRangeCircleRenderer.drawCircle(matrices, vertexConsumers, state);
-        matrices.pop();
+        Vec3 cameraPos = levelRenderState.cameraRenderState.pos;
+        poseStack.pushPose();
+        try {
+            poseStack.translate(
+                    playerState.x - cameraPos.x,
+                    playerState.y - cameraPos.y,
+                    playerState.z - cameraPos.z
+            );
+            HitRangeCircleRenderer.drawCircle(poseStack, submitNodeCollector, playerState);
+        } finally {
+            poseStack.popPose();
+        }
     }
 }

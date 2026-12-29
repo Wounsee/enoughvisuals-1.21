@@ -8,10 +8,7 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.util.math.MathHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import com.mojang.blaze3d.systems.RenderSystem;
-import java.awt.Color;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
 @Register(name = "Atmosphere", id = "atmo_dawn_fog", description = "Кинематографичная атмосфера", category = Category.VISUAL)
@@ -20,7 +17,6 @@ public final class AtmoDawnFog extends Module {
     private static final Matrix4f WORLD_POSITION = new Matrix4f();
     private static final Matrix4f WORLD_PROJECTION = new Matrix4f();
     private static boolean matricesReady;
-    private final fun.enoughvisuals.port.AtmoDawnFog ported = new fun.enoughvisuals.port.AtmoDawnFog();
 
     public final ModeSetting mode = add(new ModeSetting("Режим", "mode", "", "Рассвет", "Рассвет", "Сумерки", "Тема"));
     public final SliderSetting density = add(new SliderSetting("Плотность", "density", "", 0.35, 0.05, 0.8, 0.01));
@@ -36,7 +32,6 @@ public final class AtmoDawnFog extends Module {
 
     public AtmoDawnFog() {
         INSTANCE = this;
-        fun.enoughvisuals.port.VisualPortRegistry.atmoDawnFog = ported;
         rainbowBrightness.visibleWhen(rainbow::get);
         rainbowSize.visibleWhen(rainbow::get);
         dawnColor.visibleWhen(() -> mode.is("Рассвет"));
@@ -48,12 +43,10 @@ public final class AtmoDawnFog extends Module {
 
     @Override
     protected void onEnable() {
-        ported.enabled = true;
     }
 
     @Override
     protected void onDisable() {
-        ported.onDisable();
         matricesReady = false;
     }
 
@@ -64,39 +57,16 @@ public final class AtmoDawnFog extends Module {
         matricesReady = true;
     }
 
-    public static void renderInWorld(WorldRenderContext context) {
-        AtmoDawnFog module = active();
-        if (module == null || !matricesReady || context == null || context.camera() == null
-                || mc.world == null || mc.player == null) return;
-        module.syncPortedSettings();
-        float tickDelta = context.tickCounter() == null ? 1.0F : context.tickCounter().getTickDelta(true);
-        Matrix4f position = new Matrix4f(WORLD_POSITION);
-        Matrix4f projection = new Matrix4f(WORLD_PROJECTION);
-        fun.enoughvisuals.port.WorldRenderCapture capture =
-                new fun.enoughvisuals.port.WorldRenderCapture(context.camera(), position, projection);
-        module.ported.onWorldRenderContext(new fun.enoughvisuals.port.WorldRenderContextEvent(
-                mc, mc.gameRenderer, capture, tickDelta));
+    public static void renderInWorld() {
+        // Volumetric atmospheric post-processing awaits a registered 26.3 render-graph node.
     }
 
-    private void syncPortedSettings() {
-        ported.enabled = true;
-        ported.rezhim.value = mode.get();
-        ported.plotnost.invoke(density.get().floatValue());
-        ported.vysotaRasseivaniya.invoke(scatterHeight.get().floatValue());
-        ported.luchiSveta.invoke(godRays.get().floatValue());
-        ported.myagkost.invoke(softness.get().floatValue());
-        ported.raduga.setValue(rainbow.get());
-        ported.yarkostRadugi.invoke(rainbowBrightness.get().floatValue());
-        ported.razmerRadugi.invoke(rainbowSize.get().floatValue());
-        ported.tsvetZari.invoke(new Color(dawnColor.get(), true));
-    }
-
-    public float density() { return MathHelper.clamp(density.get().floatValue(), 0.05F, 0.8F); }
+        public float density() { return Mth.clamp(density.get().floatValue(), 0.05F, 0.8F); }
     public float scatterHeight() { return scatterHeight.get().floatValue(); }
-    public float godRays() { return MathHelper.clamp(godRays.get().floatValue(), 0.0F, 1.0F); }
-    public float softness() { return MathHelper.clamp(softness.get().floatValue(), 0.0F, 1.0F); }
-    public float rainbowBrightness() { return rainbow.get() ? MathHelper.clamp(rainbowBrightness.get().floatValue(), 0.0F, 1.0F) : 0.0F; }
-    public float rainbowSize() { return MathHelper.clamp(rainbowSize.get().floatValue(), 40.0F, 64.0F); }
+    public float godRays() { return Mth.clamp(godRays.get().floatValue(), 0.0F, 1.0F); }
+    public float softness() { return Mth.clamp(softness.get().floatValue(), 0.0F, 1.0F); }
+    public float rainbowBrightness() { return rainbow.get() ? Mth.clamp(rainbowBrightness.get().floatValue(), 0.0F, 1.0F) : 0.0F; }
+    public float rainbowSize() { return Mth.clamp(rainbowSize.get().floatValue(), 40.0F, 64.0F); }
     public float sunPhase() { return mode.is("Сумерки") ? -0.045F : mode.is("Тема") ? 0.13F : 0.11F; }
 
     public float[] palette() {
@@ -124,5 +94,5 @@ public final class AtmoDawnFog extends Module {
     private void mix(int i, float r, float g, float b, float r2, float g2, float b2, float t) {
         put(i, r + (r2 - r) * t, g + (g2 - g) * t, b + (b2 - b) * t);
     }
-    private static float clamp(float value) { return MathHelper.clamp(value, 0.0F, 1.0F); }
+    private static float clamp(float value) { return Mth.clamp(value, 0.0F, 1.0F); }
 }

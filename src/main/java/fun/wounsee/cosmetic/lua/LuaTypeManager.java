@@ -2,6 +2,10 @@ package fun.wounsee.cosmetic.lua;
 
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
+import LuaFunction;
+import LuaString;
+import LuaValue;
+import Varargs;
 import fun.wounsee.cosmetic.lua.docs.FiguraDocsManager;
 import fun.wounsee.cosmetic.lua.docs.LuaTypeDoc;
 import fun.wounsee.cosmetic.utils.TextUtils;

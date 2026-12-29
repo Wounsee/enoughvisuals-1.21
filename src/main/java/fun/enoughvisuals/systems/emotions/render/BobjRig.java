@@ -1,10 +1,10 @@
 package fun.enoughvisuals.systems.emotions.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fun.enoughvisuals.systems.emotions.BobjAnimation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -130,18 +130,42 @@ public final class BobjRig {
     /** Emits the already-evaluated pose into Minecraft's normal entity vertex path. */
     public void render(
             Pose pose,
-            MatrixStack matrices,
+            PoseStack matrices,
             VertexConsumer vertices,
             int light,
             int overlay,
             float alpha
     ) {
-        render(pose, matrices, vertices, light, overlay, alpha, SkinLayerVisibility.ALL);
+        render(pose, matrices.last(), vertices, light, overlay, alpha, SkinLayerVisibility.ALL);
+    }
+
+    /** Emits this pose using the matrix snapshot supplied by Minecraft's deferred submit callback. */
+    public void render(
+            Pose pose,
+            PoseStack.Pose entry,
+            VertexConsumer vertices,
+            int light,
+            int overlay,
+            float alpha
+    ) {
+        render(pose, entry, vertices, light, overlay, alpha, SkinLayerVisibility.ALL);
     }
 
     void render(
             Pose pose,
-            MatrixStack matrices,
+            PoseStack matrices,
+            VertexConsumer vertices,
+            int light,
+            int overlay,
+            float alpha,
+            SkinLayerVisibility visibility
+    ) {
+        render(pose, matrices.last(), vertices, light, overlay, alpha, visibility);
+    }
+
+    void render(
+            Pose pose,
+            PoseStack.Pose entry,
             VertexConsumer vertices,
             int light,
             int overlay,
@@ -155,8 +179,6 @@ public final class BobjRig {
         int alphaByte = Math.round(clamp01(alpha) * 255.0f);
         DeformationScratch scratch = DEFORMATION_SCRATCH.get();
         deform(pose, scratch);
-        MatrixStack.Entry entry = matrices.peek();
-
         for (int triangle = 0; triangle < mesh.skinLayers.length; triangle++) {
             if (!visibility.isVisible(mesh.skinLayers[triangle])) continue;
             int firstVertex = triangle * 3;
@@ -248,7 +270,7 @@ public final class BobjRig {
         }
     }
 
-    private void emitVertex(VertexConsumer vertices, MatrixStack.Entry entry,
+    private void emitVertex(VertexConsumer vertices, PoseStack.Pose entry,
                             float[] positions, float[] normals, Vector3f normal, int vertexIndex,
                             int light, int overlay, int alphaByte) {
         int coordinateOffset = vertexIndex * 3;
@@ -260,16 +282,16 @@ public final class BobjRig {
         if (normal.lengthSquared() > 1.0e-10f) normal.normalize();
         else normal.set(0.0f, -1.0f, 0.0f);
 
-        vertices.vertex(
+        vertices.addVertex(
                         entry,
                         positions[coordinateOffset],
                         MINECRAFT_MODEL_FLOOR_Y - positions[coordinateOffset + 1],
                         -positions[coordinateOffset + 2])
-                .color(255, 255, 255, alphaByte)
-                .texture(mesh.uvs[textureOffset], mesh.uvs[textureOffset + 1])
-                .overlay(overlay)
-                .light(light)
-                .normal(entry, normal.x, normal.y, normal.z);
+                .setColor(255, 255, 255, alphaByte)
+                .setUv(mesh.uvs[textureOffset], mesh.uvs[textureOffset + 1])
+                .setOverlay(overlay)
+                .setLight(light)
+                .setNormal(entry, normal.x, normal.y, normal.z);
     }
 
     DeformedMesh deformForTest(Pose pose) {

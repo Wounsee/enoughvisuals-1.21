@@ -1,7 +1,5 @@
 package fun.enoughvisuals.utils.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.hud.HudElement;
 import org.lwjgl.opengl.GL11;
 
@@ -36,8 +34,8 @@ public class StencilUtil {
     }
 
     public static void enableScissor(float x, float y, float width, float height) {
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-        float scale = (float) mc.getWindow().getScaleFactor();
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        float scale = (float) mc.getWindow().getGuiScale();
         float hudScale = HudElement.activeScissorScale();
         x = localOriginX + (x - localOriginX) * localScale;
         y = localOriginY + (y - localOriginY) * localScale;
@@ -49,7 +47,7 @@ public class StencilUtil {
         height *= hudScale;
 
         int sx = (int) (x * scale);
-        int sy = (int) (mc.getWindow().getFramebufferHeight() - (y + height) * scale);
+        int sy = (int) (mc.getWindow().getHeight() - (y + height) * scale);
         int sw = (int) (width * scale);
         int sh = (int) (height * scale);
 
@@ -68,41 +66,41 @@ public class StencilUtil {
 
         scissorStack.push(new float[]{sx, sy, sw, sh});
 
-        GlStateManager._enableScissorTest();
-        GlStateManager._scissorBox(sx, sy, sw, sh);
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(sx, sy, sw, sh);
     }
 
     public static void disableScissor() {
         if (scissorStack.isEmpty()) {
-            GlStateManager._disableScissorTest();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
             return;
         }
 
         scissorStack.pop();
 
         if (scissorStack.isEmpty()) {
-            GlStateManager._disableScissorTest();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
         } else {
             float[] parent = scissorStack.peek();
-            GlStateManager._enableScissorTest();
-            GlStateManager._scissorBox((int) parent[0], (int) parent[1],
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor((int) parent[0], (int) parent[1],
                     (int) parent[2], (int) parent[3]);
         }
     }
 
     public static void resetScissors() {
         scissorStack.clear();
-        GlStateManager._disableScissorTest();
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
 
     public static void reapplyScissor() {
         if (scissorStack.isEmpty()) {
-            GlStateManager._disableScissorTest();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
             return;
         }
         float[] current = scissorStack.peek();
-        GlStateManager._enableScissorTest();
-        GlStateManager._scissorBox((int) current[0], (int) current[1],
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor((int) current[0], (int) current[1],
                 (int) current[2], (int) current[3]);
     }
 
@@ -112,13 +110,12 @@ public class StencilUtil {
         GL11.glStencilMask(0xFF);
         GL11.glStencilFunc(GL11.GL_ALWAYS, 1, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
-        GlStateManager._colorMask(true, true, true, true);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableBlend();
-        RenderSystem.disableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableDepthTest();
+        GL11.glColorMask(true, true, true, true);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glDepthMask(true);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
     }
 
     public static void beginStencil() {
@@ -127,11 +124,11 @@ public class StencilUtil {
         GL11.glStencilMask(0xFF);
         GL11.glStencilFunc(GL11.GL_ALWAYS, 1, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
-        GlStateManager._colorMask(false, false, false, false);
+        GL11.glColorMask(false, false, false, false);
     }
 
     public static void applyStencil() {
-        GlStateManager._colorMask(true, true, true, true);
+        GL11.glColorMask(true, true, true, true);
         GL11.glStencilMask(0x00);
         GL11.glStencilFunc(GL11.GL_EQUAL, 1, 0xFF);
     }
@@ -141,6 +138,6 @@ public class StencilUtil {
         GL11.glStencilMask(0xFF);
         GL11.glStencilFunc(GL11.GL_ALWAYS, 1, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
-        GlStateManager._colorMask(true, true, true, true);
+        GL11.glColorMask(true, true, true, true);
     }
 }

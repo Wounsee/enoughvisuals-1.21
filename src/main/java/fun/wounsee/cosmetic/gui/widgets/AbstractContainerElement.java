@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import NarrationPriority;
 import fun.wounsee.cosmetic.utils.ui.UIHelper;
 
 import java.util.ArrayList;

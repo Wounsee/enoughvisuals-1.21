@@ -4,17 +4,16 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.StringSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 
 @Register(name = "Name Protect", id = "name_protect", description = "Скрывает ник", category = Category.UTILS)
 public class NameProtect extends Module {
@@ -57,7 +56,7 @@ public class NameProtect extends Module {
         return result;
     }
 
-    public static Text protect(Text text) {
+    public static Component protect(Component text) {
         if (!isActive() && !StreamerMode.isActive()) return text;
         text = StreamerMode.filter(text);
         if (!isActive() || text == null) return text;
@@ -67,14 +66,14 @@ public class NameProtect extends Module {
         return toMutableText(replaced.chars);
     }
 
-    public static OrderedText protect(OrderedText orderedText) {
+    public static FormattedCharSequence protect(FormattedCharSequence orderedText) {
         if (!isActive() && !StreamerMode.isActive()) return orderedText;
         orderedText = StreamerMode.filter(orderedText);
         if (!isActive() || orderedText == null) return orderedText;
         List<StyledChar> chars = fromOrderedText(orderedText);
         ReplaceResult replaced = replaceInStyled(chars);
         if (!replaced.changed) return orderedText;
-        return toMutableText(replaced.chars).asOrderedText();
+        return toMutableText(replaced.chars).getVisualOrderText();
     }
 
     private static String cachedNamesKey;
@@ -95,12 +94,12 @@ public class NameProtect extends Module {
      * drawn string; the set and its compiled patterns are rebuilt only then.
      */
     private static Set<String> collectOwnNames() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc == null) return Set.of();
         String key;
         try {
-            key = (mc.getSession() == null ? "" : mc.getSession().getUsername()) + '|'
-                    + (mc.player == null ? "" : mc.player.getGameProfile().getName() + '|'
+            key = (mc.getUser() == null ? "" : mc.getUser().getName()) + '|'
+                    + (mc.player == null ? "" : mc.player.getGameProfile().name() + '|'
                     + mc.player.getName().getString());
         } catch (Exception ignored) {
             key = null;
@@ -110,8 +109,8 @@ public class NameProtect extends Module {
         Set<String> names = new LinkedHashSet<>();
 
         try {
-            if (mc.getSession() != null && mc.getSession().getUsername() != null) {
-                names.add(mc.getSession().getUsername());
+            if (mc.getUser() != null && mc.getUser().getName() != null) {
+                names.add(mc.getUser().getName());
             }
         } catch (Exception ignored) {
         }
@@ -122,8 +121,8 @@ public class NameProtect extends Module {
             } catch (Exception ignored) {
             }
             try {
-                if (mc.player.getGameProfile() != null && mc.player.getGameProfile().getName() != null) {
-                    names.add(mc.player.getGameProfile().getName());
+                if (mc.player.getGameProfile() != null && mc.player.getGameProfile().name() != null) {
+                    names.add(mc.player.getGameProfile().name());
                 }
             } catch (Exception ignored) {
             }
@@ -149,7 +148,7 @@ public class NameProtect extends Module {
         return cachedNames;
     }
 
-    private static List<StyledChar> fromText(Text text) {
+    private static List<StyledChar> fromText(Component text) {
         List<StyledChar> out = new ArrayList<>();
         text.visit((style, string) -> {
             appendStyledString(out, string, style);
@@ -158,7 +157,7 @@ public class NameProtect extends Module {
         return out;
     }
 
-    private static List<StyledChar> fromOrderedText(OrderedText orderedText) {
+    private static List<StyledChar> fromOrderedText(FormattedCharSequence orderedText) {
         List<StyledChar> out = new ArrayList<>();
         orderedText.accept((index, style, codePoint) -> {
             char[] chars = Character.toChars(codePoint);
@@ -234,8 +233,8 @@ public class NameProtect extends Module {
         return true;
     }
 
-    private static MutableText toMutableText(List<StyledChar> chars) {
-        MutableText out = Text.empty();
+    private static MutableComponent toMutableText(List<StyledChar> chars) {
+        MutableComponent out = Component.empty();
         if (chars.isEmpty()) return out;
 
         Style currentStyle = chars.get(0).style;
@@ -243,7 +242,7 @@ public class NameProtect extends Module {
 
         for (StyledChar ch : chars) {
             if (!ch.style.equals(currentStyle)) {
-                out.append(Text.literal(segment.toString()).setStyle(currentStyle));
+                out.append(Component.literal(segment.toString()).setStyle(currentStyle));
                 segment.setLength(0);
                 currentStyle = ch.style;
             }
@@ -251,7 +250,7 @@ public class NameProtect extends Module {
         }
 
         if (segment.length() > 0) {
-            out.append(Text.literal(segment.toString()).setStyle(currentStyle));
+            out.append(Component.literal(segment.toString()).setStyle(currentStyle));
         }
 
         return out;

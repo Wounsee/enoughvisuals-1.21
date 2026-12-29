@@ -9,13 +9,12 @@ import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.render.SkyBoxRenderer;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 @Register(name = "Shader Sky", id = "skybox", description = "Шейдерное процедурное небо", category = Category.VISUAL)
 public class SkyBox extends Module {
 
     public static SkyBox INSTANCE;
-    private static boolean eventRegistered;
 
     public final ModeSetting mode = add(new ModeSetting(
             "Режим",
@@ -107,10 +106,9 @@ public class SkyBox extends Module {
         INSTANCE = this;
         stars.visibleWhen(this::isProceduralSky);
 
-        if (!eventRegistered) {
-            WorldRenderEvents.BEFORE_ENTITIES.register(SkyBoxRenderer::drawOverlay);
-            eventRegistered = true;
-        }
+        // Disabled on Minecraft 26.3: SkyBoxRenderer uses an immediate raw-GL
+        // fullscreen pass which can overwrite the deferred world framebuffer.
+        // Vanilla sky remains visible until a RenderPearl replacement exists.
     }
 
     public boolean isProceduralSky() {

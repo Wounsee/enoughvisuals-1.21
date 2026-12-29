@@ -1,27 +1,25 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderPhase;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
+/**
+ * The old custom GLSL render layer was tied to the immediate 1.21 pipeline.
+ * Use the deferred entity-translucent pipeline and the existing radial texture
+ * while a dedicated 26.3 RenderPearl shader is being implemented.
+ */
 public final class JumpCircleRenderLayer {
-   private static final ShaderProgramKey SHADER_KEY = new ShaderProgramKey(
-      Identifier.of("enoughfx", "core/jump_circle"), VertexFormats.POSITION_TEXTURE_COLOR_NORMAL, Defines.EMPTY
-   );
-   private static final RenderPhase.ShaderProgram PROGRAM = new RenderPhase.ShaderProgram(SHADER_KEY);
-   private static final RenderLayer RENDER_LAYER = RenderLayer.of(
-      "ported/jump_circle_lens", VertexFormats.POSITION_TEXTURE_COLOR_NORMAL, VertexFormat.DrawMode.QUADS,
-      262144, false, true, RenderLayer.MultiPhaseParameters.builder()
-         .program(PROGRAM).transparency(RenderPhase.ADDITIVE_TRANSPARENCY)
-         .cull(RenderPhase.DISABLE_CULLING).depthTest(RenderPhase.LEQUAL_DEPTH_TEST)
-         .writeMaskState(RenderPhase.COLOR_MASK).build(false)
-   );
+   private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(
+      "enoughfx", "textures/world/jump.png");
+   private static final RenderType RENDER_LAYER = RenderTypes.entityTranslucent(TEXTURE, false);
+
    private JumpCircleRenderLayer() { }
-   public static void invoke() { if (RENDER_LAYER == null) throw new IllegalStateException("JumpCircle shader registry failed"); }
-   public static RenderLayer getRENDER_LAYER() { return RENDER_LAYER; }
-   public static RenderLayer getRENDER_LAYER2() { return RENDER_LAYER; }
+
+   public static void invoke() {
+      if (RENDER_LAYER == null) throw new IllegalStateException("JumpCircle pipeline failed");
+   }
+
+   public static RenderType getRENDER_LAYER() { return RENDER_LAYER; }
+   public static RenderType getRENDER_LAYER2() { return RENDER_LAYER; }
 }

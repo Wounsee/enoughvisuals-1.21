@@ -1,34 +1,24 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.Window;
+import net.minecraft.client.Minecraft;
 
+/**
+ * Compatibility holder for the old 1.21 immediate world buffer.
+ * World effects now submit immutable geometry through SubmitNodeCollector.
+ */
 public final class WorldRenderBuffer {
-   private static final int INT_VALUE = 262144;
-   private static final BufferAllocator BUFFER_ALLOCATOR = new BufferAllocator(262144);
-   private static final Immediate IMMEDIATE = VertexConsumerProvider.immediate(BUFFER_ALLOCATOR);
+    private WorldRenderBuffer() {
+    }
 
-   private WorldRenderBuffer() {
-   }
+    public static boolean check(Minecraft minecraft) {
+        return minecraft != null
+                && minecraft.getWindow() != null
+                && minecraft.getWindow().getWidth() > 0 && minecraft.getWindow().getHeight() > 0
+                && minecraft.getWindow().getWidth() > 0
+                && minecraft.getWindow().getHeight() > 0;
+    }
 
-   public static Immediate getIMMEDIATE() {
-      return IMMEDIATE;
-   }
-
-   public static boolean check(MinecraftClient minecraftClient) {
-      if (minecraftClient != null && minecraftClient.getWindow() != null) {
-         Window window = minecraftClient.getWindow();
-         return !window.hasZeroWidthOrHeight() && window.getFramebufferWidth() > 0 && window.getFramebufferHeight() > 0;
-      } else {
-         return false;
-      }
-   }
-
-   public static void invoke() {
-      IMMEDIATE.draw();
-      BUFFER_ALLOCATOR.clear();
-   }
+    /** Deferred submissions are flushed by the engine, not this compatibility class. */
+    public static void invoke() {
+    }
 }

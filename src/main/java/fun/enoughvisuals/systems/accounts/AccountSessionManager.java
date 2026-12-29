@@ -2,24 +2,23 @@ package fun.enoughvisuals.systems.accounts;
 
 import fun.enoughvisuals.mixins.accessors.MinecraftClientAccessor;
 import fun.enoughvisuals.systems.network.RemoteConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.session.ProfileKeys;
-import net.minecraft.client.session.Session;
-
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
+import net.minecraft.client.multiplayer.ProfileKeyPairManager;
 
 public final class AccountSessionManager {
-    private static Session originalSession;
-    private static ProfileKeys originalProfileKeys;
+    private static User originalSession;
+    private static ProfileKeyPairManager originalProfileKeys;
 
     private AccountSessionManager() {
     }
 
     public static void switchTo(AccountProfile profile) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null || profile == null) return;
 
         captureOriginal(client);
@@ -29,15 +28,14 @@ public final class AccountSessionManager {
             return;
         }
 
-        Session session = new Session(
+        User session = new User(
                 profile.name(),
                 profile.uuid(),
                 "",
                 Optional.empty(),
-                Optional.empty(),
-                Session.AccountType.LEGACY
+                Optional.empty()
         );
-        apply(client, session, ProfileKeys.MISSING);
+        apply(client, session, ProfileKeyPairManager.EMPTY_KEY_MANAGER);
         AccountRepository.saveSelected(profile.name());
     }
 
@@ -59,23 +57,23 @@ public final class AccountSessionManager {
         return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void captureOriginal(MinecraftClient client) {
+    private static void captureOriginal(Minecraft client) {
         if (originalSession != null) return;
-        originalSession = client.getSession();
-        originalProfileKeys = client.getProfileKeys();
+        originalSession = client.getUser();
+        originalProfileKeys = client.getProfileKeyPairManager();
     }
 
     private static boolean isOriginal(AccountProfile profile) {
         return originalSession != null
-                && originalSession.getUsername().equalsIgnoreCase(profile.name())
-                && originalSession.getUuidOrNull() != null
-                && originalSession.getUuidOrNull().equals(profile.uuid());
+                && originalSession.getName().equalsIgnoreCase(profile.name())
+                && originalSession.getProfileId() != null
+                && originalSession.getProfileId().equals(profile.uuid());
     }
 
-    private static void apply(MinecraftClient client, Session session, ProfileKeys profileKeys) {
+    private static void apply(Minecraft client, User session, ProfileKeyPairManager profileKeys) {
         MinecraftClientAccessor accessor = (MinecraftClientAccessor) client;
         accessor.enough$setSession(session);
-        accessor.enough$setProfileKeys(profileKeys == null ? ProfileKeys.MISSING : profileKeys);
+        accessor.enough$setProfileKeys(profileKeys == null ? ProfileKeyPairManager.EMPTY_KEY_MANAGER : profileKeys);
         RemoteConfig.getInstance().requestImmediateSync();
     }
 }

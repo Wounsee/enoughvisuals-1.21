@@ -1,9 +1,8 @@
 package fun.enoughvisuals.systems.cosmetic.pulse;
 
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-
 import java.lang.reflect.Field;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -205,42 +204,24 @@ public final class PulseCosmeticBridge {
         return entry == null ? 1 : (int) callUnchecked(entry, "textureHeight");
     }
 
-    public static boolean render(int id, MatrixStack matrices, VertexConsumerProvider providers,
+    /**
+     * Rendering is reimplemented by PulseEmotionRenderer on 26.3. These legacy
+     * cosmetic hooks remain as explicit false-returning compatibility methods.
+     */
+    public static boolean render(int id, PoseStack matrices, SubmitNodeCollector collector,
                                  int light, float timeSeconds) {
-        return renderWith("render", id, matrices, providers, light,
-                false, false, false, false, timeSeconds);
+        return false;
     }
 
-    public static boolean renderPet(int id, MatrixStack matrices, VertexConsumerProvider providers,
-                                    int light, float timeSeconds) {
-        return renderWith("renderPet", id, matrices, providers, light,
-                false, false, false, false, timeSeconds);
+    public static boolean renderPet(int id, PoseStack matrices, SubmitNodeCollector collector,
+                                     int light, float timeSeconds) {
+        return false;
     }
 
-    public static boolean renderPet(int id, MatrixStack matrices, VertexConsumerProvider providers,
+    public static boolean renderPet(int id, PoseStack matrices, SubmitNodeCollector collector,
                                     int light, boolean gliding, boolean swimming, boolean sneaking,
                                     boolean moving, float timeSeconds) {
-        return renderWith("renderPet", id, matrices, providers, light,
-                gliding, swimming, sneaking, moving, timeSeconds);
-    }
-
-    private static boolean renderWith(String methodName, int id, MatrixStack matrices,
-                                      VertexConsumerProvider providers, int light, boolean gliding,
-                                      boolean swimming, boolean sneaking, boolean moving,
-                                      float timeSeconds) {
-        Object entry = entry(id);
-        if (entry == null) return false;
-        try {
-            Class<?> renderer = Class.forName("dev.pulse.cosmetics.pulserender.PulseGeoRenderer");
-            for (Method method : renderer.getMethods()) {
-                if (!method.getName().equals(methodName) || method.getParameterCount() != 9) continue;
-                return (boolean) method.invoke(null, entry, matrices, providers, light,
-                        gliding, swimming, sneaking, moving, timeSeconds);
-            }
-            return false;
-        } catch (ReflectiveOperationException exception) {
-            throw failure("render cosmetic", exception);
-        }
+        return false;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

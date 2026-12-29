@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.StringSetting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
 
 @Register(name = "AutoRespawn", id = "auto_respawn", description = "", category = Category.UTILS)
 public class AutoRespawn extends Module {
@@ -23,9 +23,9 @@ public class AutoRespawn extends Module {
             return;
         }
 
-        if ((mc.currentScreen instanceof DeathScreen || !mc.player.isAlive()) && !respawned) {
-            mc.player.requestRespawn();
-            if (closeScreen.get()) mc.setScreen(null);
+        if ((mc.gui.screen() instanceof DeathScreen || !mc.player.isAlive()) && !respawned) {
+            mc.player.respawn();
+            if (closeScreen.get()) mc.gui.setScreen(null);
             if (commandEnabled.get()) ClientActionUtil.sendCommand(command.get());
             respawned = true;
         }

@@ -2,14 +2,15 @@ package fun.enoughvisuals.systems.modules.modules.utils;
 
 import fun.enoughvisuals.systems.friends.FriendRepo;
 import fun.enoughvisuals.systems.modules.Module;
+import fun.enoughvisuals.utils.system.MouseButtonState;
+import com.mojang.blaze3d.platform.InputConstants;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BindSetting;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.EntityHitResult;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
 
 @Register(
         name = "Click Friend",
@@ -23,20 +24,19 @@ public class ClickFriend extends Module {
             "Кнопка",
             "button",
             "Кнопка добавления или удаления друга",
-            BindKeyUtil.mouseButtonToCode(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)
+            BindKeyUtil.mouseButtonToCode(InputConstants.MOUSE_BUTTON_MIDDLE)
     ));
 
     private boolean bindPressed;
 
     @Override
     public void onTick() {
-        if (!isInGame() || mc.currentScreen != null) {
+        if (!isInGame() || mc.gui.screen() != null) {
             bindPressed = false;
             return;
         }
 
-        long window = mc.getWindow().getHandle();
-        boolean pressed = isBindPressed(window);
+        boolean pressed = isBindPressed();
         if (!pressed) {
             bindPressed = false;
             return;
@@ -48,12 +48,12 @@ public class ClickFriend extends Module {
 
         bindPressed = true;
 
-        if (!(mc.crosshairTarget instanceof EntityHitResult hitResult)) {
+        if (!(mc.hitResult instanceof EntityHitResult hitResult)) {
             return;
         }
 
         Entity entity = hitResult.getEntity();
-        if (!(entity instanceof PlayerEntity playerEntity)) {
+        if (!(entity instanceof Player playerEntity)) {
             return;
         }
 
@@ -64,16 +64,16 @@ public class ClickFriend extends Module {
         FriendRepo.toggleFriend(playerEntity.getName().getString());
     }
 
-    private boolean isBindPressed(long window) {
+    private boolean isBindPressed() {
         if (!button.isBound()) {
             return false;
         }
 
         int bindCode = button.get();
         if (bindCode >= 1000) {
-            return GLFW.glfwGetMouseButton(window, bindCode - 1000) == GLFW.GLFW_PRESS;
+            return MouseButtonState.isMouseButtonDown(bindCode - 1000);
         }
 
-        return GLFW.glfwGetKey(window, bindCode) == GLFW.GLFW_PRESS;
+        return InputConstants.isKeyDown(bindCode);
     }
 }

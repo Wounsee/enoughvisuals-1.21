@@ -5,10 +5,6 @@ import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.StencilUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,6 +13,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.cursor.CursorType;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import net.minecraft.resources.Identifier;
 
 public class DragAndDrop {
 
@@ -32,7 +33,7 @@ public class DragAndDrop {
             this.id = id;
             this.displayName = displayName;
             this.icon = iconFile != null
-                    ? Identifier.of("enough", "icons/hud/" + iconFile)
+                    ? Identifier.fromNamespaceAndPath("enough", "icons/hud/" + iconFile)
                     : null;
             this.factory = factory;
         }
@@ -160,7 +161,7 @@ public class DragAndDrop {
         Grid.clear();
     }
 
-    public void renderAll(DrawContext ctx, float delta) {
+    public void renderAll(GuiGraphicsExtractor ctx, float delta) {
         syncViewport();
         long now = System.currentTimeMillis();
         HudElement targetHud = null;
@@ -182,7 +183,7 @@ public class DragAndDrop {
         renderElement(ctx, delta, targetHud);
     }
 
-    private void renderElement(DrawContext ctx, float delta, HudElement element) {
+    private void renderElement(GuiGraphicsExtractor ctx, float delta, HudElement element) {
         if (element == null) return;
         if (element == dragging) {
             float follow = RenderUtil.getFrameDelta();
@@ -201,10 +202,10 @@ public class DragAndDrop {
         }
     }
 
-    public void renderHoverOverlay(DrawContext ctx, int mx, int my, float delta) {
+    public void renderHoverOverlay(GuiGraphicsExtractor ctx, int mx, int my, float delta) {
         boolean hasHover = hovered != null && !isDragging() && !ContextMenu.isVisible();
         hoverAnim = RenderUtil.animate(hoverAnim, hasHover ? 1f : 0f, 0.24f, RenderUtil.getFrameDelta());
-        applyHoverCursor(hasHover);
+        applyHoverCursor(ctx, hasHover);
 
         if (hoverAnim <= 0.02f || hovered == null) {
             return;
@@ -217,13 +218,13 @@ public class DragAndDrop {
         float a = RenderUtil.easeOutQuad(hoverAnim);
 
         float hudScale = HudElement.hudScale();
-        ctx.getMatrices().push();
-        ctx.getMatrices().scale(hudScale, hudScale, 1f);
+        ctx.pose().pushMatrix();
+        ctx.pose().scale(hudScale, hudScale);
         RenderUtil.drawRoundedOutline(ctx, x, y, w, h, 9f, 1f,
                 RenderUtil.withAlpha(0xFFFFFF, a * 0.40f));
         RenderUtil.drawRoundedOutline(ctx, x + 0.5f, y + 0.5f, w - 1f, h - 1f, 8.5f, 0.6f,
                 RenderUtil.withAlpha(CustomTheme.hudAccent(), a * 0.26f));
-        ctx.getMatrices().pop();
+        ctx.pose().popMatrix();
     }
 
     public HudElement getHovered() {
@@ -255,25 +256,10 @@ public class DragAndDrop {
         }
     }
 
-    private void applyHoverCursor(boolean hover) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.getWindow() == null) return;
-
-        long window = client.getWindow().getHandle();
-        if (window == 0L) return;
-
-        if (hover) {
-            if (!handCursorApplied) {
-                if (handCursorHandle == 0L) {
-                    handCursorHandle = GLFW.glfwCreateStandardCursor(GLFW.GLFW_HAND_CURSOR);
-                }
-                GLFW.glfwSetCursor(window, handCursorHandle);
-                handCursorApplied = true;
-            }
-        } else if (handCursorApplied) {
-            GLFW.glfwSetCursor(window, 0L);
-            handCursorApplied = false;
-        }
+    private void applyHoverCursor(GuiGraphicsExtractor context, boolean hover) {
+        if (context == null) return;
+        context.requestCursor(hover ? CursorTypes.POINTING_HAND : CursorType.DEFAULT);
+        handCursorApplied = hover;
     }
 
     public boolean startDrag(float mx, float my) {
@@ -329,12 +315,7 @@ public class DragAndDrop {
     }
 
     public void resetCursor() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.getWindow() == null) return;
-        long window = client.getWindow().getHandle();
-        if (window != 0L) {
-            GLFW.glfwSetCursor(window, 0L);
-        }
+        // Cursor selection is transient in 26.3 and defaults each extraction frame.
         handCursorApplied = false;
     }
 
@@ -345,7 +326,7 @@ public class DragAndDrop {
     }
 
     private void clampToScreen(HudElement element) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.getWindow() == null) {
             return;
         }
@@ -362,7 +343,7 @@ public class DragAndDrop {
      * scale cannot inflate the HUD.
      */
     private void syncViewport() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null || client.getWindow() == null) return;
 
         float nextWidth = HudElement.hudScreenWidth();
@@ -398,7 +379,7 @@ public class DragAndDrop {
     }
 
     private void clampTargetsToScreen(HudElement element) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.getWindow() == null) {
             return;
         }

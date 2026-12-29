@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.clickgui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.Info;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.Module;
@@ -26,10 +25,10 @@ import fun.enoughvisuals.utils.render.images.Draw;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,6 +37,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class MenuScreen extends Screen {
     public static final int DEFAULT_ACCENT = 0xFF7F94DD;
@@ -152,7 +154,7 @@ public class MenuScreen extends Screen {
     }
 
     public MenuScreen(IntegratedToolPage.Type initialTool) {
-        super(Text.literal("Enough Visuals"));
+        super(Component.literal("Enough Visuals"));
         IntegratedToolPage.Type allowedInitial =
                 initialTool != null && isToolVisible(initialTool) ? initialTool : null;
         if (categories.length == 0 && allowedInitial == null) {
@@ -262,7 +264,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
@@ -272,7 +274,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     private void updateLayout() {
@@ -352,8 +354,8 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        if (client == null || client.world == null) RenderUtil.beginFrame();
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        if (minecraft == null || minecraft.level == null) RenderUtil.beginFrame();
         StencilUtil.resetRenderState();
         syncTheme();
         updateLayout();
@@ -362,16 +364,11 @@ public class MenuScreen extends Screen {
 
         GlassUtil.BLUR_OFFSET = CustomTheme.clickGuiBlurLevel();
         if (CustomTheme.clickGuiBlurEnabled()) GlassUtil.beginFrame(); else GlassUtil.skipFrame();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
         long now = System.currentTimeMillis();
         if (closing && now - closeStart >= CLOSE_MS + 35L) {
             StencilUtil.resetRenderState();
-            if (client != null && client.currentScreen == this) client.setScreen(null);
-            RenderSystem.depthMask(true);
+            if (minecraft != null && minecraft.gui.screen() == this) minecraft.gui.setScreen(null);
             StencilUtil.resetRenderState();
             return;
         }
@@ -391,22 +388,22 @@ public class MenuScreen extends Screen {
         scrollbarAlpha = RenderUtil.animate(scrollbarAlpha, scrolling || maxScroll > 0.5f ? 1f : 0f, 0.18f, frame);
         hoverDescription = null;
 
-        context.getMatrices().push();
-        context.getMatrices().scale(fixedScreenScale, fixedScreenScale, 1f);
+        context.pose().pushMatrix();
+        context.pose().scale(fixedScreenScale, fixedScreenScale);
         float previousScissorScale = HudElement.setActiveScissorScale(fixedScreenScale);
         float centerX = windowX + windowW * 0.5f;
         float centerY = windowY + windowH * 0.5f;
         try {
             float[] previousScissorTransform = StencilUtil.setLocalScissorTransform(windowScale, centerX, centerY);
             try {
-                context.getMatrices().push();
+                context.pose().pushMatrix();
                 try {
-                    context.getMatrices().translate(centerX, centerY, 0f);
-                    context.getMatrices().scale(windowScale, windowScale, 1f);
-                    context.getMatrices().translate(-centerX, -centerY, 0f);
+                    context.pose().translate(centerX, centerY);
+                    context.pose().scale(windowScale, windowScale);
+                    context.pose().translate(-centerX, -centerY);
                     renderWindow(context, mx, my, alpha, now);
                 } finally {
-                    context.getMatrices().pop();
+                    context.pose().popMatrix();
                 }
             } finally {
                 StencilUtil.restoreLocalScissorTransform(previousScissorTransform);
@@ -419,20 +416,18 @@ public class MenuScreen extends Screen {
             }
         } finally {
             HudElement.setActiveScissorScale(previousScissorScale);
-            context.getMatrices().pop();
+            context.pose().popMatrix();
         }
 
-        RenderSystem.depthMask(true);
         StencilUtil.resetRenderState();
         MouseParticles.renderScreen(context, mouseX, mouseY, delta);
     }
 
-    private void renderWindow(DrawContext context, int mx, int my, float alpha, long now) {
+    private void renderWindow(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         RenderUtil.drawShadow(context, windowX, windowY, windowW, windowH, WINDOW_RADIUS * scale, 15f * scale,
                 RenderUtil.withAlpha(0x050309, 0.50f * alpha));
         GlassUtil.drawGlassPanel(context, windowX, windowY, windowW, windowH, WINDOW_RADIUS * scale,
                 WINDOW_BG & 0x00FFFFFF, PANEL_TINT_ALPHA * alpha, alpha * alpha);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         renderSidebar(context, mx, my, alpha, now);
         renderHeader(context, mx, my, alpha, now);
         updateContentTransition(now);
@@ -447,13 +442,13 @@ public class MenuScreen extends Screen {
             transitionAlpha = RenderUtil.easeOutCubic(p);
             transitionOffset = (1f - RenderUtil.easeOutQuart(p)) * 11f * scale * contentTransitionDirection;
         }
-        context.getMatrices().push();
-        context.getMatrices().translate(transitionOffset, 0f, 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(transitionOffset, 0f);
         renderContent(context, mx, my, alpha * transitionAlpha, now);
-        context.getMatrices().pop();
+        context.pose().popMatrix();
     }
 
-    private void renderSidebar(DrawContext context, int mx, int my, float alpha, long now) {
+    private void renderSidebar(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         float sw = SIDEBAR_W * scale;
         StencilUtil.enableScissor(windowX, windowY, sw, windowH);
         GlassUtil.drawGlassPanel(context, windowX, windowY + 0.5f * scale, sw + WINDOW_RADIUS * scale, windowH - scale,
@@ -520,7 +515,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void renderSidebarAction(DrawContext context, int mx, int my, int hoverIndex, float y,
+    private void renderSidebarAction(GuiGraphicsExtractor context, int mx, int my, int hoverIndex, float y,
                                      String icon, String name, FontWeight iconWeight, boolean active, float alpha) {
         float rowH = NAV_TOOL_ROW_H * scale;
         float sw = SIDEBAR_W * scale;
@@ -536,7 +531,7 @@ public class MenuScreen extends Screen {
                         RenderUtil.withAlpha(TEXT_WHITE, alpha), Math.max(navHover[hoverIndex], active ? 1f : 0f)), FontWeight.SEMIBOLD);
     }
 
-    private void renderHeader(DrawContext context, int mx, int my, float alpha, long now) {
+    private void renderHeader(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         float x = mainX();
         float w = mainW();
         float h = HEADER_H * scale;
@@ -605,7 +600,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void renderContent(DrawContext context, int mx, int my, float alpha, long now) {
+    private void renderContent(GuiGraphicsExtractor context, int mx, int my, float alpha, long now) {
         float x = contentX();
         float y = contentY();
         float w = contentW();
@@ -619,8 +614,7 @@ public class MenuScreen extends Screen {
         float colW = colWidth();
         float[] colY = {0f, 0f};
 
-        context.draw();
-        StencilUtil.enableScissor(x - 2f * scale, y - 3f * scale, w + 4f * scale, h + 6f * scale);
+                StencilUtil.enableScissor(x - 2f * scale, y - 3f * scale, w + 4f * scale, h + 6f * scale);
         for (ModuleCard card : cards) {
             int column = card.column;
             float cardX = x + column * (colW + GAP * scale);
@@ -634,8 +628,7 @@ public class MenuScreen extends Screen {
             }
             card.render(context, scale, mx, my, alpha, now);
         }
-        context.draw();
-        StencilUtil.disableScissor();
+                StencilUtil.disableScissor();
 
         float tallest = Math.max(colY[0], colY[1]);
         maxScroll = Math.max(0f, tallest - h - GAP * scale + 3f * scale);
@@ -654,7 +647,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private void renderHint(DrawContext context, float alpha, long now) {
+    private void renderHint(GuiGraphicsExtractor context, float alpha, long now) {
         String desired = null;
         boolean binding = bindingModule != null || bindingSetting != null;
         if (binding) {
@@ -683,7 +676,6 @@ public class MenuScreen extends Screen {
         float py = windowY + windowH + 7f * scale + (1f - eased) * 8f * scale;
         float a = alpha * eased;
         GlassUtil.drawGlassPanel(context, px, py, pw, ph, ph * 0.5f, WINDOW_BG & 0xFFFFFF, 0.88f * a, a * a);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         draw = CustomFontRenderer.trimToWidth(draw, pw - 12f * scale, size, FontWeight.REGULAR);
         CustomFontRenderer.drawCenteredText(context, draw, px + pw * 0.5f, py + (ph - size) * 0.5f,
                 size, RenderUtil.withAlpha(TEXT_WHITE, a), FontWeight.REGULAR);
@@ -911,7 +903,8 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
         if (bindingModule != null) {
             bindingModule.setKeyBind(isUnbindKey(key) ? BindKeyUtil.NONE : key);
             bindingModule = null;
@@ -924,12 +917,12 @@ public class MenuScreen extends Screen {
             EnoughSoundPlayer.playScroll();
             return true;
         }
-        if (hasControlDown() && key == GLFW.GLFW_KEY_F) {
+        if (event.hasControlDown() && key == InputConstants.KEY_F) {
             searchActive = true;
             return true;
         }
         if (searchActive) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 searchActive = false;
                 if (!searchQuery.isEmpty()) {
                     searchQuery = "";
@@ -937,11 +930,11 @@ public class MenuScreen extends Screen {
                 }
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN) {
                 focusSearchResult();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (!searchQuery.isEmpty()) {
                     searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
                     typedCharIndex = -1;
@@ -951,21 +944,22 @@ public class MenuScreen extends Screen {
                 return true;
             }
         }
-        if (picker != null && !picker.isClosing() && key == GLFW.GLFW_KEY_ESCAPE) {
+        if (picker != null && !picker.isClosing() && key == InputConstants.KEY_ESCAPE) {
             picker.close();
             return true;
         }
         if (activeTool != null && toolPage.keyPressed(key)) return true;
         if (focusedCard != null && focusedCard.keyPressed(key)) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             startClosing();
             return true;
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
+        char chr = (char) event.codepoint();
         if (searchActive) {
             if (!Character.isISOControl(chr) && searchQuery.length() < 40) {
                 typedCharIndex = searchQuery.length();
@@ -979,11 +973,14 @@ public class MenuScreen extends Screen {
         if (!canInteract()) return true;
         if (activeTool != null && toolPage.charTyped(chr)) return true;
         if (focusedCard != null && focusedCard.charTyped(chr)) return true;
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
         if (bindingModule != null) {
@@ -1000,13 +997,13 @@ public class MenuScreen extends Screen {
         }
         if (!canInteract()) return true;
         if (picker != null && !picker.isClosing()) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 picker.close();
                 return true;
             }
             if (picker.mouseClicked(mx, my, button)) return true;
             picker.close();
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) return true;
         }
 
         float sw = SIDEBAR_W * scale;
@@ -1063,11 +1060,14 @@ public class MenuScreen extends Screen {
             setFocusedCard(null);
             toolPage.clearFocus();
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
         if (picker != null) picker.mouseReleased();
@@ -1076,11 +1076,14 @@ public class MenuScreen extends Screen {
             dragCard = null;
         }
         if (activeTool != null && toolPage.mouseReleased(button)) return true;
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!canInteract()) return true;
         float mx = ScreenScaleUtil.screenToVirtual(mouseX);
         float my = ScreenScaleUtil.screenToVirtual(mouseY);
@@ -1088,7 +1091,7 @@ public class MenuScreen extends Screen {
         if (dragCard != null && dragCard.mouseDragged(mx, my, scale)) return true;
         if (activeTool != null && toolPage.mouseDragged(mx, my, button,
                 (float) deltaX / fixedScreenScale, (float) deltaY / fixedScreenScale)) return true;
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(event, deltaX, deltaY);
     }
 
     @Override
@@ -1116,7 +1119,7 @@ public class MenuScreen extends Screen {
     }
 
     private static boolean isUnbindKey(int key) {
-        return key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE;
+        return key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE;
     }
 
     private static boolean hit(float mx, float my, float x, float y, float w, float h) {

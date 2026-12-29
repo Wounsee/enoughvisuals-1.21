@@ -30,30 +30,30 @@ public final class AutoSprint extends Module {
 
         if (!isEnabled()) {
             // Release the sprint key when module is disabled
-            if (mc.options.sprintKey.isPressed()) {
-                mc.options.sprintKey.setPressed(false);
+            if (mc.options.keySprint.isDown()) {
+                mc.options.keySprint.setDown(false);
             }
             return;
         }
 
         // Hold the sprint key pressed while enabled
-        mc.options.sprintKey.setPressed(true);
+        mc.options.keySprint.setDown(true);
 
         // Force player sprint state if moving forward, not sneaking/using item, and has food
         if (mc.player.input != null
-                && mc.player.input.movementForward > 0.8F
+                && mc.player.input.hasForwardImpulse()
                 && !mc.player.isSprinting()
-                && !mc.player.isSneaking()
+                && !mc.player.isShiftKeyDown()
                 && !mc.player.isUsingItem()
-                && mc.player.getHungerManager().getFoodLevel() > 6) {
+                && mc.player.getFoodData().getFoodLevel() > 6) {
             mc.player.setSprinting(true);
         }
     }
 
     @Override
     protected void onDisable() {
-        if (mc.options != null && mc.options.sprintKey.isPressed()) {
-            mc.options.sprintKey.setPressed(false);
+        if (mc.options != null && mc.options.keySprint.isDown()) {
+            mc.options.keySprint.setDown(false);
         }
     }
 }

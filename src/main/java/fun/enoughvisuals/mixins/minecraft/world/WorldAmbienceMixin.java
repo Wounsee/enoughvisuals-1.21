@@ -1,16 +1,16 @@
 package fun.enoughvisuals.mixins.minecraft.world;
 
 import fun.enoughvisuals.systems.modules.modules.visual.Ambience;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(World.class)
+@Mixin(Level.class)
 public class WorldAmbienceMixin {
 
-    @Inject(method = "getRainGradient", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getRainLevel", at = @At("HEAD"), cancellable = true)
     private void onGetRainGradient(float delta, CallbackInfoReturnable<Float> cir) {
         Ambience ambience = Ambience.INSTANCE;
         if (ambience != null && ambience.shouldWeather()) {
@@ -18,7 +18,7 @@ public class WorldAmbienceMixin {
         }
     }
 
-    @Inject(method = "getThunderGradient", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getThunderLevel", at = @At("HEAD"), cancellable = true)
     private void onGetThunderGradient(float delta, CallbackInfoReturnable<Float> cir) {
         Ambience ambience = Ambience.INSTANCE;
         if (ambience != null && ambience.shouldWeather()) {
@@ -26,7 +26,7 @@ public class WorldAmbienceMixin {
         }
     }
 
-    @Inject(method = "getTimeOfDay", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getDayTime", at = @At("HEAD"), cancellable = true)
     private void onGetTimeOfDay(CallbackInfoReturnable<Long> cir) {
         Ambience ambience = Ambience.INSTANCE;
         if (ambience != null && ambience.shouldTime()) {

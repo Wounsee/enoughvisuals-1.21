@@ -4,7 +4,7 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.world.effect.MobEffects;
 
 @Register(name="NoRender", id="no_render", description="Удаляет мусор", category = Category.VISUAL)
 public class NoRender extends Module {
@@ -33,14 +33,14 @@ public class NoRender extends Module {
     @Override
     public void onEnable() {
         if (mc.options != null) {
-            oldFovScale = mc.options.getFovEffectScale().getValue();
+            oldFovScale = mc.options.fovEffectScale().get();
         }
     }
 
     @Override
     public void onDisable() {
         if (mc.options != null) {
-            mc.options.getFovEffectScale().setValue(oldFovScale);
+            mc.options.fovEffectScale().set(oldFovScale);
         }
     }
 
@@ -49,11 +49,11 @@ public class NoRender extends Module {
         if (mc.player == null) return;
 
         if (fov.get()) {
-            mc.options.getFovEffectScale().setValue(0.0);
+            mc.options.fovEffectScale().set(0.0);
         }
 
         if (nausea.get()) {
-            mc.player.removeStatusEffect(StatusEffects.NAUSEA);
+            mc.player.removeEffect(MobEffects.NAUSEA);
         }
     }
 }

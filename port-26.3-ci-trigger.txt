@@ -1,0 +1,41 @@
+Touch this file to run the Minecraft 26.3 compile workflow against the latest port/mc-26.3 branch head.
+checkpoint 70cabd2a0a547693bc1b4c250f1743e4394ffe5a
+Build checkpoint after item identifiers/container inputs and retirement of pre-26.3 immediate shader passes.
+checkpoint 53ad4cada0056f853f96f71f1a1c370e28df10b0
+checkpoint a0d8c3c508dd55064ea2fcd3773fc2d53914b6bf
+checkpoint after after-render-pass and SDL mouse work: 94ce1df40ff82b53bf2665093a0ed833e988b85b
+Checkpoint 57223de387ba
+
+compile checkpoint 2026-12-28T23:05:51.104Z at source HEAD 5f97a46adb3f00d2e54beae61b8291b852a11376
+checkpoint SDL WebPanels + GUI HitParticles port at 26f79e48b79379491b2b247238b86ab23521463c
+checkpoint deferred JumpCube/WorldCubes + HUD HitParticles at a72dc34891486664d6312f6abb76cdee6788ce95
+
+latest full compile checkpoint for source HEAD 62d6f80032c73d387e9dd58d2304289f318def18
+
+compile after FriendMarker deferred submits at source HEAD 102193d135f4f6a1103ccdc8f9593cccaedab92d
+Compile checkpoint: deferred trails + latest Pulse/Svetoch/FriendMarker migration.
+
+compile checkpoint 2026-12-28T23:15:31.521Z at source HEAD ed4959f7643e68c599f34a7ac1c6635d6bd4855d
+checkpoint after Block Overlay and Shulker Preview migration: 9718714f9f55fd25049af575dbc675d3fe735838
+Compile checkpoint: current branch after SDL utilities, BlockOverlay and deferred FTHelper.
+checkpoint Prediction deferred world pass + HUD adapter at 02327cf3b96043df8adde836187fe794f034ed30
+
+compile latest branch head 2717efce5c59486acbdd8fef94945ea95a5a4094
+checkpoint screen input, resize, skin and HUD effect migrations at 5b07186759133673a03c847441b59ffae0bac013
+
+compile branch after syntax fix ff679ce3b4ec235bc8dff58fba715f44356cccac
+checkpoint target ESP deferred submit migration at c688692d591fcab779e5196929e210c1e11d56b1
+
+manual compile checkpoint after render safety + menu optimization at 2026-12-29
+
+final compile checkpoint after disabling legacy AFTER_RENDER_PASS callbacks at 95a380707049c2151941afbc3ee3d35680226340
+
+compile checkpoint after removing failing EquipmentRendererMixin on 26.3
+
+compile checkpoint after adding Loom remapped Mixin refmap and disabling EquipmentRendererMixin
+
+final build checkpoint: remove refmap config field; use Loom 1.20 TinyRemapper default; EquipmentRendererMixin disabled
+
+MSDF runtime texture path + linear sampling fix; glyph quad culling disabled at ac40b47096da11e41755a29b7aad26201584cf87
+
+CI checkpoint: align legacy Pulse/HUD test expectations and fix inclusive graffiti overlap boundary.

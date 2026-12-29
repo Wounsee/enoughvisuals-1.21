@@ -1,20 +1,14 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.screen;
 
-import fun.enoughvisuals.ui.screen.CustomMainMenuScreen;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/**
+ * Keep the vanilla title screen on Minecraft 26.3. The old custom menu relies
+ * on a large legacy render/UI surface; it can be re-enabled after a visual
+ * smoke test on the target renderer. Keeping this mixin inert guarantees a
+ * usable recovery screen when another optional UI subsystem fails.
+ */
 @Mixin(TitleScreen.class)
 public abstract class TitleScreenMixin {
-    @Inject(method = "init", at = @At("TAIL"))
-    private void enoughvisuals$replaceTitleScreen(CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client != null && client.currentScreen instanceof TitleScreen) {
-            client.setScreen(new CustomMainMenuScreen());
-        }
-    }
 }

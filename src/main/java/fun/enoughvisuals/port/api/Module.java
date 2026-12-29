@@ -3,12 +3,12 @@ package fun.enoughvisuals.port.api;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import fun.enoughvisuals.port.Setting;
 
 /** Compatibility shell. Rendering code is kept in the original Ported classes. */
 public class Module {
-    public static final MinecraftClient CLIENT = MinecraftClient.getInstance();
+    public static final Minecraft CLIENT = Minecraft.getInstance();
     public boolean enabled;
     private final List<Setting> settings = new ArrayList<>();
 

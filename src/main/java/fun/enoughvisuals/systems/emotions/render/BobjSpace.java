@@ -1,6 +1,6 @@
 package fun.enoughvisuals.systems.emotions.render;
 
-import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -31,21 +31,21 @@ public final class BobjSpace {
     public static void applySkinningToPart(Matrix4f bobjSkinning, ModelPart part) {
         Matrix4f target = deltaToMinecraft(bobjSkinning)
                 .mul(new Matrix4f().translation(
-                        part.pivotX / 16.0f,
-                        part.pivotY / 16.0f,
-                        part.pivotZ / 16.0f));
+                        part.x / 16.0f,
+                        part.y / 16.0f,
+                        part.z / 16.0f));
 
         Vector3f translation = target.getTranslation(new Vector3f());
         Vector3f scale = target.getScale(new Vector3f());
         Quaternionf rotation = target.getUnnormalizedRotation(new Quaternionf()).normalize();
         Vector3f euler = rotation.getEulerAnglesZYX(new Vector3f());
 
-        part.pivotX = translation.x * 16.0f;
-        part.pivotY = translation.y * 16.0f;
-        part.pivotZ = translation.z * 16.0f;
-        part.pitch = euler.x;
-        part.yaw = euler.y;
-        part.roll = euler.z;
+        part.x = translation.x * 16.0f;
+        part.y = translation.y * 16.0f;
+        part.z = translation.z * 16.0f;
+        part.xRot = euler.x;
+        part.yRot = euler.y;
+        part.zRot = euler.z;
         part.xScale = scale.x;
         part.yScale = scale.y;
         part.zScale = scale.z;

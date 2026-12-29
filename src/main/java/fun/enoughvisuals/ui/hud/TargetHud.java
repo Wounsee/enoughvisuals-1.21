@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.hud.HudDesign;
 import fun.enoughvisuals.systems.hud.HudElement;
 import fun.enoughvisuals.systems.modules.modules.utils.NameProtect;
@@ -11,33 +10,32 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.images.Draw;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.scoreboard.ReadableScoreboardScore;
-import net.minecraft.scoreboard.ScoreHolder;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.number.NumberFormat;
-import net.minecraft.scoreboard.number.StyledNumberFormat;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.network.chat.numbers.NumberFormat;
+import net.minecraft.network.chat.numbers.StyledFormat;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.Scoreboard;
 
 /** Figma Main/Target HUD. The six cells are main hand, offhand and four armor slots. */
 public final class TargetHud extends HudElement {
-    private static final Identifier MOB_ICON = Identifier.of("enough", "icons/hud/whodark.png");
+    private static final Identifier MOB_ICON = Identifier.fromNamespaceAndPath("enough", "icons/hud/whodark.png");
     private static final float BASE_WIDTH = 148f;
     private static final float BASE_HEIGHT = 37f;
 
@@ -85,7 +83,7 @@ public final class TargetHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         if (displayTarget == null) return;
         float s = HudDesign.scale(scale, 0.90f);
@@ -104,8 +102,8 @@ public final class TargetHud extends HudElement {
         float imageRadius = headRadius - 0.5f * s;
         float previousExponent = RenderUtil.pushSquircleExponent(HudDesign.rounderHudExponent());
         try {
-            if (displayTarget instanceof AbstractClientPlayerEntity player) {
-                Draw.imagePlayerHeadRounded(ctx, player.getSkinTextures().texture(),
+            if (displayTarget instanceof AbstractClientPlayer player) {
+                Draw.imagePlayerHeadRounded(ctx, player.getSkin().body().texturePath(),
                         imageX, imageY, imageSize, imageRadius, alpha);
             } else {
                 RenderUtil.drawRoundedTextureShader(ctx, MOB_ICON,
@@ -127,7 +125,7 @@ public final class TargetHud extends HudElement {
         drawEquipment(ctx, x + (102.5f + nameWidth - 36f) * s, y + 10.5f * s, s, alpha);
     }
 
-    private void drawIdentity(DrawContext ctx, float x, float panelY, float s, float alpha) {
+    private void drawIdentity(GuiGraphicsExtractor ctx, float x, float panelY, float s, float alpha) {
         float iconSize = 8f * s;
         float textSize = 7f * s;
         int dim = RenderUtil.withAlpha(HudDesign.TEXT_DIM, alpha);
@@ -154,13 +152,15 @@ public final class TargetHud extends HudElement {
                 textSize, RenderUtil.withAlpha(HudDesign.accent(), alpha), FontWeight.SEMIBOLD);
     }
 
-    private void drawEquipment(DrawContext ctx, float x, float y, float s, float alpha) {
+    private void drawEquipment(GuiGraphicsExtractor ctx, float x, float y, float s, float alpha) {
         List<ItemStack> slots = new ArrayList<>(6);
-        slots.add(displayTarget.getMainHandStack());
-        slots.add(displayTarget.getOffHandStack());
+        slots.add(displayTarget.getMainHandItem());
+        slots.add(displayTarget.getOffhandItem());
         List<ItemStack> armor = new ArrayList<>();
-        displayTarget.getArmorItems().forEach(armor::add);
-        Collections.reverse(armor); // helmet, chestplate, leggings, boots
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.HEAD));
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.CHEST));
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.LEGS));
+        armor.add(displayTarget.getItemBySlot(EquipmentSlot.FEET));
         while (armor.size() < 4) armor.add(ItemStack.EMPTY);
         slots.addAll(armor.subList(0, 4));
 
@@ -179,33 +179,28 @@ public final class TargetHud extends HudElement {
         }
     }
 
-    private static void drawItem(DrawContext ctx, ItemStack stack, float x, float y,
+    private static void drawItem(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y,
                                  float size, float alpha) {
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(x, y, 70f);
-        ctx.getMatrices().scale(size / 16f, size / 16f, 1f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.drawItem(stack, 0, 0);
-        ctx.draw();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        ctx.getMatrices().pop();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(size / 16f, size / 16f);
+        ctx.item(stack, 0, 0);
+        ctx.pose().popMatrix();
     }
 
-    private static void drawVerticalDivider(DrawContext ctx, float x, float y, float height, float alpha) {
+    private static void drawVerticalDivider(GuiGraphicsExtractor ctx, float x, float y, float height, float alpha) {
         RenderUtil.drawRoundedRect(ctx, x, y, 1f, height, 0.5f,
                 RenderUtil.withAlpha(HudDesign.DIVIDER, alpha));
     }
 
     private void findTarget() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
-        if (mc.currentScreen instanceof ChatScreen) {
+        if (mc.gui.screen() instanceof ChatScreen) {
             setNewTarget(mc.player);
             return;
         }
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (TargetESP.globalTarget != null) {
             setNewTarget(TargetESP.globalTarget);
             return;
@@ -218,19 +213,19 @@ public final class TargetHud extends HudElement {
         }
         lastTargetSearchMs = now;
         double maxDist = TargetESP.effectiveAttackRange();
-        Vec3d eyes = mc.player.getCameraPosVec(1f);
-        Vec3d look = mc.player.getRotationVec(1f);
-        Vec3d end = eyes.add(look.multiply(maxDist));
+        Vec3 eyes = mc.player.getEyePosition(1f);
+        Vec3 look = mc.player.getViewVector(1f);
+        Vec3 end = eyes.add(look.scale(maxDist));
         LivingEntity best = null;
         double bestDistance = maxDist * maxDist;
-        Box search = mc.player.getBoundingBox().stretch(look.multiply(maxDist)).expand(1.0);
-        for (Entity entity : mc.world.getOtherEntities(mc.player, search,
+        AABB search = mc.player.getBoundingBox().expandTowards(look.scale(maxDist)).inflate(1.0);
+        for (Entity entity : mc.level.getEntities(mc.player, search,
                 candidate -> candidate instanceof LivingEntity)) {
             LivingEntity living = (LivingEntity) entity;
             if (!living.isAlive() || living.isRemoved()) continue;
-            Optional<Vec3d> hit = living.getBoundingBox().expand(0.05).raycast(eyes, end);
+            Optional<Vec3> hit = living.getBoundingBox().inflate(0.05).clip(eyes, end);
             if (hit.isPresent()) {
-                double distance = eyes.squaredDistanceTo(hit.get());
+                double distance = eyes.distanceToSqr(hit.get());
                 if (distance < bestDistance) {
                     bestDistance = distance;
                     best = living;
@@ -258,20 +253,21 @@ public final class TargetHud extends HudElement {
 
     private float resolveDisplayHealth(LivingEntity entity) {
         float vanilla = Math.max(0f, entity.getHealth() + entity.getAbsorptionAmount());
-        if (!(entity instanceof PlayerEntity player)) return vanilla;
+        if (!(entity instanceof Player player)) return vanilla;
         Float scoreboard = readScoreboardHealth(player);
         return scoreboard != null && scoreboard > 0f ? scoreboard : vanilla;
     }
 
-    private Float readScoreboardHealth(PlayerEntity player) {
+    private Float readScoreboardHealth(Player player) {
         try {
-            Scoreboard scoreboard = player.getScoreboard();
-            ScoreboardObjective objective = scoreboard.getObjectiveForSlot(ScoreboardDisplaySlot.BELOW_NAME);
+            if (Minecraft.getInstance().level == null) return null;
+            Scoreboard scoreboard = Minecraft.getInstance().level.getScoreboard();
+            Objective objective = scoreboard.getDisplayObjective(DisplaySlot.BELOW_NAME);
             if (objective == null) return null;
-            ReadableScoreboardScore score = scoreboard.getScore((ScoreHolder) player, objective);
+            ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo((ScoreHolder) player, objective);
             if (score == null) return null;
-            NumberFormat format = objective.getNumberFormatOr(StyledNumberFormat.EMPTY);
-            String raw = ReadableScoreboardScore.getFormattedScore(score, format).getString();
+            NumberFormat format = objective.numberFormatOrDefault(StyledFormat.NO_STYLE);
+            String raw = score.formatValue(format).getString();
             String digits = raw.replace(',', '.').replaceAll("[^0-9.]", "");
             return digits.isEmpty() ? null : Float.parseFloat(digits);
         } catch (Throwable ignored) {

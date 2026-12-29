@@ -7,18 +7,6 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.render.StencilUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
-import net.minecraft.client.gui.hud.MessageIndicator;
-import net.minecraft.network.message.MessageSignatureData;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -33,27 +21,40 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 
-@Mixin(ChatHud.class)
+@Mixin(ChatComponent.class)
 public abstract class ChatHudMixin {
 
-    @Shadow @Final private MinecraftClient client;
-    @Shadow @Final private List<ChatHudLine> messages;
-    @Shadow @Final private List<ChatHudLine.Visible> visibleMessages;
-    @Shadow private int scrolledLines;
-    @Shadow private boolean hasUnreadNewMessages;
+    @Shadow @Final private Minecraft minecraft;
+    @Shadow @Final private List<GuiMessage> allMessages;
+    @Shadow @Final private List<GuiMessage.Line> trimmedMessages;
+    @Shadow private int chatScrollbarPos;
+    @Shadow private boolean newMessageSinceScroll;
 
     @Shadow private boolean isChatHidden() { return false; }
-    @Shadow private static double getMessageOpacityMultiplier(int age) { return 0.0; }
+    @Shadow private static double getTimeFactor(int age) { return 0.0; }
     @Shadow public abstract boolean isChatFocused();
     @Shadow public abstract int getWidth();
-    @Shadow public abstract double getChatScale();
-    @Shadow public abstract int getVisibleLineCount();
+    @Shadow public abstract double getScale();
+    @Shadow public abstract int getLinesPerPage();
     @Shadow private int getLineHeight() { return 0; }
-    @Shadow private int getMessageIndex(double x, double y) { return -1; }
-    @Shadow private int getIndicatorX(ChatHudLine.Visible line) { return 0; }
-    @Shadow private void drawIndicatorIcon(DrawContext context, int x, int y, MessageIndicator.Icon icon) {}
-    @Shadow private void refresh() {}
+    @Shadow private int getMessageEndIndexAt(double x, double y) { return -1; }
+    @Shadow private int getTagIconLeft(GuiMessage.Line line) { return 0; }
+    @Shadow private void drawTagIcon(GuiGraphicsExtractor context, int x, int y, GuiMessageTag.Icon icon) {}
+    @Shadow private void refreshTrimmedMessages() {}
 
     @Unique
     private final Map<Long, Long> enough$messageAnimationStarts = new HashMap<>();
@@ -62,27 +63,27 @@ public abstract class ChatHudMixin {
     @Unique
 
     @ModifyVariable(
-            method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
+            method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
             at = @At("HEAD"),
             argsOnly = true,
             ordinal = 0
     )
-    private Text enough$reserveGlobalsLogoSpace(Text message) {
+    private Component enough$reserveGlobalsLogoSpace(Component message) {
         if (!Globals.chatEnabled()) return message;
         Globals.refreshVisibleAliasesFromPlayerList();
         return Globals.withLogoSpace(message);
     }
 
     @Inject(
-            method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
+            method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
             at = @At("RETURN")
     )
-    private void enough$stackDuplicateMessages(Text message, MessageSignatureData signature, MessageIndicator indicator, CallbackInfo ci) {
+    private void enough$stackDuplicateMessages(Component message, MessageSignature signature, GuiMessageTag indicator, CallbackInfo ci) {
         if (ChatHelper.INSTANCE == null || !ChatHelper.INSTANCE.isEnabled()) return;
-        if (messages.size() < 2) return;
+        if (allMessages.size() < 2) return;
 
-        ChatHudLine current = messages.get(0);
-        ChatHudLine previous = messages.get(1);
+        GuiMessage current = allMessages.get(0);
+        GuiMessage previous = allMessages.get(1);
         if (current == null || previous == null || current.content() == null || previous.content() == null) return;
 
         String currentText = enough$baseStackText(current.content().getString());
@@ -90,16 +91,16 @@ public abstract class ChatHudMixin {
         if (currentText.isBlank() || !currentText.equals(previousText)) return;
 
         int count = Math.max(1, enough$stackCount(previous.content().getString())) + 1;
-        MutableText stacked = current.content().copy()
-                .append(Text.literal(" (x" + count + ")").formatted(Formatting.GRAY));
+        MutableComponent stacked = current.content().copy()
+                .append(Component.literal(" (x" + count + ")").withStyle(ChatFormatting.GRAY));
 
-        messages.set(0, new ChatHudLine(current.creationTick(), stacked, null, current.indicator()));
-        messages.remove(1);
-        refresh();
+        allMessages.set(0, new GuiMessage(current.addedTime(), stacked, null, current.source(), current.tag()));
+        allMessages.remove(1);
+        refreshTrimmedMessages();
     }
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void enough$animatedRender(DrawContext context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    private void enough$animatedRender(GuiGraphicsExtractor context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
         StencilUtil.resetRenderState();
 
         Animations animations = Animations.active();
@@ -113,39 +114,39 @@ public abstract class ChatHudMixin {
             return;
         }
 
-        int visibleLineCount = getVisibleLineCount();
-        int messageCount = visibleMessages.size();
+        int visibleLineCount = getLinesPerPage();
+        int messageCount = trimmedMessages.size();
         if (messageCount <= 0) {
             StencilUtil.resetRenderState();
             return;
         }
 
-        TextRenderer textRenderer = client.textRenderer;
-        double scale = getChatScale();
-        int width = MathHelper.ceil(getWidth() / scale);
-        int screenHeight = context.getScaledWindowHeight();
+        Font textRenderer = minecraft.font;
+        double scale = getScale();
+        int width = Mth.ceil(getWidth() / scale);
+        int screenHeight = context.guiHeight();
         int lineHeight = getLineHeight();
-        int lineSpacingOffset = (int) Math.round(-8.0 * (client.options.getChatLineSpacing().getValue() + 1.0)
-                + 4.0 * client.options.getChatLineSpacing().getValue());
-        int bottomY = MathHelper.floor((screenHeight - 40) / scale);
-        int hoveredEndIndex = getMessageIndex(enough$toChatLineX(mouseX), enough$toChatLineY(mouseY));
-        double chatOpacity = client.options.getChatOpacity().getValue() * 0.9 + 0.1;
-        double backgroundOpacity = client.options.getTextBackgroundOpacity().getValue();
+        int lineSpacingOffset = (int) Math.round(-8.0 * (minecraft.options.chatLineSpacing().get() + 1.0)
+                + 4.0 * minecraft.options.chatLineSpacing().get());
+        int bottomY = Mth.floor((screenHeight - 40) / scale);
+        int hoveredEndIndex = getMessageEndIndexAt(enough$toChatLineX(mouseX), enough$toChatLineY(mouseY));
+        double chatOpacity = minecraft.options.chatOpacity().get() * 0.9 + 0.1;
+        double backgroundOpacity = minecraft.options.textBackgroundOpacity().get();
         int renderedLines = 0;
 
-        context.getMatrices().push();
-        context.getMatrices().scale((float) scale, (float) scale, 1.0F);
-        context.getMatrices().translate(4.0F, 0.0F, 0.0F);
+        context.pose().pushMatrix();
+        context.pose().scale((float) scale, (float) scale);
+        context.pose().translate(4.0F, 0.0F);
 
-        for (int lineIndex = 0; lineIndex + scrolledLines < visibleMessages.size() && lineIndex < visibleLineCount; lineIndex++) {
-            int visibleIndex = lineIndex + scrolledLines;
-            ChatHudLine.Visible line = visibleMessages.get(visibleIndex);
+        for (int lineIndex = 0; lineIndex + chatScrollbarPos < trimmedMessages.size() && lineIndex < visibleLineCount; lineIndex++) {
+            int visibleIndex = lineIndex + chatScrollbarPos;
+            GuiMessage.Line line = trimmedMessages.get(visibleIndex);
             if (line == null) continue;
 
             int age = currentTick - line.addedTime();
             if (age >= 200 && !focused) continue;
 
-            double timeAlpha = focused ? 1.0 : getMessageOpacityMultiplier(age);
+            double timeAlpha = focused ? 1.0 : getTimeFactor(age);
             int textAlpha = (int) (255.0 * timeAlpha * chatOpacity);
             int bgAlpha = (int) (255.0 * timeAlpha * backgroundOpacity);
             if (textAlpha <= 3) continue;
@@ -159,66 +160,66 @@ public abstract class ChatHudMixin {
             bgAlpha = (int) (bgAlpha * messageAnimation[3]);
             if (textAlpha <= 3) continue;
 
-            context.getMatrices().push();
-            context.getMatrices().translate(messageAnimation[0], messageAnimation[1], 0.0F);
+            context.pose().pushMatrix();
+            context.pose().translate(messageAnimation[0], messageAnimation[1]);
             if (messageAnimation[2] != 1f) {
-                context.getMatrices().translate(0f, textY + 4f, 0f);
-                context.getMatrices().scale(messageAnimation[2], messageAnimation[2], 1f);
-                context.getMatrices().translate(0f, -(textY + 4f), 0f);
+                context.pose().translate(0f, textY + 4f);
+                context.pose().scale(messageAnimation[2], messageAnimation[2]);
+                context.pose().translate(0f, -(textY + 4f));
             }
 
             context.fill(-4, y - lineHeight, width + 8, y, bgAlpha << 24);
 
-            MessageIndicator indicator = line.indicator();
+            GuiMessageTag indicator = line.tag();
             if (indicator != null) {
                 int indicatorColor = indicator.indicatorColor() | textAlpha << 24;
                 context.fill(-4, y - lineHeight, -2, y, indicatorColor);
                 if (visibleIndex == hoveredEndIndex && indicator.icon() != null) {
-                    int iconX = getIndicatorX(line);
+                    int iconX = getTagIconLeft(line);
                     int iconY = textY + 9;
-                    drawIndicatorIcon(context, iconX, iconY, indicator.icon());
+                    drawTagIcon(context, iconX, iconY, indicator.icon());
                 }
             }
 
-            context.getMatrices().push();
-            context.getMatrices().translate(0.0F, 0.0F, 50.0F);
-            context.drawTextWithShadow(textRenderer, line.content(), 0, textY, (textAlpha << 24) | 0xFFFFFF);
+            context.pose().pushMatrix();
+            context.pose().translate(0.0F, 0.0F);
+            context.text(textRenderer, line.content(), 0, textY, (textAlpha << 24) | 0xFFFFFF);
             enough$renderGlobalsChatLogo(context, textRenderer, line.content(), textY, textAlpha);
-            context.getMatrices().pop();
-            context.getMatrices().pop();
+            context.pose().popMatrix();
+            context.pose().popMatrix();
         }
 
         if (focused) {
             int totalHeight = messageCount * lineHeight;
             int renderedHeight = renderedLines * lineHeight;
-            int scrollbarY = scrolledLines * renderedHeight / messageCount - bottomY;
+            int scrollbarY = chatScrollbarPos * renderedHeight / messageCount - bottomY;
             int scrollbarH = renderedHeight * renderedHeight / totalHeight;
             if (totalHeight != renderedHeight) {
                 int alpha = scrollbarY > 0 ? 170 : 96;
-                int color = hasUnreadNewMessages ? 0xCC3333 : 0x3333AA;
+                int color = newMessageSinceScroll ? 0xCC3333 : 0x3333AA;
                 int x = width + 4;
-                context.fill(x, -scrollbarY, x + 2, -scrollbarY - scrollbarH, 100, color + (alpha << 24));
-                context.fill(x + 2, -scrollbarY, x + 1, -scrollbarY - scrollbarH, 100, 0xCCCCCC + (alpha << 24));
+                context.fill(x, -scrollbarY, x + 2, -scrollbarY - scrollbarH, color + (alpha << 24));
+                context.fill(x + 2, -scrollbarY, x + 1, -scrollbarY - scrollbarH, 0xCCCCCC + (alpha << 24));
             }
         }
 
-        context.getMatrices().pop();
+        context.pose().popMatrix();
         StencilUtil.resetRenderState();
     }
 
     @Inject(method = "render", at = @At("RETURN"))
-    private void enough$resetStateAfterChat(DrawContext context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    private void enough$resetStateAfterChat(GuiGraphicsExtractor context, int currentTick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
         StencilUtil.resetRenderState();
     }
 
     @Unique
-    private float[] enough$messageAnimation(int currentTick, ChatHudLine.Visible line, boolean focused, int width) {
+    private float[] enough$messageAnimation(int currentTick, GuiMessage.Line line, boolean focused, int width) {
         Animations animations = Animations.active();
         if (animations == null || !animations.chatMessageAnimation.get()) {
             return enough$messageAnimationValues(0f, 0f, 1f, 1f);
         }
 
-        if (focused || scrolledLines > 0) {
+        if (focused || chatScrollbarPos > 0) {
             return enough$messageAnimationValues(0f, 0f, 1f, 1f);
         }
 
@@ -246,19 +247,19 @@ public abstract class ChatHudMixin {
     }
 
     @Unique
-    private long enough$messageKey(ChatHudLine.Visible line) {
+    private long enough$messageKey(GuiMessage.Line line) {
         long added = line == null ? 0L : line.addedTime();
         int contentHash = line == null || line.content() == null ? 0 : line.content().hashCode();
         return (added << 32) ^ (contentHash & 0xFFFFFFFFL);
     }
 
     private double enough$toChatLineX(double x) {
-        return x / getChatScale() - 4.0;
+        return x / getScale() - 4.0;
     }
 
     private double enough$toChatLineY(double y) {
-        double scaledY = client.getWindow().getScaledHeight() - y - 40.0;
-        return scaledY / (getChatScale() * getLineHeight());
+        double scaledY = minecraft.getWindow().getGuiScaledHeight() - y - 40.0;
+        return scaledY / (getScale() * getLineHeight());
     }
 
     @Unique
@@ -285,25 +286,25 @@ public abstract class ChatHudMixin {
     }
 
     @Unique
-    private void enough$renderGlobalsChatLogo(DrawContext context, TextRenderer textRenderer,
-                                              OrderedText content, int textY, int textAlpha) {
+    private void enough$renderGlobalsChatLogo(GuiGraphicsExtractor context, Font textRenderer,
+                                              FormattedCharSequence content, int textY, int textAlpha) {
         if (!Globals.chatEnabled() || content == null || textAlpha <= 3) return;
         String line = enough$orderedTextToString(content);
         Globals.Match match = Globals.findEnoughUser(line);
         if (!match.found()) return;
 
-        float beforeWidth = textRenderer.getWidth(line.substring(0, match.start()));
+        float beforeWidth = textRenderer.width(line.substring(0, match.start()));
         float iconSize = 9.5f;
         float iconX = Math.max(0f, beforeWidth - iconSize - 1.5f);
         int color = RenderUtil.withAlpha(Globals.LOGO_COLOR, textAlpha / 255f);
         // Flush vanilla text first: the logo uses its own MTSDF atlas/shader.
-        context.draw();
+        
         CustomFontRenderer.drawText(context, Globals.LOGO_ICON, iconX, textY - 1.1f,
                 iconSize, color, FontWeight.LOGO);
     }
 
     @Unique
-    private static String enough$orderedTextToString(OrderedText text) {
+    private static String enough$orderedTextToString(FormattedCharSequence text) {
         StringBuilder out = new StringBuilder();
         text.accept((index, style, codePoint) -> {
             out.appendCodePoint(codePoint);

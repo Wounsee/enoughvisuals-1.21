@@ -13,19 +13,8 @@ import fun.enoughvisuals.ui.clickgui.MenuScreen;
 import fun.enoughvisuals.ui.screen.EmotionWheelScreen;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
-import fun.enoughvisuals.utils.render.RenderUtil;
-import fun.enoughvisuals.utils.render.blur.GlassUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import fun.enoughvisuals.utils.render.GuiRenderUtil26;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +25,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 /** Controller for the Pulse emote wheel, playback and multiplayer state. */
 public final class EmotionWheelManager {
@@ -54,7 +53,7 @@ public final class EmotionWheelManager {
     private static final float WHEEL_HOVER_ALPHA = 0.80f;
     private static final EmotionWheelManager INSTANCE = new EmotionWheelManager();
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final Map<UUID, ActiveEmotion> active = new ConcurrentHashMap<>();
     private final Map<EmotionType, PulseEmotionModel> models = new EnumMap<>(EmotionType.class);
     private final Set<EmotionType> failedModels = new HashSet<>();
@@ -68,7 +67,7 @@ public final class EmotionWheelManager {
     private int page;
     private int stickySlot = -1;
     private EmotionType hovered;
-    private Perspective savedPerspective;
+    private CameraType savedPerspective;
 
     private EmotionWheelManager() {
     }
@@ -85,15 +84,15 @@ public final class EmotionWheelManager {
         Emotions module = Emotions.getInstance();
         if (module == null || !module.isEnabled() || key != module.wheelKey()) return false;
 
-        if (action == GLFW.GLFW_PRESS && mc.player != null && mc.world != null && mc.currentScreen == null) {
+        if (action == InputConstants.PRESS && mc.player != null && mc.level != null && mc.gui.screen() == null) {
             open();
             return true;
         }
-        if (action == GLFW.GLFW_RELEASE && open) {
+        if (action == 0 && open) {
             updateHovered();
             EmotionType selected = hovered;
             close(false);
-            if (mc.currentScreen instanceof EmotionWheelScreen) mc.setScreen(null);
+            if (mc.gui.screen() instanceof EmotionWheelScreen) mc.gui.setScreen(null);
             if (selected != null) play(selected);
             return true;
         }
@@ -118,24 +117,24 @@ public final class EmotionWheelManager {
     }
 
     public void tick() {
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             stopAll();
             return;
         }
-        if (mc.currentScreen != null && !(mc.currentScreen instanceof EmotionWheelScreen) && open) close(true);
+        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof EmotionWheelScreen) && open) close(true);
 
         long now = System.currentTimeMillis();
-        UUID localId = mc.player.getUuid();
+        UUID localId = mc.player.getUUID();
         ActiveEmotion local = active.get(localId);
         if (local != null && local.local) {
             boolean finished = local.expired(now);
             boolean invalidState = mc.player.isSpectator()
                     || !mc.player.isAlive()
                     || mc.player.isSleeping()
-                    || mc.player.hasVehicle()
-                    || mc.player.isGliding();
+                    || mc.player.isPassenger()
+                    || mc.player.isFallFlying();
             boolean moved = now - local.started > 300L
-                    && mc.player.getPos().squaredDistanceTo(local.startedAt) > 0.0016;
+                    && mc.player.position().distanceToSqr(local.startedAt) > 0.0016;
             if (finished || moved || invalidState) stopLocal(localId, local);
         }
 
@@ -144,7 +143,7 @@ public final class EmotionWheelManager {
 
     public void stopAll() {
         close(true);
-        if (mc.currentScreen instanceof EmotionWheelScreen) mc.setScreen(null);
+        if (mc.gui.screen() instanceof EmotionWheelScreen) mc.gui.setScreen(null);
         restorePerspective();
         active.clear();
     }
@@ -152,9 +151,9 @@ public final class EmotionWheelManager {
     /** Stops only this client's playback; remote users must remain visible even when the module is off. */
     public void stopLocalOnly() {
         close(true);
-        if (mc.currentScreen instanceof EmotionWheelScreen) mc.setScreen(null);
+        if (mc.gui.screen() instanceof EmotionWheelScreen) mc.gui.setScreen(null);
         if (mc.player != null) {
-            UUID uuid = mc.player.getUuid();
+            UUID uuid = mc.player.getUUID();
             ActiveEmotion emotion = active.get(uuid);
             if (emotion != null && emotion.local) stopLocal(uuid, emotion);
         } else {
@@ -178,7 +177,7 @@ public final class EmotionWheelManager {
         stickySlot = -1;
         hovered = null;
         lastFrame = System.currentTimeMillis();
-        mc.setScreen(new EmotionWheelScreen());
+        mc.gui.setScreen(new EmotionWheelScreen());
     }
 
     private void close(boolean force) {
@@ -196,7 +195,7 @@ public final class EmotionWheelManager {
     private void play(EmotionType type) {
         if (mc.player == null || mc.player.isSpectator() || model(type) == null) return;
 
-        UUID uuid = mc.player.getUuid();
+        UUID uuid = mc.player.getUUID();
         ActiveEmotion previous = active.get(uuid);
         if (previous != null && previous.local && previous.type == type) {
             stopLocal(uuid, previous);
@@ -204,11 +203,11 @@ public final class EmotionWheelManager {
         }
 
         if (savedPerspective == null) {
-            savedPerspective = previous != null && previous.local ? previous.previous : mc.options.getPerspective();
+            savedPerspective = previous != null && previous.local ? previous.previous : mc.options.getCameraType();
         }
-        mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+        mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         active.put(uuid, new ActiveEmotion(type, UUID.randomUUID().toString(), System.currentTimeMillis(),
-                savedPerspective, true, mc.player.getPos()));
+                savedPerspective, true, mc.player.position()));
         RemoteConfig.getInstance().requestImmediateRealtimeSync();
     }
 
@@ -221,15 +220,15 @@ public final class EmotionWheelManager {
 
     private void restorePerspective() {
         if (savedPerspective != null) {
-            mc.options.setPerspective(savedPerspective);
+            mc.options.setCameraType(savedPerspective);
             savedPerspective = null;
         }
     }
 
     public void appendSync(JsonObject request) {
-        if (mc.getCurrentServerEntry() == null || mc.player == null) return;
-        request.addProperty("game_server", mc.getCurrentServerEntry().address);
-        ActiveEmotion current = active.get(mc.player.getUuid());
+        if (mc.getCurrentServer() == null || mc.player == null) return;
+        request.addProperty("game_server", mc.getCurrentServer().ip);
+        ActiveEmotion current = active.get(mc.player.getUUID());
         if (current != null && !current.expired(System.currentTimeMillis())) {
             JsonObject emotion = new JsonObject();
             emotion.addProperty("type", current.type.wireName());
@@ -239,7 +238,7 @@ public final class EmotionWheelManager {
     }
 
     public void applySync(JsonObject response) {
-        if (mc.player == null || mc.world == null || mc.getCurrentServerEntry() == null) return;
+        if (mc.player == null || mc.level == null || mc.getCurrentServer() == null) return;
         long now = System.currentTimeMillis();
         JsonArray values = response.has("active_emotions") && response.get("active_emotions").isJsonArray()
                 ? response.getAsJsonArray("active_emotions") : new JsonArray();
@@ -249,13 +248,13 @@ public final class EmotionWheelManager {
                 JsonObject item = element.getAsJsonObject();
                 UUID uuid = UUID.fromString(item.get("uuid").getAsString());
                 EmotionType type = EmotionType.fromWireName(item.get("type").getAsString());
-                if (type == null || uuid.equals(mc.player.getUuid()) || model(type) == null) continue;
+                if (type == null || uuid.equals(mc.player.getUUID()) || model(type) == null) continue;
                 String playbackId = item.has("playback_id") && !item.get("playback_id").isJsonNull()
                         ? item.get("playback_id").getAsString() : "";
                 long elapsed = Math.max(0L, item.get("elapsed_ms").getAsLong());
                 if (!type.looping()) elapsed = Math.min(elapsed, type.durationMs());
                 active.put(uuid, new ActiveEmotion(type, playbackId, now - elapsed,
-                        Perspective.FIRST_PERSON, false, Vec3d.ZERO));
+                        CameraType.FIRST_PERSON, false, Vec3.ZERO));
                 received.add(uuid);
             } catch (RuntimeException ignored) {
             }
@@ -263,10 +262,10 @@ public final class EmotionWheelManager {
         active.entrySet().removeIf(entry -> !entry.getValue().local && !received.contains(entry.getKey()));
     }
 
-    public void render(DrawContext context) {
+    public void render(GuiGraphicsExtractor context) {
         MenuScreen.syncTheme();
         long now = System.currentTimeMillis();
-        float dt = lastFrame == 0 ? 0.016f : MathHelper.clamp((now - lastFrame) / 1000f, 0.001f, 0.05f);
+        float dt = lastFrame == 0 ? 0.016f : Mth.clamp((now - lastFrame) / 1000f, 0.001f, 0.05f);
         lastFrame = now;
         animation = approach(animation, open ? 1f : 0f, dt, 12f);
         if (animation <= 0.001f && !open) return;
@@ -276,28 +275,22 @@ public final class EmotionWheelManager {
             slotHover[i] = approach(slotHover[i], stickySlot == i ? 1f : 0f, dt, 16f);
         }
 
-        float a = easeOutCubic(MathHelper.clamp(animation, 0f, 1f));
-        float width = context.getScaledWindowWidth();
-        float height = context.getScaledWindowHeight();
+        float a = easeOutCubic(Mth.clamp(animation, 0f, 1f));
+        float width = context.guiWidth();
+        float height = context.guiHeight();
         float cx = width * 0.5f;
         float cy = height * 0.5f;
         float scale = 0.82f + 0.18f * a;
         float inner = INNER_RADIUS * scale;
         float outer = OUTER_RADIUS * scale;
 
-        // Capture the untouched world once. The blur texture is then clipped into
-        // the individual wheel pieces instead of being painted over the whole screen.
-        GlassUtil.BLUR_OFFSET = CustomTheme.clickGuiBlurLevel();
-        if (!CustomTheme.blurDisabled()) GlassUtil.beginFrame(); else GlassUtil.skipFrame();
-
-        // The scrim stays below the glass pieces.
+        // Draw the dark wheel base using deferred GUI primitives.
+        // The old framebuffer blur path is unavailable in the 26.3 extractor.
+        // The scrim stays below the wheel pieces.
         context.fill(0, 0, (int) width, (int) height,
                 alpha(0xFF000000, WHEEL_SCRIM_ALPHA * a));
-        context.draw();
 
-        // The blur is emitted as the actual wedge geometry. Do not regress this to a
-        // bounding quad + stencil: stencil availability changes across framebuffer passes
-        // and previously exposed one large translucent square around the wheel.
+        // Wedges are recorded as lightweight rotated GUI rectangles.
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
             float hover = slotHover[slot];
             float start = -90f + slot * 45f + SECTOR_GAP_DEGREES * 0.5f;
@@ -306,14 +299,13 @@ public final class EmotionWheelManager {
             float pieceAlpha = WHEEL_BASE_ALPHA
                     + (WHEEL_HOVER_ALPHA - WHEEL_BASE_ALPHA) * hover;
 
-            GlassUtil.drawGlassRingSector(context, cx, cy, inner, sectorOuter, start, end,
-                    WHEEL_PIECE_COLOR, pieceAlpha * a,
-                    WHEEL_BLUR_ALPHA * a);
+            GuiRenderUtil26.drawRingSector(context, cx, cy, inner, sectorOuter,
+                    start, end, alpha(WHEEL_PIECE_COLOR, pieceAlpha * a));
         }
 
         float centerRadius = Math.max(1f, inner - 3f);
-        GlassUtil.drawGlassCircle(context, cx, cy, centerRadius,
-                WHEEL_PIECE_COLOR, WHEEL_BASE_ALPHA * a, WHEEL_BLUR_ALPHA * a);
+        GuiRenderUtil26.drawCircle(context, cx, cy, centerRadius,
+                alpha(WHEEL_PIECE_COLOR, WHEEL_BASE_ALPHA * a));
 
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
             int index = page * PAGE_SIZE + slot;
@@ -342,13 +334,13 @@ public final class EmotionWheelManager {
         float dotsY = cy + outer + 15f;
         for (int i = 0; i < pageCount(); i++) {
             float x = cx + (i - (pageCount() - 1) * 0.5f) * 10f;
-            RenderUtil.drawCrispCircle(context, x, dotsY, i == page ? 2.4f : 1.7f,
+            GuiRenderUtil26.drawCircle(context, x, dotsY, i == page ? 2.4f : 1.7f,
                     alpha(i == page ? MenuScreen.ACCENT_LIGHT : 0xFF74747B, a));
         }
 
         float pointerX = cx + (float) cursorX;
         float pointerY = cy + (float) cursorY;
-        RenderUtil.drawCrispCircle(context, pointerX, pointerY, 3.1f, alpha(0xFFFFFFFF, a));
+        GuiRenderUtil26.drawCircle(context, pointerX, pointerY, 3.1f, alpha(0xFFFFFFFF, a));
     }
 
     private void updateHovered() {
@@ -374,16 +366,16 @@ public final class EmotionWheelManager {
     }
 
     /** Returns the sampled clip data used by the skinned player renderer. */
-    public RenderEmotion getRenderEmotion(PlayerEntityRenderState state) {
-        if (mc.world == null || state.spectator || state.deathTime > 0.0f || state.sleepingDirection != null
-                || state.hasVehicle || state.isGliding || state.usingRiptide) return null;
-        Entity entity = mc.world.getEntityById(state.id);
-        if (!(entity instanceof PlayerEntity player)) return null;
+    public RenderEmotion getRenderEmotion(AvatarRenderState state) {
+        if (mc.level == null || state.isSpectator || state.deathTime > 0.0f || state.bedOrientation != null
+                || state.isPassenger || state.isFallFlying || state.isAutoSpinAttack) return null;
+        Entity entity = mc.level.getEntity(state.id);
+        if (!(entity instanceof Player player)) return null;
 
         EmotionType type;
         long started;
         float blend;
-        ActiveEmotion current = active.get(player.getUuid());
+        ActiveEmotion current = active.get(player.getUUID());
         if (current != null) {
             type = current.type;
             started = current.started;
@@ -402,7 +394,7 @@ public final class EmotionWheelManager {
      * Mirrors the upper Pulse bones onto vanilla parts so armor, held items and
      * body-attached cosmetics stay reasonably aligned with the skinned body.
      */
-    public BobjRig.Pose apply(PlayerEntityRenderState state, ModelPart head, ModelPart hat, ModelPart body,
+    public BobjRig.Pose apply(AvatarRenderState state, ModelPart head, ModelPart hat, ModelPart body,
                               ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg) {
         RenderEmotion render = getRenderEmotion(state);
         if (render == null) return null;
@@ -419,7 +411,7 @@ public final class EmotionWheelManager {
             applyBone(pose, "left_arm", leftArm);
             applyBone(pose, "right_leg", rightLeg);
             applyBone(pose, "left_leg", leftLeg);
-            hat.copyTransform(head);
+            hat.loadPose(head.storePose());
             return pose;
         } catch (IOException exception) {
             LOGGER.error("Unable to evaluate Pulse attachment pose", exception);
@@ -476,7 +468,7 @@ public final class EmotionWheelManager {
 
     private static int alpha(int color, float alpha) {
         int sourceAlpha = color >>> 24;
-        int applied = MathHelper.clamp((int) (sourceAlpha * MathHelper.clamp(alpha, 0f, 1f)), 0, 255);
+        int applied = Mth.clamp((int) (sourceAlpha * Mth.clamp(alpha, 0f, 1f)), 0, 255);
         return applied << 24 | color & 0xFFFFFF;
     }
 
@@ -488,12 +480,12 @@ public final class EmotionWheelManager {
         private final EmotionType type;
         private final String playbackId;
         private final long started;
-        private final Perspective previous;
+        private final CameraType previous;
         private final boolean local;
-        private final Vec3d startedAt;
+        private final Vec3 startedAt;
 
-        private ActiveEmotion(EmotionType type, String playbackId, long started, Perspective previous,
-                              boolean local, Vec3d startedAt) {
+        private ActiveEmotion(EmotionType type, String playbackId, long started, CameraType previous,
+                              boolean local, Vec3 startedAt) {
             this.type = type;
             this.playbackId = playbackId;
             this.started = started;
@@ -512,10 +504,10 @@ public final class EmotionWheelManager {
 
         private float blend(long now) {
             long elapsed = elapsed(now);
-            float fadeIn = MathHelper.clamp(elapsed / FADE_IN_MS, 0f, 1f);
+            float fadeIn = Mth.clamp(elapsed / FADE_IN_MS, 0f, 1f);
             if (type.looping()) return smoothStep(fadeIn);
             long left = Math.max(0L, type.durationMs() - elapsed);
-            float fadeOut = MathHelper.clamp(left / FADE_OUT_MS, 0f, 1f);
+            float fadeOut = Mth.clamp(left / FADE_OUT_MS, 0f, 1f);
             return smoothStep(Math.min(fadeIn, fadeOut));
         }
 

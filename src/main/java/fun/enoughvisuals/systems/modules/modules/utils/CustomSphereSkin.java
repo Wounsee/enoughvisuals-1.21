@@ -7,10 +7,9 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.StringSetting;
-import net.minecraft.component.type.ProfileComponent;
-
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import net.minecraft.world.item.component.ResolvableProfile;
 
 @Register(
         name = "Custom Sphere Skin",
@@ -30,7 +29,7 @@ public class CustomSphereSkin extends Module {
 
     public static CustomSphereSkin INSTANCE;
 
-    private ProfileComponent cachedProfile;
+    private ResolvableProfile cachedProfile;
     private String cachedValue = "";
 
     private final ModeSetting skin = add(new ModeSetting(
@@ -59,7 +58,7 @@ public class CustomSphereSkin extends Module {
         INSTANCE = this;
     }
 
-    public ProfileComponent getProfileForRender() {
+    public ResolvableProfile getProfileForRender() {
         String value = getTextureValue();
         if (value == null || value.isBlank()) {
             value = PUMPKIN;
@@ -73,7 +72,7 @@ public class CustomSphereSkin extends Module {
         return cachedProfile;
     }
 
-    public static ProfileComponent getActiveProfileForRender() {
+    public static ResolvableProfile getActiveProfileForRender() {
         CustomSphereSkin module = INSTANCE;
         if (module == null || !module.isEnabled()) {
             return null;
@@ -92,11 +91,11 @@ public class CustomSphereSkin extends Module {
         };
     }
 
-    private ProfileComponent createProfile(String value) {
+    private ResolvableProfile createProfile(String value) {
         UUID id = UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
         GameProfile profile = new GameProfile(id, profileName(id));
-        profile.getProperties().put("textures", new Property("textures", value));
-        return new ProfileComponent(profile);
+        profile.properties().put("textures", new Property("textures", value));
+        return ResolvableProfile.createResolved(profile);
     }
 
     private String profileName(UUID id) {

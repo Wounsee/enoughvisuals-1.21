@@ -1,12 +1,12 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
 @Register(name = "ChinaHat", id = "china_hat", description = "Шляпа мелстроя", category = Category.VISUAL)
 public final class ChinaHat extends Module {
@@ -28,8 +28,8 @@ public final class ChinaHat extends Module {
         renderer.enabled = false;
     }
 
-    public static void renderForPlayer(PlayerEntityRenderState state, PlayerEntityModel model,
-                                       MatrixStack matrices, VertexConsumerProvider buffers, int light) {
+    public static void renderForPlayer(AvatarRenderState state, PlayerModel model,
+                                       PoseStack matrices, SubmitNodeCollector buffers, int light) {
         fun.enoughvisuals.port.ChinaHat.renderForPlayer(state, model, matrices, buffers, light);
     }
 }

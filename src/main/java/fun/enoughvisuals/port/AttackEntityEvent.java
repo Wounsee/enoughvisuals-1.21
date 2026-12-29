@@ -1,6 +1,6 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 public class AttackEntityEvent extends Event {
    private Entity entity;

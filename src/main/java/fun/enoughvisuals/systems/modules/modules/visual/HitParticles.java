@@ -1,7 +1,5 @@
 package fun.enoughvisuals.systems.modules.modules.visual;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
@@ -11,24 +9,19 @@ import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SelectSetting;
 import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
@@ -45,13 +38,13 @@ public class HitParticles extends Module {
     private static HitParticles INSTANCE;
     private static boolean registered = false;
 
-    private static final Identifier BLOOM_TEXTURE = Identifier.of("enough", "textures/bloom.png");
-    private static final Identifier STAR1_TEXTURE = Identifier.of("enough", "textures/particles/star1.png");
-    private static final Identifier STAR2_TEXTURE = Identifier.of("enough", "textures/particles/star2.png");
-    private static final Identifier HEART_TEXTURE = Identifier.of("enough", "textures/particles/heart.png");
-    private static final Identifier CROWN_TEXTURE = Identifier.of("enough", "textures/particles/crown.png");
-    private static final Identifier LIGHTNING_TEXTURE = Identifier.of("enough", "textures/particles/lightning.png");
-    private static final Identifier SNOWFLAKE_TEXTURE = Identifier.of("enough", "textures/particles/snowflake.png");
+    private static final Identifier BLOOM_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/bloom.png");
+    private static final Identifier STAR1_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/star1.png");
+    private static final Identifier STAR2_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/star2.png");
+    private static final Identifier HEART_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/heart.png");
+    private static final Identifier CROWN_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/crown.png");
+    private static final Identifier LIGHTNING_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/lightning.png");
+    private static final Identifier SNOWFLAKE_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/particles/snowflake.png");
     private static final Identifier[] ALL_PARTICLE_TEXTURES = new Identifier[]{
             STAR1_TEXTURE, STAR2_TEXTURE, HEART_TEXTURE, CROWN_TEXTURE, LIGHTNING_TEXTURE, SNOWFLAKE_TEXTURE, BLOOM_TEXTURE
     };
@@ -171,7 +164,8 @@ public class HitParticles extends Module {
     @Override
     protected void onEnable() {
         if (!registered) {
-            HudRenderCallback.EVENT.register(this::onRender2D);
+            HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "hit_particles"),
+                    (drawContext, tickCounter) -> onRender2D(drawContext, tickCounter));
             registered = true;
         }
     }
@@ -200,7 +194,7 @@ public class HitParticles extends Module {
 
     public static void onHit(Entity target) {
         if (INSTANCE == null || !INSTANCE.isEnabled()) return;
-        if (mc.player == null || mc.world == null || target == null) return;
+        if (mc.player == null || mc.level == null || target == null) return;
         if (!INSTANCE.isVisibleTarget(target)) return;
         INSTANCE.spawnBurst(target);
     }
@@ -210,8 +204,8 @@ public class HitParticles extends Module {
     }
 
     private void spawnBurst(Entity target) {
-        Box box = target.getBoundingBox();
-        Vec3d center = box.getCenter().add(0.0, -target.getHeight() * 0.08, 0.0);
+        AABB box = target.getBoundingBox();
+        Vec3 center = box.getCenter().add(0.0, -target.getBbHeight() * 0.08, 0.0);
         int count = (int) this.count.get().doubleValue();
         float speedMul = speed.get().floatValue();
         float baseLife = life.get().floatValue();
@@ -250,22 +244,22 @@ public class HitParticles extends Module {
         }
     }
 
-    private ParticleMotion normalMotion(Vec3d center, float speedMul) {
+    private ParticleMotion normalMotion(Vec3 center, float speedMul) {
         double angle = random.nextDouble() * Math.PI * 2.0;
         double verticalAngle = Math.toRadians(16.0 + random.nextDouble() * 44.0);
         double spd = (0.036 + random.nextDouble() * 0.066) * speedMul;
         double horizontalSpeed = Math.cos(verticalAngle) * spd;
         double rise = Math.sin(verticalAngle) * spd + 0.009;
-        Vec3d velocity = new Vec3d(Math.cos(angle) * horizontalSpeed, rise, Math.sin(angle) * horizontalSpeed);
+        Vec3 velocity = new Vec3(Math.cos(angle) * horizontalSpeed, rise, Math.sin(angle) * horizontalSpeed);
         return new ParticleMotion(center, velocity, velocity, 0f);
     }
 
-    private ParticleMotion appearingMotion(Box box, float speedMul) {
-        Vec3d center = box.getCenter();
+    private ParticleMotion appearingMotion(AABB box, float speedMul) {
+        Vec3 center = box.getCenter();
         double padding = 0.16 + random.nextDouble() * 0.24;
-        double x = MathHelper.lerp(random.nextDouble(), box.minX, box.maxX);
-        double y = MathHelper.lerp(random.nextDouble(), box.minY, box.maxY);
-        double z = MathHelper.lerp(random.nextDouble(), box.minZ, box.maxZ);
+        double x = Mth.lerp(random.nextDouble(), box.minX, box.maxX);
+        double y = Mth.lerp(random.nextDouble(), box.minY, box.maxY);
+        double z = Mth.lerp(random.nextDouble(), box.minZ, box.maxZ);
 
         int face = random.nextInt(5);
         if (face == 0) {
@@ -280,19 +274,19 @@ public class HitParticles extends Module {
             y = box.minY - padding * 0.55;
         }
 
-        Vec3d spawnPos = new Vec3d(x, y, z);
-        Vec3d fromCenter = spawnPos.subtract(center);
-        Vec3d side = new Vec3d(fromCenter.x, 0.0, fromCenter.z);
-        if (side.lengthSquared() < 1.0E-5) {
+        Vec3 spawnPos = new Vec3(x, y, z);
+        Vec3 fromCenter = spawnPos.subtract(center);
+        Vec3 side = new Vec3(fromCenter.x, 0.0, fromCenter.z);
+        if (side.lengthSqr() < 1.0E-5) {
             double angle = random.nextDouble() * Math.PI * 2.0;
-            side = new Vec3d(Math.cos(angle), 0.0, Math.sin(angle));
+            side = new Vec3(Math.cos(angle), 0.0, Math.sin(angle));
         }
         side = side.normalize();
 
         double sideSpeed = (0.040 + random.nextDouble() * 0.078) * speedMul;
         double downSpeed = (0.010 + random.nextDouble() * 0.040) * speedMul;
-        Vec3d launchVelocity = side.multiply(sideSpeed).add(0.0, -downSpeed, 0.0);
-        Vec3d initialVelocity = side.multiply(sideSpeed * (0.03 + random.nextDouble() * 0.04)).add(0.0, -downSpeed * 0.18, 0.0);
+        Vec3 launchVelocity = side.scale(sideSpeed).add(0.0, -downSpeed, 0.0);
+        Vec3 initialVelocity = side.scale(sideSpeed * (0.03 + random.nextDouble() * 0.04)).add(0.0, -downSpeed * 0.18, 0.0);
         float appearDelay = 6.0f + random.nextFloat() * 5.0f;
         return new ParticleMotion(spawnPos, initialVelocity, launchVelocity, appearDelay);
     }
@@ -338,20 +332,20 @@ public class HitParticles extends Module {
         };
     }
 
-    private void onRender2D(DrawContext ctx, RenderTickCounter tickCounter) {
-        if (!isEnabled() || mc.player == null || mc.world == null) return;
+    private void onRender2D(GuiGraphicsExtractor ctx, DeltaTracker tickCounter) {
+        if (!isEnabled() || mc.player == null || mc.level == null) return;
         if (particles.isEmpty()) return;
 
         long now = System.currentTimeMillis();
         updateParticles(now);
 
-        Camera camera = mc.gameRenderer.getCamera();
-        Vec3d eye = camera.getPos();
-        float tickDelta = tickCounter.getTickDelta(true);
+        Camera camera = mc.gameRenderer.mainCamera();
+        Vec3 eye = camera.position();
+        float tickDelta = tickCounter.getGameTimeDeltaPartialTick(true);
         for (HitParticle particle : particles) {
             if (!isPointVisible(eye, particle.pos)) continue;
 
-            Vec3d screen = projectToScreen(particle.pos.x, particle.pos.y, particle.pos.z, camera, tickDelta);
+            Vec3 screen = projectToScreen(particle.pos.x, particle.pos.y, particle.pos.z, camera, tickDelta);
             if (screen == null) continue;
 
             float lifeRatio = particle.life / particle.maxLife;
@@ -359,55 +353,46 @@ public class HitParticles extends Module {
             if (fade <= 0.01f) continue;
 
             float progress = 1f - lifeRatio;
-            float distance = (float) camera.getPos().distanceTo(particle.pos);
-            float distanceScale = MathHelper.clamp(1.38f - distance * 0.065f, 0.66f, 1.28f);
+            float distance = (float) camera.position().distanceTo(particle.pos);
+            float distanceScale = Mth.clamp(1.38f - distance * 0.065f, 0.66f, 1.28f);
             float appear = easeOutCubic(particle.appearFactor());
             float size = particle.baseSize * distanceScale * (0.96f + progress * 0.55f) * (0.34f + appear * 0.66f);
 
             float px = (float) screen.x;
             float py = (float) screen.y;
-            float alpha = MathHelper.clamp(fade * 1.28f * appear, 0.0f, 1.0f);
+            float alpha = Mth.clamp(fade * 1.28f * appear, 0.0f, 1.0f);
 
             drawParticle(ctx, particle, px, py, size, alpha);
         }
     }
 
-    private void drawParticle(DrawContext ctx, HitParticle particle, float x, float y, float size, float alpha) {
+    private void drawParticle(GuiGraphicsExtractor ctx, HitParticle particle, float x, float y, float size, float alpha) {
         float bloomSize = size * 1.9f;
         drawTintedImage(ctx, BLOOM_TEXTURE, x, y, bloomSize, particle.rgbColor, alpha * 0.52f, particle.rotation * 0.4f);
         drawTintedImage(ctx, particle.texture, x, y, size, particle.rgbColor, alpha, particle.rotation);
     }
 
-    private void drawTintedImage(DrawContext ctx, Identifier texture, float centerX, float centerY, float size, int rgbColor, float alpha, float rotationDeg) {
-        if (alpha <= 0.004f) return;
+    private void drawTintedImage(GuiGraphicsExtractor ctx, Identifier texture, float centerX, float centerY,
+                                 float size, int rgbColor, float alpha, float rotationDeg) {
+        if (alpha <= 0.004f || size <= 0.0f) return;
 
-        float x = centerX - size * 0.5f;
-        float y = centerY - size * 0.5f;
-        float r = ((rgbColor >> 16) & 0xFF) / 255f;
-        float g = ((rgbColor >> 8) & 0xFF) / 255f;
-        float b = (rgbColor & 0xFF) / 255f;
+        int x = Math.round(centerX - size * 0.5f);
+        int y = Math.round(centerY - size * 0.5f);
+        int width = Math.max(1, Math.round(size));
+        int height = width;
+        int r = (rgbColor >> 16) & 0xFF;
+        int g = (rgbColor >> 8) & 0xFF;
+        int b = rgbColor & 0xFF;
+        int a = Mth.clamp(Math.round(alpha * 255.0f), 0, 255);
+        int tint = (a << 24) | (r << 16) | (g << 8) | b;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-        RenderSystem.setShaderTexture(0, texture);
-
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(centerX, centerY, 0f);
-        ctx.getMatrices().multiply(new Quaternionf().rotateZ((float) Math.toRadians(rotationDeg)));
-        ctx.getMatrices().translate(-centerX, -centerY, 0f);
-
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        var matrix = ctx.getMatrices().peek().getPositionMatrix();
-
-        buffer.vertex(matrix, x, y, 0f).texture(0f, 0f).color(r, g, b, alpha);
-        buffer.vertex(matrix, x, y + size, 0f).texture(0f, 1f).color(r, g, b, alpha);
-        buffer.vertex(matrix, x + size, y + size, 0f).texture(1f, 1f).color(r, g, b, alpha);
-        buffer.vertex(matrix, x + size, y, 0f).texture(1f, 0f).color(r, g, b, alpha);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
-
-        ctx.getMatrices().pop();
-        RenderSystem.disableBlend();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(centerX, centerY);
+        ctx.pose().rotate((float) Math.toRadians(rotationDeg));
+        ctx.pose().translate(-centerX, -centerY);
+        ctx.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0f, 0.0f,
+                width, height, 16, 16, 16, 16, tint);
+        ctx.pose().popMatrix();
     }
 
     private void updateParticles(long now) {
@@ -432,13 +417,13 @@ public class HitParticles extends Module {
 
             if (p.appearDelay > 0f) {
                 p.appearDelay = Math.max(0f, p.appearDelay - dt);
-                p.pos = p.pos.add(p.velocity.multiply(dt));
+                p.pos = p.pos.add(p.velocity.scale(dt));
                 if (p.appearDelay <= 0f) {
                     p.velocity = p.launchVelocity;
                 }
             } else {
-                p.pos = p.pos.add(p.velocity.multiply(dt));
-                p.velocity = p.velocity.multiply(Math.pow(0.945, dt));
+                p.pos = p.pos.add(p.velocity.scale(dt));
+                p.velocity = p.velocity.scale(Math.pow(0.945, dt));
                 p.velocity = p.velocity.add(0.0, -0.0013 * dt, 0.0);
             }
             p.rotation += p.rotationSpeed * dt;
@@ -446,22 +431,22 @@ public class HitParticles extends Module {
     }
 
     private float easeOutCubic(float value) {
-        float t = 1.0f - MathHelper.clamp(value, 0.0f, 1.0f);
+        float t = 1.0f - Mth.clamp(value, 0.0f, 1.0f);
         return 1.0f - t * t * t;
     }
 
     private boolean isVisibleTarget(Entity target) {
-        Vec3d eye = mc.player.getCameraPosVec(1.0f);
-        Box box = target.getBoundingBox();
-        Vec3d center = box.getCenter();
+        Vec3 eye = mc.player.getEyePosition(1.0f);
+        AABB box = target.getBoundingBox();
+        Vec3 center = box.getCenter();
 
         if (isPointVisible(eye, center)) return true;
-        if (isPointVisible(eye, new Vec3d(center.x, box.maxY - 0.05, center.z))) return true;
-        if (isPointVisible(eye, new Vec3d(center.x, box.minY + 0.05, center.z))) return true;
-        if (isPointVisible(eye, new Vec3d(box.minX + 0.07, center.y, center.z))) return true;
-        if (isPointVisible(eye, new Vec3d(box.maxX - 0.07, center.y, center.z))) return true;
-        if (isPointVisible(eye, new Vec3d(center.x, center.y, box.minZ + 0.07))) return true;
-        return isPointVisible(eye, new Vec3d(center.x, center.y, box.maxZ - 0.07));
+        if (isPointVisible(eye, new Vec3(center.x, box.maxY - 0.05, center.z))) return true;
+        if (isPointVisible(eye, new Vec3(center.x, box.minY + 0.05, center.z))) return true;
+        if (isPointVisible(eye, new Vec3(box.minX + 0.07, center.y, center.z))) return true;
+        if (isPointVisible(eye, new Vec3(box.maxX - 0.07, center.y, center.z))) return true;
+        if (isPointVisible(eye, new Vec3(center.x, center.y, box.minZ + 0.07))) return true;
+        return isPointVisible(eye, new Vec3(center.x, center.y, box.maxZ - 0.07));
     }
 
     private int rainbowColor(float offset) {
@@ -469,37 +454,36 @@ public class HitParticles extends Module {
         return java.awt.Color.HSBtoRGB(hue, 0.58f, 1.0f) & 0x00FFFFFF;
     }
 
-    private boolean isPointVisible(Vec3d from, Vec3d to) {
-        RaycastContext context = new RaycastContext(
+    private boolean isPointVisible(Vec3 from, Vec3 to) {
+        ClipContext context = new ClipContext(
                 from,
                 to,
-                RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE,
+                ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE,
                 mc.player
         );
-        BlockHitResult hit = mc.world.raycast(context);
+        BlockHitResult hit = mc.level.clip(context);
         if (hit.getType() == HitResult.Type.MISS) return true;
 
-        double hitDistSq = from.squaredDistanceTo(hit.getPos());
-        double pointDistSq = from.squaredDistanceTo(to);
+        double hitDistSq = from.distanceToSqr(hit.getLocation());
+        double pointDistSq = from.distanceToSqr(to);
         return hitDistSq + 1.0E-4 >= pointDistSq;
     }
 
-    private Vec3d projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3d camPos = camera.getPos();
+    private Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
+        Vec3 camPos = camera.position();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
-        Quaternionf rotation = new Quaternionf(camera.getRotation()).conjugate();
+        Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();
         pos.rotate(rotation);
 
         if (pos.z >= 0) return null;
 
-        GameRendererAccessor gameRendererAccessor = (GameRendererAccessor) mc.gameRenderer;
-        double fov = gameRendererAccessor.invokeGetFov(camera, tickDelta, true);
+        double fov = camera.getFov();
         float halfFovTan = (float) Math.tan(Math.toRadians(fov) / 2.0);
 
-        float screenWidth = mc.getWindow().getScaledWidth();
-        float screenHeight = mc.getWindow().getScaledHeight();
+        float screenWidth = mc.getWindow().getGuiScaledWidth();
+        float screenHeight = mc.getWindow().getGuiScaledHeight();
         float scale = (screenHeight / 2.0f) / halfFovTan;
 
         float screenX = screenWidth / 2.0f + (pos.x / -pos.z) * scale;
@@ -508,10 +492,10 @@ public class HitParticles extends Module {
         if (screenX < -256 || screenX > screenWidth + 256 || screenY < -256 || screenY > screenHeight + 256) {
             return null;
         }
-        return new Vec3d(screenX, screenY, 0.0);
+        return new Vec3(screenX, screenY, 0.0);
     }
 
-    private record ParticleMotion(Vec3d pos, Vec3d initialVelocity, Vec3d launchVelocity, float appearDelay) {
+    private record ParticleMotion(Vec3 pos, Vec3 initialVelocity, Vec3 launchVelocity, float appearDelay) {
     }
 
     private static LinkedHashSet<String> defaults(String... values) {
@@ -523,9 +507,9 @@ public class HitParticles extends Module {
     }
 
     private static final class HitParticle {
-        Vec3d pos;
-        Vec3d velocity;
-        final Vec3d launchVelocity;
+        Vec3 pos;
+        Vec3 velocity;
+        final Vec3 launchVelocity;
         float life;
         final float maxLife;
         final float baseSize;
@@ -536,7 +520,7 @@ public class HitParticles extends Module {
         float appearDelay;
         final float maxAppearDelay;
 
-        private HitParticle(Vec3d pos, Vec3d velocity, Vec3d launchVelocity, float life, float maxLife, float baseSize,
+        private HitParticle(Vec3 pos, Vec3 velocity, Vec3 launchVelocity, float life, float maxLife, float baseSize,
                             float rotation, float rotationSpeed, Identifier texture, int rgbColor, float appearDelay) {
             this.pos = pos;
             this.velocity = velocity;
@@ -554,7 +538,7 @@ public class HitParticles extends Module {
 
         private float appearFactor() {
             if (maxAppearDelay <= 0f) return 1f;
-            return 1f - MathHelper.clamp(appearDelay / maxAppearDelay, 0f, 1f);
+            return 1f - Mth.clamp(appearDelay / maxAppearDelay, 0f, 1f);
         }
     }
 }

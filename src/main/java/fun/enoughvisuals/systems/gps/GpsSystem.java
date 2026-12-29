@@ -4,17 +4,8 @@ import fun.enoughvisuals.Info;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.SolarIcons;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
@@ -27,10 +18,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.DisplaySlot;
 
 public final class GpsSystem {
 
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final GpsSystem INSTANCE = new GpsSystem();
@@ -48,7 +47,7 @@ public final class GpsSystem {
             this.createdAt = System.currentTimeMillis();
         }
 
-        Vec3d getPos() { return new Vec3d(x, y, z); }
+        Vec3 getPos() { return new Vec3(x, y, z); }
     }
 
     private final List<Waypoint> waypoints = new CopyOnWriteArrayList<>();
@@ -63,12 +62,12 @@ public final class GpsSystem {
                                boolean event, long createdAt, int distance) {
     }
 
-    public boolean openGuiIfBound(int key, MinecraftClient client) {
+    public boolean openGuiIfBound(int key, Minecraft client) {
         return false;
     }
 
     private Path getSaveFile() {
-        return mc.runDirectory.toPath().resolve("enoughvisuals").resolve("gps.json");
+        return mc.gameDirectory.toPath().resolve("enoughvisuals").resolve("gps.json");
     }
 
     private void load() {
@@ -94,13 +93,13 @@ public final class GpsSystem {
     }
 
     private String getCurrentScope() {
-        if (mc.isInSingleplayer()) return "singleplayer";
-        if (mc.getCurrentServerEntry() == null) return "unknown";
-        String ip = mc.getCurrentServerEntry().address.toLowerCase();
+        if (mc.isLocalServer()) return "singleplayer";
+        if (mc.getCurrentServer() == null) return "unknown";
+        String ip = mc.getCurrentServer().ip.toLowerCase();
 
         String subServer = "unknown";
-        if (mc.world != null && mc.world.getScoreboard() != null) {
-            var obj = mc.world.getScoreboard().getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+        if (mc.level != null && mc.level.getScoreboard() != null) {
+            var obj = mc.level.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
             if (obj != null && obj.getDisplayName() != null) {
                 String title = obj.getDisplayName().getString().toLowerCase();
                 Matcher m = Pattern.compile("анархия\\s*[- ]?\\s*(\\d+)?").matcher(title);
@@ -116,7 +115,7 @@ public final class GpsSystem {
 
     public List<WaypointView> listActiveWaypoints() {
         String scope = getCurrentScope();
-        Vec3d playerPos = mc.player == null ? null : mc.player.getPos();
+        Vec3 playerPos = mc.player == null ? null : mc.player.position();
         List<Waypoint> active = waypoints.stream()
                 .filter(w -> w.scope.equals(scope))
                 .collect(Collectors.toList());
@@ -152,7 +151,7 @@ public final class GpsSystem {
     }
 
     public BlockPos currentPlayerBlockPos() {
-        return mc.player == null ? null : mc.player.getBlockPos();
+        return mc.player == null ? null : mc.player.blockPosition();
     }
 
     public void addWaypoint(String name, double x, double y, double z, boolean isEvent) {
@@ -245,15 +244,15 @@ public final class GpsSystem {
     }
 
     private void sendMessage(String text) {
-        if (mc.inGameHud != null) {
-            MutableText prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
-            MutableText message = Text.literal(text).setStyle(net.minecraft.text.Style.EMPTY.withColor(0xFFFFFF));
-            mc.inGameHud.getChatHud().addMessage(prefix.append(message));
+        if (mc.gui != null) {
+            MutableComponent prefix = fun.enoughvisuals.utils.font.TextGradientUtil.gradient(Info.CHAT_PREFIX, 0x6D3BFF, 0xD2D5FF);
+            MutableComponent message = Component.literal(text).setStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFFF));
+            mc.gui.chatListener().handleSystemMessage(prefix.append(message), false);
         }
     }
 
-    public void renderOverlay(DrawContext ctx, float tickDelta) {
-        if (mc.player == null || mc.world == null || waypoints.isEmpty()) return;
+    public void renderOverlay(GuiGraphicsExtractor ctx, float tickDelta) {
+        if (mc.player == null || mc.level == null || waypoints.isEmpty()) return;
 
         long now = System.currentTimeMillis();
 
@@ -261,21 +260,21 @@ public final class GpsSystem {
         if (removedOld) save();
 
         String scope = getCurrentScope();
-        Camera camera = mc.gameRenderer.getCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
 
         for (Waypoint w : waypoints) {
             if (!w.scope.equals(scope)) continue;
 
-            Vec3d pos2d = projectToScreen(w.x, w.y + 1.5, w.z, camera, tickDelta);
+            Vec3 pos2d = projectToScreen(w.x, w.y + 1.5, w.z, camera, tickDelta);
 
             if (pos2d != null) {
-                double dist = mc.player.getPos().distanceTo(w.getPos());
+                double dist = mc.player.position().distanceTo(w.getPos());
                 drawGpsTag(ctx, w.name, (int)dist, (float)pos2d.x, (float)pos2d.y);
             }
         }
     }
 
-    private void drawGpsTag(DrawContext ctx, String name, int distance, float x, float y) {
+    private void drawGpsTag(GuiGraphicsExtractor ctx, String name, int distance, float x, float y) {
         String distText = distance + " блоков";
         float nameSize = 8.5f;
         float distSize = 7.0f;
@@ -288,30 +287,29 @@ public final class GpsSystem {
         drawCenteredShadow(ctx, distText, x, ry + 31, distSize, 0xFFFFFFFF, CustomFontRenderer.FontWeight.REGULAR);
     }
 
-    private void drawCenteredShadow(DrawContext ctx, String text, float cx, float y, float size, int color, CustomFontRenderer.FontWeight weight) {
+    private void drawCenteredShadow(GuiGraphicsExtractor ctx, String text, float cx, float y, float size, int color, CustomFontRenderer.FontWeight weight) {
         float width = CustomFontRenderer.getTextWidth(text, size, weight);
         float startX = cx - width / 2f;
         CustomFontRenderer.drawText(ctx, text, startX, y, size, color, weight);
     }
 
-    private static Vec3d projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
-        Vec3d camPos = camera.getPos();
+    private static Vec3 projectToScreen(double x, double y, double z, Camera camera, float tickDelta) {
+        Vec3 camPos = camera.position();
         Vector4f pos = new Vector4f((float) (x - camPos.x), (float) (y - camPos.y), (float) (z - camPos.z), 1.0f);
 
-        Quaternionf rotation = new Quaternionf(camera.getRotation()).conjugate();
+        Quaternionf rotation = new Quaternionf(camera.rotation()).conjugate();
         pos.rotate(rotation);
 
         if (pos.z >= 0) return null;
 
-        GameRendererAccessor accessor = (GameRendererAccessor) mc.gameRenderer;
-        double fov = accessor.invokeGetFov(camera, tickDelta, true);
+        double fov = camera.getFov();
         float halfFovTan = (float) Math.tan(Math.toRadians(fov) / 2.0);
 
-        float screenHeight = mc.getWindow().getScaledHeight();
+        float screenHeight = mc.getWindow().getGuiScaledHeight();
         float scale = (screenHeight / 2.0f) / halfFovTan;
 
-        return new Vec3d(
-                mc.getWindow().getScaledWidth() / 2.0 + (pos.x / -pos.z) * scale,
+        return new Vec3(
+                mc.getWindow().getGuiScaledWidth() / 2.0 + (pos.x / -pos.z) * scale,
                 screenHeight / 2.0 - (pos.y / -pos.z) * scale,
                 0
         );

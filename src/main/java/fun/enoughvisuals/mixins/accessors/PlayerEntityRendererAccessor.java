@@ -1,18 +1,18 @@
 package fun.enoughvisuals.mixins.accessors;
 
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-@Mixin(PlayerEntityRenderer.class)
+@Mixin(AvatarRenderer.class)
 public interface PlayerEntityRendererAccessor {
 
-    @Invoker("renderRightArm")
-    void enoughvisuals$renderRightArm(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, Identifier skinTexture, boolean slim);
+    @Invoker("renderRightHand")
+    void enoughvisuals$renderRightArm(PoseStack poseStack, SubmitNodeCollector collector, int light, Identifier skinTexture, boolean hasSleeve);
 
-    @Invoker("renderLeftArm")
-    void enoughvisuals$renderLeftArm(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, Identifier skinTexture, boolean slim);
+    @Invoker("renderLeftHand")
+    void enoughvisuals$renderLeftArm(PoseStack poseStack, SubmitNodeCollector collector, int light, Identifier skinTexture, boolean hasSleeve);
 }

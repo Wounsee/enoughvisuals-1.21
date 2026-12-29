@@ -1,13 +1,13 @@
 package fun.enoughvisuals.systems.webpanel;
 
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImageWrite;
 import org.lwjgl.system.MemoryUtil;
@@ -20,9 +20,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Captures the already-rendered first-person Minecraft framebuffer for an
- * in-process Chromium MediaStream. It never enumerates an OS camera and never
- * runs a second world pass, so shader packs and hand shaders remain re-entrant.
+ * Captures the already-rendered Minecraft color texture through the 26.3 GPU
+ * readback API and exposes it as an in-process Chromium MediaStream frame.
+ * It does not enumerate or access an operating-system camera.
  */
 public final class MinecraftVirtualCamera {
     public static final int WIDTH = 640;
@@ -36,7 +36,9 @@ public final class MinecraftVirtualCamera {
     });
     private static final AtomicBoolean ENCODING = new AtomicBoolean();
 
-    private static SimpleFramebuffer captureFramebuffer;
+    private static GpuBuffer readbackBuffer;
+    private static int readbackWidth;
+    private static int readbackHeight;
     private static long lastCaptureNanos;
     private static volatile String latestFrameDataUrl;
     private static volatile long latestFrameSequence;
@@ -56,63 +58,108 @@ public final class MinecraftVirtualCamera {
         return false;
     }
 
-    /** Copies either the world-only stage or the final GUI stage into the browser stream. */
+    /** Copies the selected render stage into a CPU-readable staging buffer. */
     public static void captureFrame(boolean guiStage) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         WebPanels webPanels = WebPanels.getInstance();
-        if (client == null || client.world == null || client.player == null
+        if (client == null || client.level == null || client.player == null
                 || webPanels == null || !webPanels.needsVirtualCameraFrames()) return;
         if (webPanels.streamVirtualCameraGui() != guiStage) return;
-        if (!RenderSystem.isOnRenderThread() || ENCODING.get()) return;
+        if (!RenderSystem.isOnRenderThread() || !ENCODING.compareAndSet(false, true)) return;
 
         long now = System.nanoTime();
-        if (now - lastCaptureNanos < FRAME_INTERVAL_NANOS) return;
+        if (now - lastCaptureNanos < FRAME_INTERVAL_NANOS) {
+            ENCODING.set(false);
+            return;
+        }
         lastCaptureNanos = now;
 
-        Framebuffer source = client.getFramebuffer();
-        int oldReadFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        int oldDrawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        int oldPackAlignment = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
         try {
-            ensureFramebuffer();
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.fbo);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, captureFramebuffer.fbo);
-            GL30.glBlitFramebuffer(
-                    0, 0, source.textureWidth, source.textureHeight,
-                    0, 0, WIDTH, HEIGHT,
-                    GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
-
-            ByteBuffer pixels = MemoryUtil.memAlloc(WIDTH * HEIGHT * 3);
-            try {
-                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, captureFramebuffer.fbo);
-                GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-                GL11.glReadPixels(0, 0, WIDTH, HEIGHT, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, pixels);
-
-                byte[] rawBottomUp = new byte[pixels.remaining()];
-                pixels.get(rawBottomUp);
-                if (ENCODING.compareAndSet(false, true)) {
-                    ENCODER.execute(() -> encodeFrame(rawBottomUp));
-                }
-            } finally {
-                MemoryUtil.memFree(pixels);
+            if (client.gameRenderer == null) {
+                ENCODING.set(false);
+                return;
             }
-        } catch (Throwable ignored) {
+
+            RenderTarget source = client.gameRenderer.mainRenderTarget();
+            GpuTexture colorTexture = source.getColorTexture();
+            if (colorTexture == null || source.width <= 0 || source.height <= 0) {
+                ENCODING.set(false);
+                return;
+            }
+
+            ensureReadbackBuffer(source.width, source.height);
+            GpuBuffer destination = readbackBuffer;
+            int sourceWidth = source.width;
+            int sourceHeight = source.height;
+
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            encoder.copyTextureToBuffer(
+                    colorTexture,
+                    destination,
+                    0L,
+                    () -> onReadbackComplete(destination, sourceWidth, sourceHeight),
+                    0,
+                    0,
+                    0,
+                    sourceWidth,
+                    sourceHeight
+            );
+            encoder.submit();
+        } catch (Throwable error) {
             ENCODING.set(false);
-        } finally {
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, oldPackAlignment);
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFbo);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFbo);
         }
     }
 
-    private static void ensureFramebuffer() {
-        if (captureFramebuffer != null
-                && captureFramebuffer.textureWidth == WIDTH
-                && captureFramebuffer.textureHeight == HEIGHT
-                && captureFramebuffer.useDepthAttachment) return;
-        if (captureFramebuffer != null) captureFramebuffer.delete();
-        captureFramebuffer = new SimpleFramebuffer(WIDTH, HEIGHT, true);
-        captureFramebuffer.setTexFilter(GL11.GL_LINEAR);
+    private static void ensureReadbackBuffer(int width, int height) {
+        if (readbackBuffer != null && readbackWidth == width && readbackHeight == height
+                && !readbackBuffer.isClosed()) {
+            return;
+        }
+        if (readbackBuffer != null && !readbackBuffer.isClosed()) {
+            readbackBuffer.close();
+        }
+        long byteSize = Math.multiplyExact(Math.multiplyExact((long) width, height), 4L);
+        readbackBuffer = RenderSystem.getDevice().createBuffer(
+                () -> "Enough Visuals virtual camera readback",
+                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+                byteSize
+        );
+        readbackWidth = width;
+        readbackHeight = height;
+    }
+
+    private static void onReadbackComplete(GpuBuffer buffer, int sourceWidth, int sourceHeight) {
+        try (GpuBufferSlice.MappedView mapped = buffer.map(true, false)) {
+            ByteBuffer pixels = mapped.data();
+            byte[] rawBottomUp = downsampleRgbaToRgb(pixels, sourceWidth, sourceHeight);
+            ENCODER.execute(() -> encodeFrame(rawBottomUp));
+        } catch (Throwable error) {
+            ENCODING.set(false);
+        }
+    }
+
+    /**
+     * MainTarget uses RGBA8_UNORM in Minecraft 26.3. The GPU copy is tightly
+     * packed; nearest-neighbour sampling reduces the frame to the browser's
+     * fixed 640x360 stream size while removing alpha.
+     */
+    private static byte[] downsampleRgbaToRgb(ByteBuffer source, int sourceWidth, int sourceHeight) {
+        byte[] rgb = new byte[WIDTH * HEIGHT * 3];
+        int sourceCapacity = source.capacity();
+
+        for (int y = 0; y < HEIGHT; y++) {
+            int srcY = Math.min(sourceHeight - 1, (int) ((long) y * sourceHeight / HEIGHT));
+            for (int x = 0; x < WIDTH; x++) {
+                int srcX = Math.min(sourceWidth - 1, (int) ((long) x * sourceWidth / WIDTH));
+                int sourceIndex = (srcY * sourceWidth + srcX) * 4;
+                int targetIndex = (y * WIDTH + x) * 3;
+                if (sourceIndex + 2 >= sourceCapacity) continue;
+                rgb[targetIndex] = source.get(sourceIndex);
+                rgb[targetIndex + 1] = source.get(sourceIndex + 1);
+                rgb[targetIndex + 2] = source.get(sourceIndex + 2);
+            }
+        }
+        return rgb;
     }
 
     private static void encodeFrame(byte[] rawBottomUp) {

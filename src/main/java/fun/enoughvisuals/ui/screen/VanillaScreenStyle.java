@@ -6,19 +6,16 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.font.SolarIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.AddServerScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.screen.option.GameOptionsScreen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.gui.screen.world.CreateWorldScreen;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 public final class VanillaScreenStyle {
     private static final int BUTTON = 0xFF151515;
@@ -32,20 +29,20 @@ public final class VanillaScreenStyle {
     }
 
     public static boolean shouldStyle() {
-        Screen screen = MinecraftClient.getInstance().currentScreen;
-        return screen instanceof GameMenuScreen;
+        Screen screen = Minecraft.getInstance().gui.screen();
+        return screen instanceof PauseScreen;
     }
 
-    public static boolean shouldStyleButton(ClickableWidget widget) {
+    public static boolean shouldStyleButton(AbstractWidget widget) {
         if (shouldStyle()) return true;
 
-        Screen screen = MinecraftClient.getInstance().currentScreen;
-        if (!(screen instanceof SelectWorldScreen || screen instanceof MultiplayerScreen
-                || screen instanceof CreateWorldScreen || screen instanceof AddServerScreen)) {
+        Screen screen = Minecraft.getInstance().gui.screen();
+        if (!(screen instanceof SelectWorldScreen || screen instanceof JoinMultiplayerScreen
+                || screen instanceof CreateWorldScreen)) {
             return false;
         }
         if (widget.getY() < screen.height - 55) return false;
-        if (!(widget.getMessage().getContent() instanceof TranslatableTextContent content)) return false;
+        if (!(widget.getMessage().getContents() instanceof TranslatableContents content)) return false;
 
         return switch (content.getKey()) {
             case "selectWorld.select", "selectWorld.create", "selectWorld.edit", "selectWorld.delete",
@@ -56,26 +53,25 @@ public final class VanillaScreenStyle {
         };
     }
 
-    public static void drawButton(DrawContext context, ClickableWidget widget, float alpha, float hover) {
+    public static void drawButton(GuiGraphicsExtractor context, AbstractWidget widget, float alpha, float hover) {
         pushButtonHover(context, widget, hover);
         try {
             drawButtonBody(context, widget, alpha, hover);
         } finally {
-            context.getMatrices().pop();
+            context.pose().popMatrix();
         }
     }
 
-    private static void drawButtonBody(DrawContext context, ClickableWidget widget, float alpha, float hover) {
+    private static void drawButtonBody(GuiGraphicsExtractor context, AbstractWidget widget, float alpha, float hover) {
         float x = widget.getX();
         float y = widget.getY();
         float width = widget.getWidth();
         float height = widget.getHeight();
         float opacity = alpha * (widget.active ? 1f : 0.46f);
 
-        context.getMatrices().push();
-        RenderUtil.drawRoundedRect(context, x, y + 1f, width, height, 6f,
+        fillRect(context, x, y + 1f, x + width, y + height + 1f,
                 RenderUtil.withAlpha(0xFF000000, opacity * (0.18f + hover * 0.06f)));
-        RenderUtil.drawRoundedRect(context, x, y, width, height, 6f,
+        fillRect(context, x, y, x + width, y + height,
                 RenderUtil.withAlpha(RenderUtil.lerpColor(BUTTON, BUTTON_HOVER, hover), opacity * 0.92f));
 
         Icon icon = iconFor(widget.getMessage());
@@ -94,10 +90,9 @@ public final class VanillaScreenStyle {
             CustomFontRenderer.drawCenteredText(context, icon.glyph, x + 10f, iconY, iconSize,
                     RenderUtil.withAlpha(RenderUtil.lerpColor(0xFFB9B3C7, TEXT, hover), opacity), icon.weight);
         }
-        context.getMatrices().pop();
     }
 
-    public static void drawSlider(DrawContext context, ClickableWidget widget, double value,
+    public static void drawSlider(GuiGraphicsExtractor context, AbstractWidget widget, double value,
                                   float alpha, float hover) {
         pushButtonHover(context, widget, hover);
         try {
@@ -106,27 +101,31 @@ public final class VanillaScreenStyle {
             float width = Math.max(1f, widget.getWidth() - 10f);
             float y = widget.getY() + widget.getHeight() - 3.7f;
             float progress = (float) Math.max(0.0, Math.min(1.0, value));
-            float opacity = alpha;
-            RenderUtil.drawRoundedRect(context, x, y, width, 1.45f, 0.73f,
-                    RenderUtil.withAlpha(accent(), opacity * 0.18f));
+            fillRect(context, x, y, x + width, y + 1.45f,
+                    RenderUtil.withAlpha(accent(), alpha * 0.18f));
             if (progress > 0.001f) {
-                float fill = Math.max(1.45f, width * progress);
-                RenderUtil.drawRoundedRect(context, x, y, fill, 1.45f, 0.73f,
-                        RenderUtil.withAlpha(accent(), opacity * 0.96f));
+                float fillWidth = Math.max(1.45f, width * progress);
+                fillRect(context, x, y, x + fillWidth, y + 1.45f,
+                        RenderUtil.withAlpha(accent(), alpha * 0.96f));
             }
         } finally {
-            context.getMatrices().pop();
+            context.pose().popMatrix();
         }
     }
 
-    private static void pushButtonHover(DrawContext context, ClickableWidget widget, float hover) {
+    private static void pushButtonHover(GuiGraphicsExtractor context, AbstractWidget widget, float hover) {
         float scale = 1f + hover * 0.026f;
         float centerX = widget.getX() + widget.getWidth() * 0.5f;
         float centerY = widget.getY() + widget.getHeight() * 0.5f;
-        context.getMatrices().push();
-        context.getMatrices().translate(centerX, centerY, 0f);
-        context.getMatrices().scale(scale, scale, 1f);
-        context.getMatrices().translate(-centerX, -centerY, 0f);
+        context.pose().pushMatrix();
+        context.pose().translate(centerX, centerY);
+        context.pose().scale(scale, scale);
+        context.pose().translate(-centerX, -centerY);
+    }
+
+    private static void fillRect(GuiGraphicsExtractor context, float x1, float y1,
+                                 float x2, float y2, int color) {
+        context.fill(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), color);
     }
 
     public static float animateHover(float current, boolean hovered, long elapsedNanos) {
@@ -143,7 +142,7 @@ public final class VanillaScreenStyle {
     }
 
     private static void ensureScreenState() {
-        Screen screen = MinecraftClient.getInstance().currentScreen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (screen == lastScreen) return;
         lastScreen = screen;
         screenOpenedAt = System.nanoTime();
@@ -161,10 +160,10 @@ public final class VanillaScreenStyle {
         }
     }
 
-    private static Icon iconFor(Text message) {
-        Screen screen = MinecraftClient.getInstance().currentScreen;
-        if (!(screen instanceof GameMenuScreen)) return null;
-        if (!(message.getContent() instanceof TranslatableTextContent content)) return null;
+    private static Icon iconFor(Component message) {
+        Screen screen = Minecraft.getInstance().gui.screen();
+        if (!(screen instanceof PauseScreen)) return null;
+        if (!(message.getContents() instanceof TranslatableContents content)) return null;
         return switch (content.getKey()) {
             case "menu.returnToGame" -> solar(SolarIcons.PLAY);
             case "gui.advancements" -> solar(SolarIcons.MEDAL_RIBBON_STAR);

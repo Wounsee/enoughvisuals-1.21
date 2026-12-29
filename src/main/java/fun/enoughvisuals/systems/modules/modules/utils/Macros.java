@@ -78,8 +78,8 @@ public class Macros extends Module {
                 String action = macro.action().trim();
                 if (action.startsWith("/")) {
                     ClientActionUtil.sendCommand(action);
-                } else if (mc.player != null && mc.player.networkHandler != null && !action.isBlank()) {
-                    mc.player.networkHandler.sendChatMessage(action);
+                } else if (mc.player != null && mc.player.connection != null && !action.isBlank()) {
+                    mc.player.connection.sendChat(action);
                 }
             }
         }
@@ -88,7 +88,7 @@ public class Macros extends Module {
     private void openMenu() {
         if (mc != null) {
             EnoughSoundPlayer.playMenuOpen();
-            mc.setScreen(new MenuScreen(IntegratedToolPage.Type.MACROS));
+            mc.gui.setScreen(new MenuScreen(IntegratedToolPage.Type.MACROS));
         }
     }
 

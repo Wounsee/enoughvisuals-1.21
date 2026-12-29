@@ -1,7 +1,7 @@
 package fun.enoughvisuals.systems.graffiti;
 
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,9 +38,9 @@ class GraffitiCatalogTest {
                 GraffitiManager.Basis basis = GraffitiManager.basis(direction, rotation);
                 assertEquals(1.0, basis.right().length(), 1.0e-7);
                 assertEquals(1.0, basis.up().length(), 1.0e-7);
-                assertEquals(0.0, basis.right().dotProduct(basis.up()), 1.0e-7);
-                Vec3d windingNormal = basis.right().crossProduct(basis.up());
-                assertEquals(1.0, windingNormal.dotProduct(basis.normal()), 1.0e-7,
+                assertEquals(0.0, basis.right().dot(basis.up()), 1.0e-7);
+                Vec3 windingNormal = basis.right().cross(basis.up());
+                assertEquals(1.0, windingNormal.dot(basis.normal()), 1.0e-7,
                         "mirrored basis for " + direction + " @ " + rotation);
             }
         }
@@ -48,7 +48,7 @@ class GraffitiCatalogTest {
 
     @Test
     void overlapDetectionRejectsIntersectingDecalsButAllowsNeighboursAndOtherFaces() {
-        Vec3d origin = new Vec3d(10.0, 64.0, 4.0);
+        Vec3 origin = new Vec3(10.0, 64.0, 4.0);
         assertTrue(GraffitiManager.overlaps(origin, Direction.NORTH, 0f,
                 origin.add(0.5, 0.0, 0.0), Direction.NORTH, 0f));
         assertFalse(GraffitiManager.overlaps(origin, Direction.NORTH, 0f,

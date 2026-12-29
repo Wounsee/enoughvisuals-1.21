@@ -1,30 +1,26 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import fun.enoughvisuals.systems.modules.modules.visual.HitColor;
-import net.minecraft.client.model.Model;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.entity.equipment.EquipmentRenderer;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-@Mixin(EquipmentRenderer.class)
-public class EquipmentRendererMixin {
+@Mixin(EquipmentLayerRenderer.class)
+public abstract class EquipmentRendererMixin {
 
-    @WrapOperation(
-            method = "render(Lnet/minecraft/client/render/entity/equipment/EquipmentModel$LayerType;Lnet/minecraft/registry/RegistryKey;Lnet/minecraft/client/model/Model;Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;ILnet/minecraft/util/Identifier;)V",
+    @ModifyArg(
+            method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/model/Model;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V"
-            )
+                    target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V",
+                    ordinal = 0
+            ),
+            index = 6
     )
-    private void enough$hitColorWrapArmorRender(Model model, MatrixStack matrices, VertexConsumer vertexConsumer, int light, int overlay, int color, Operation<Void> original) {
+    private int enough$hitColorArmor(int tintColor) {
         HitColor module = HitColor.active();
-        if (module != null && module.shouldColorArmor() && HitColor.isEntityHurt()) {
-            color = module.getHitColor();
-        }
-        original.call(model, matrices, vertexConsumer, light, overlay, color);
+        return module != null && module.shouldColorArmor() && HitColor.isEntityHurt()
+                ? module.getHitColor() : tintColor;
     }
 }

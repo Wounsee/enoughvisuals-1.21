@@ -1,23 +1,15 @@
 package fun.enoughvisuals.ui.clickgui.components;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.settings.ColorSetting;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.ui.clickgui.MenuScreen;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import org.joml.Matrix4f;
 
 import java.awt.Color;
 import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Floating HSB color editor used by the click GUI.
@@ -118,7 +110,7 @@ public final class ColorPickerPopup {
         return isClosing() && System.currentTimeMillis() - closeStartedAt >= CLOSE_MS;
     }
 
-    public void render(DrawContext ctx,
+    public void render(GuiGraphicsExtractor ctx,
                        float scale,
                        int mouseX,
                        int mouseY,
@@ -150,19 +142,19 @@ public final class ColorPickerPopup {
         float alpha = clamp(parentAlpha) * clamp(opacity);
         if (alpha <= 0.003f) return;
 
-        ctx.getMatrices().push();
+        ctx.pose().pushMatrix();
         float centerX = panelX + panelW * 0.5f;
         float centerY = panelY + panelH * 0.5f;
-        ctx.getMatrices().translate(centerX, centerY, 0f);
-        ctx.getMatrices().scale(popupScale, popupScale, 1f);
-        ctx.getMatrices().translate(-centerX, -centerY, 0f);
+        ctx.pose().translate(centerX, centerY);
+        ctx.pose().scale(popupScale, popupScale);
+        ctx.pose().translate(-centerX, -centerY);
 
         renderPanel(ctx, scale, alpha);
 
-        ctx.getMatrices().pop();
+        ctx.pose().popMatrix();
     }
 
-    private void renderPanel(DrawContext ctx, float scale, float alpha) {
+    private void renderPanel(GuiGraphicsExtractor ctx, float scale, float alpha) {
         float radius = RADIUS * scale;
 
         RenderUtil.drawShadow(ctx, panelX, panelY, panelW, panelH, radius, 15f * scale,
@@ -187,7 +179,7 @@ public final class ColorPickerPopup {
         renderValueLabels(ctx, scale, alpha);
     }
 
-    private void renderHeader(DrawContext ctx, float scale, float alpha) {
+    private void renderHeader(GuiGraphicsExtractor ctx, float scale, float alpha) {
         float textX = panelX + PAD * scale;
         float textY = panelY + 9.2f * scale;
         float previewW = 14f * scale;
@@ -216,7 +208,7 @@ public final class ColorPickerPopup {
                 FontWeight.SEMIBOLD);
     }
 
-    private void renderSvSquare(DrawContext ctx, float scale, float alpha) {
+    private void renderSvSquare(GuiGraphicsExtractor ctx, float scale, float alpha) {
         float radius = 7f * scale;
         int hueColor = Color.HSBtoRGB(hue, 1f, 1f);
 
@@ -237,7 +229,7 @@ public final class ColorPickerPopup {
                 RenderUtil.withAlpha(selectedRgb, alpha));
     }
 
-    private void renderHueBar(DrawContext ctx, float scale, float alpha) {
+    private void renderHueBar(GuiGraphicsExtractor ctx, float scale, float alpha) {
         float radius = hueW * 0.5f;
         RenderUtil.drawShadow(ctx, hueX, hueY, hueW, hueH, radius, 4f * scale,
                 RenderUtil.withAlpha(0x000000, 0.22f * alpha));
@@ -267,7 +259,7 @@ public final class ColorPickerPopup {
                 RenderUtil.withAlpha(0xFFFFFF, 0.96f * alpha));
     }
 
-    private void renderAlphaBar(DrawContext ctx, float scale, float alpha) {
+    private void renderAlphaBar(GuiGraphicsExtractor ctx, float scale, float alpha) {
         RenderUtil.drawRoundedRect(ctx, alphaX, alphaY, alphaW, alphaH, alphaH * 0.5f,
                 RenderUtil.withAlpha(MenuScreen.INSET_BG, 0.95f * alpha));
         RenderUtil.drawRoundedCheckerboard(ctx, alphaX, alphaY, alphaW, alphaH,
@@ -286,7 +278,7 @@ public final class ColorPickerPopup {
                 RenderUtil.withAlpha(rgb, alpha));
     }
 
-    private void renderValueLabels(DrawContext ctx, float scale, float alpha) {
+    private void renderValueLabels(GuiGraphicsExtractor ctx, float scale, float alpha) {
         float boxY = setting.hasAlpha() ? panelY + 148f * scale : panelY + 130f * scale;
         float boxX = panelX + PAD * scale;
         float boxW = panelW - PAD * 2f * scale;
@@ -310,26 +302,19 @@ public final class ColorPickerPopup {
                 5.5f * scale, RenderUtil.withAlpha(MenuScreen.TEXT_GRAY, 0.95f * alpha), FontWeight.REGULAR);
     }
 
-    private void drawCheckerboard(DrawContext ctx,
+    private void drawCheckerboard(GuiGraphicsExtractor ctx,
                                   float x,
                                   float y,
                                   float width,
                                   float height,
                                   float cell,
                                   float alpha) {
-        if (width <= 0f || height <= 0f || cell <= 0f) return;
+        if (ctx == null || width <= 0f || height <= 0f || cell <= 0f || alpha <= 0f) return;
 
         int columns = Math.max(1, (int) Math.ceil(width / cell));
         int rows = Math.max(1, (int) Math.ceil(height / cell));
         int light = RenderUtil.withAlpha(0xC8C4D2, 0.82f * alpha);
         int dark = RenderUtil.withAlpha(0x666172, 0.82f * alpha);
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
-        BufferBuilder buffer = Tessellator.getInstance()
-                .begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
 
         for (int row = 0; row < rows; row++) {
             float cellY = y + row * cell;
@@ -337,31 +322,16 @@ public final class ColorPickerPopup {
             for (int column = 0; column < columns; column++) {
                 float cellX = x + column * cell;
                 float cellW = Math.min(cell, x + width - cellX);
-                checkerQuad(buffer, matrix, cellX, cellY, cellW, cellH,
-                        ((row + column) & 1) == 0 ? light : dark);
+                int color = ((row + column) & 1) == 0 ? light : dark;
+                ctx.fill(
+                        (int) Math.floor(cellX),
+                        (int) Math.floor(cellY),
+                        (int) Math.ceil(cellX + cellW),
+                        (int) Math.ceil(cellY + cellH),
+                        color
+                );
             }
         }
-
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
-        RenderSystem.disableBlend();
-    }
-
-    private static void checkerQuad(BufferBuilder buffer,
-                                    Matrix4f matrix,
-                                    float x,
-                                    float y,
-                                    float width,
-                                    float height,
-                                    int color) {
-        float a = ((color >>> 24) & 0xFF) / 255f;
-        float r = ((color >>> 16) & 0xFF) / 255f;
-        float g = ((color >>> 8) & 0xFF) / 255f;
-        float b = (color & 0xFF) / 255f;
-
-        buffer.vertex(matrix, x, y, 0f).color(r, g, b, a);
-        buffer.vertex(matrix, x, y + height, 0f).color(r, g, b, a);
-        buffer.vertex(matrix, x + width, y + height, 0f).color(r, g, b, a);
-        buffer.vertex(matrix, x + width, y, 0f).color(r, g, b, a);
     }
 
     public boolean mouseClicked(float mouseX, float mouseY, int button) {

@@ -2,11 +2,11 @@ package fun.enoughvisuals.port;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import fun.enoughvisuals.port.api.Module;
 import fun.enoughvisuals.port.api.ModuleRegister;
@@ -71,13 +71,13 @@ public class AttackEffect extends Module {
    }
 
    public void invoke(Entity entity) {
-      if (this.enabled && entity != null && CLIENT.player != null && CLIENT.world != null) {
+      if (this.enabled && entity != null && CLIENT.player != null && CLIENT.level != null) {
          if (entity != CLIENT.player) {
             long longValue = System.currentTimeMillis();
             if (entity.getId() != this.intValue || longValue - this.timestamp >= 30L) {
                this.intValue = entity.getId();
                this.timestamp = longValue;
-               Vec3d vec3d2 = CLIENT.player.getRotationVec(1.0F).normalize();
+               Vec3 vec3d2 = CLIENT.player.getViewVector(1.0F).normalize();
                if (this.rezhim.is("Плазма")) {
                   this.invoke3(entity, vec3d2, longValue);
                } else {
@@ -88,8 +88,8 @@ public class AttackEffect extends Module {
       }
    }
 
-   private void invoke2(Entity entity, Vec3d vec3d, long l) {
-      Vec3d vec3d3 = entity.getBoundingBox().getCenter();
+   private void invoke2(Entity entity, Vec3 vec3d, long l) {
+      Vec3 vec3d3 = entity.getBoundingBox().getCenter();
       HitRefractionEffect hitRefractionEffect = new HitRefractionEffect(
          vec3d3, vec3d, l, (long)this.dlitelnost.value, this.radiusVolny.value, this.silaPrelomleniya.value, this.compute2()
       );
@@ -100,8 +100,8 @@ public class AttackEffect extends Module {
       }
    }
 
-   private void invoke3(Entity entity, Vec3d vec3d, long l) {
-      Vec3d vec3d4 = this.resolve(entity, vec3d);
+   private void invoke3(Entity entity, Vec3 vec3d, long l) {
+      Vec3 vec3d4 = this.resolve(entity, vec3d);
       this.intValue2 = this.intValue2 + 1 & 1023;
       float floatValue = this.intValue2 * 7.31F % 41.0F;
       PlasmaPinchEffect plasmaPinchEffect = new PlasmaPinchEffect(
@@ -122,14 +122,14 @@ public class AttackEffect extends Module {
       }
    }
 
-   private Vec3d resolve(Entity entity, Vec3d vec3d) {
-      if (CLIENT.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == entity) {
-         return entityHitResult.getPos();
+   private Vec3 resolve(Entity entity, Vec3 vec3d) {
+      if (CLIENT.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == entity) {
+         return entityHitResult.getLocation();
       } else {
-         Box box = entity.getBoundingBox();
-         Vec3d vec3d5 = CLIENT.player.getEyePos();
-         Vec3d vec3d6 = vec3d5.add(vec3d.multiply(9.0));
-         return box.raycast(vec3d5, vec3d6).orElse(box.getCenter());
+         AABB box = entity.getBoundingBox();
+         Vec3 vec3d5 = CLIENT.player.getEyePosition();
+         Vec3 vec3d6 = vec3d5.add(vec3d.scale(9.0));
+         return box.clip(vec3d5, vec3d6).orElse(box.getCenter());
       }
    }
 
@@ -142,7 +142,7 @@ public class AttackEffect extends Module {
          if (!this.items.isEmpty() || !this.items2.isEmpty()) {
             Camera camera = worldRenderContextEvent.getWorldRenderCapture().getCamera();
             if (camera != null) {
-               Vec3d vec3d7 = camera.getPos();
+               Vec3 vec3d7 = camera.position();
                Matrix4f matrix4f = worldRenderContextEvent.resolve2();
                Matrix4f matrix4f2 = worldRenderContextEvent.resolve3();
                float floatValue2 = (float)(longValue2 % 100000L) / 1000.0F;

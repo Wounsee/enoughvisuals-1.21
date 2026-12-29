@@ -1,5 +1,7 @@
 package fun.wounsee.cosmetic.lua.api.ping;
 
+import LuaValue;
+import Varargs;
 import fun.wounsee.cosmetic.CosmeticMod;
 import fun.wounsee.cosmetic.avatar.Avatar;
 import fun.wounsee.cosmetic.math.matrix.FiguraMatrix;

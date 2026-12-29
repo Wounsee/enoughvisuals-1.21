@@ -14,9 +14,7 @@ import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
-import net.minecraft.client.Keyboard;
-import net.minecraft.client.MinecraftClient;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,16 +23,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Optional;
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.Minecraft;
 
-@Mixin(Keyboard.class)
+@Mixin(KeyboardHandler.class)
 public abstract class KeyInputMixin {
 
-    @Shadow @Final private MinecraftClient client;
+    @Shadow @Final private Minecraft minecraft;
 
-    @Inject(method = "onKey", at = @At("HEAD"), cancellable = true)
-    private void enough$onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
+    @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
+    private void enough$onKey(long window, int action, KeyEvent event, CallbackInfo ci) {
+        int key = event.key();
+        int scancode = event.keycode();
+        int modifiers = event.modifiers();
         WebPanels webPanels = WebPanels.getInstance();
-        if (webPanels != null && client.currentScreen == null && webPanels.handleRotationKey(key)) {
+        if (webPanels != null && minecraft.gui.screen() == null && webPanels.handleRotationKey(key)) {
             ci.cancel();
             return;
         }
@@ -44,31 +49,31 @@ public abstract class KeyInputMixin {
                 return;
             }
         }
-        if (key != GLFW.GLFW_KEY_UNKNOWN && key >= 0 && EmotionWheelManager.getInstance().onKey(key, action)) {
+        if (key >= 0 && EmotionWheelManager.getInstance().onKey(key, action)) {
             ci.cancel();
             return;
         }
-        if (key != GLFW.GLFW_KEY_UNKNOWN && key >= 0 && GraffitiManager.getInstance().onKey(key, action)) {
+        if (key >= 0 && GraffitiManager.getInstance().onKey(key, action)) {
             ci.cancel();
             return;
         }
-        if (action != GLFW.GLFW_PRESS) return;
-        if (key == GLFW.GLFW_KEY_UNKNOWN || key < 0) return;
+        if (action != InputConstants.PRESS) return;
+        if (key < 0) return;
 
-        if (key == GLFW.GLFW_KEY_F11) {
+        if (key == InputConstants.KEY_F11) {
             enough$forceCurrentFullscreenMode();
         }
 
-        if (key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
-            if (client.currentScreen == null) {
+        if (key == InputConstants.KEY_RSHIFT) {
+            if (minecraft.gui.screen() == null) {
                 EnoughSoundPlayer.playMenuOpen();
-                client.setScreen(new MenuScreen());
+                minecraft.gui.setScreen(new MenuScreen());
             }
             return;
         }
 
-        if (client.currentScreen == null) {
-            if (GpsSystem.getInstance().openGuiIfBound(key, client)) {
+        if (minecraft.gui.screen() == null) {
+            if (GpsSystem.getInstance().openGuiIfBound(key, minecraft)) {
                 return;
             }
             FastSearch.onKey(key);
@@ -83,15 +88,17 @@ public abstract class KeyInputMixin {
 
     private void enough$forceCurrentFullscreenMode() {
         try {
-            ((GameOptionsAccessor) client.options).enoughvisuals$setFullscreenResolution("");
-            client.getWindow().setFullscreenVideoMode(Optional.empty());
-            client.options.write();
+            ((GameOptionsAccessor) minecraft.options).enoughvisuals$setFullscreenResolution("");
+            minecraft.getWindow().setPreferredFullscreenVideoMode(Optional.empty());
+            minecraft.options.save();
         } catch (Throwable ignored) {
         }
     }
 
-    @Inject(method = "onChar", at = @At("HEAD"), cancellable = true)
-    private void enough$onChar(long window, int codepoint, int modifiers, CallbackInfo ci) {
+    @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
+    private void enough$onChar(long window, CharacterEvent event, CallbackInfo ci) {
+        int codepoint = event.codepoint();
+        int modifiers = 0;
         WebPanels webPanels = WebPanels.getInstance();
         if (webPanels != null && webPanels.isBrowserFocused()) {
             webPanels.forwardChar(codepoint, modifiers);

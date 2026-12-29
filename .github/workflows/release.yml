@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -44,7 +44,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Build
-        run: ./gradlew remapJar --no-daemon --stacktrace
+        run: ./gradlew jar --no-daemon --stacktrace
 
       - name: Collect artifact
         run: |
@@ -60,7 +60,7 @@ jobs:
           [ -s notes.md ] || echo "EnoughVisuals ${{ steps.meta.outputs.version }}" > notes.md
           {
             echo
-            echo "**Minecraft ${{ steps.meta.outputs.minecraft }} · Fabric Loader 0.18.4+ · Fabric API**"
+            echo "**Minecraft ${{ steps.meta.outputs.minecraft }} · Fabric Loader 0.20.1+ · Fabric API**"
           } >> notes.md
 
       - uses: actions/upload-artifact@v4

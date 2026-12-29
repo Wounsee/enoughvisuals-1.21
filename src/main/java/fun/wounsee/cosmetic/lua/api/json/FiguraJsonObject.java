@@ -1,5 +1,7 @@
 package fun.wounsee.cosmetic.lua.api.json;
 
+import LuaValue;
+import Varargs;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import fun.wounsee.cosmetic.lua.LuaNotNil;

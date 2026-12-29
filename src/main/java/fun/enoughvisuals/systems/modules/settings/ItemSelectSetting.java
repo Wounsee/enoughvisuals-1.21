@@ -1,14 +1,14 @@
 package fun.enoughvisuals.systems.modules.settings;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public class ItemSelectSetting extends Setting<String> {
     public record ItemOption(String id, String label) {}
@@ -29,11 +29,11 @@ public class ItemSelectSetting extends Setting<String> {
 
     private static List<ItemOption> buildOptions() {
         List<ItemOption> out = new ArrayList<>();
-        for (Identifier key : Registries.ITEM.getIds()) {
-            Item item = Registries.ITEM.get(key);
+        for (Identifier key : BuiltInRegistries.ITEM.keySet()) {
+            Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
             String id = key.toString();
-            String label = item.getName().getString();
+            String label = Component.translatable(item.getDescriptionId()).getString();
             out.add(new ItemOption(id, label));
         }
         out.sort(Comparator.comparing(ItemOption::label, String.CASE_INSENSITIVE_ORDER));
@@ -55,8 +55,19 @@ public class ItemSelectSetting extends Setting<String> {
     public ItemStack getItemStack(String itemId) {
         Identifier id = Identifier.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
-        Item item = Registries.ITEM.get(id);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+        Item item = BuiltInRegistries.ITEM.getValue(id);
+        if (item == null) return ItemStack.EMPTY;
+        try {
+            return new ItemStack(item, 1);
+        } catch (NullPointerException exception) {
+            // Item default components are populated by the data-pack registry
+            // binding. The item-selection screen can be opened before that
+            // binding is available (for example from the title screen).
+            if ("Components not bound yet".equals(exception.getMessage())) {
+                return ItemStack.EMPTY;
+            }
+            throw exception;
+        }
     }
 
     public String getSelectedLabel() {

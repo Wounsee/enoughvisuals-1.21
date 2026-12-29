@@ -10,29 +10,28 @@ import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.DamageUtil;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 @Register(
         name = "FakePlayer",
@@ -44,7 +43,7 @@ public class FakePlayer extends Module {
     private static final UUID FAKE_UUID = UUID.fromString("70ee432d-0a96-4137-a2c0-37cc9df67f03");
     private static FakePlayer INSTANCE;
 
-    public static OtherClientPlayerEntity fakePlayer;
+    public static RemotePlayer fakePlayer;
     private static boolean suppressLocalAttackSounds;
     private static long suppressAttackSoundsUntilMs;
     private static boolean suppressSwingHitModules;
@@ -89,12 +88,12 @@ public class FakePlayer extends Module {
 
     /** The fake player only exists in a singleplayer (integrated server) world. */
     public static boolean isLocalWorld() {
-        return mc.world != null && mc.isIntegratedServerRunning();
+        return mc.level != null && mc.hasSingleplayerServer();
     }
 
     @Override
     protected boolean canEnable() {
-        return mc.world == null || isLocalWorld();
+        return mc.level == null || isLocalWorld();
     }
 
     @Override
@@ -134,12 +133,12 @@ public class FakePlayer extends Module {
     }
 
     private boolean handleLocalAttackInternal(Entity target) {
-        if (!(target instanceof OtherClientPlayerEntity attacked) || attacked != fakePlayer) return false;
+        if (!(target instanceof RemotePlayer attacked) || attacked != fakePlayer) return false;
         if (!isInGame()) return false;
         if (fakePlayer.hurtTime > 0) return true;
 
-        float cooldown = mc.player.getAttackCooldownProgress(0.5f);
-        float damage = getWeaponDamage(mc.player.getMainHandStack());
+        float cooldown = mc.player.getAttackStrengthScale(0.5f);
+        float damage = getWeaponDamage(mc.player.getMainHandItem());
         damage *= 0.2f + cooldown * cooldown * 0.8f;
 
         boolean crit = isCriticalHit(mc.player, cooldown);
@@ -147,8 +146,8 @@ public class FakePlayer extends Module {
             damage *= 1.5f;
         }
 
-        DamageSource source = mc.world.getDamageSources().playerAttack(mc.player);
-        float afterArmor = DamageUtil.getDamageLeft(
+        DamageSource source = mc.level.damageSources().playerAttack(mc.player);
+        float afterArmor = CombatRules.getDamageAfterAbsorb(
                 fakePlayer,
                 damage,
                 source,
@@ -156,13 +155,13 @@ public class FakePlayer extends Module {
                 computeArmorToughness()
         );
 
-        fakePlayer.onDamaged(source);
+        fakePlayer.handleDamageEvent(source);
         fakePlayer.hurtTime = 10;
-        fakePlayer.maxHurtTime = 10;
-        fakePlayer.animateDamage(fakePlayer.getYaw());
+        fakePlayer.hurtDuration = 10;
+        fakePlayer.animateHurt(fakePlayer.getYRot());
         suppressSwingHitModules = true;
         try {
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
         } finally {
             suppressSwingHitModules = false;
         }
@@ -196,24 +195,26 @@ public class FakePlayer extends Module {
     private void ensureFakePlayer() {
         if (fakeDead) return;
         if (!isInGame()) return;
-        if (fakePlayer != null && fakePlayer.getWorld() == mc.world && !fakePlayer.isRemoved()) return;
+        if (fakePlayer != null && fakePlayer.level() == mc.level && !fakePlayer.isRemoved()) return;
 
         removeFakePlayer(false);
 
         GameProfile profile = new GameProfile(FAKE_UUID, "FakePlayer");
-        profile.getProperties().putAll(mc.player.getGameProfile().getProperties());
-        fakePlayer = new OtherClientPlayerEntity(mc.world, profile);
-        Vec3d look = mc.player.getRotationVec(1.0f).multiply(1.0, 0.0, 1.0);
-        look = look.lengthSquared() < 1.0E-6 ? new Vec3d(0.0, 0.0, 1.0) : look.normalize();
-        float yaw = mc.player.getYaw() + 180.0f;
-        fakePlayer.refreshPositionAndAngles(mc.player.getX() + look.x * 2.5, mc.player.getY(), mc.player.getZ() + look.z * 2.5, yaw, 0.0f);
-        fakePlayer.setHeadYaw(yaw);
-        fakePlayer.setBodyYaw(yaw);
+        profile.properties().putAll(mc.player.getGameProfile().properties());
+        fakePlayer = new RemotePlayer(mc.level, profile);
+        Vec3 look = mc.player.getViewVector(1.0f).multiply(1.0, 0.0, 1.0);
+        look = look.lengthSqr() < 1.0E-6 ? new Vec3(0.0, 0.0, 1.0) : look.normalize();
+        float yaw = mc.player.getYRot() + 180.0f;
+        fakePlayer.setPos(mc.player.getX() + look.x * 2.5, mc.player.getY(), mc.player.getZ() + look.z * 2.5);
+        fakePlayer.setYRot(yaw);
+        fakePlayer.setXRot(0.0f);
+        fakePlayer.setYHeadRot(yaw);
+        fakePlayer.setYBodyRot(yaw);
         fakePlayer.setHealth(20.0f);
         fakePlayer.setAbsorptionAmount(0.0f);
         syncHands();
         equipArmor();
-        mc.world.addEntity(fakePlayer);
+        mc.level.addEntity(fakePlayer);
         moveX = moveY = moveZ = 0.0;
         directionTicks = distanceTicks = jumpCooldown = swingCooldown = idleTicks = 0;
         ClientActionUtil.clientMessage("FakePlayer включён");
@@ -221,8 +222,8 @@ public class FakePlayer extends Module {
 
     private void syncHands() {
         if (fakePlayer == null || mc.player == null) return;
-        fakePlayer.setStackInHand(Hand.MAIN_HAND, mc.player.getMainHandStack().copy());
-        fakePlayer.setStackInHand(Hand.OFF_HAND, immortal.get() ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().copy());
+        fakePlayer.setItemInHand(InteractionHand.OFF_HAND, immortal.get() ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
         fakePlayer.setMainArm(mc.player.getMainArm());
     }
 
@@ -230,13 +231,13 @@ public class FakePlayer extends Module {
         if (!behavior.is("Подвижный")) {
             moveX = moveZ = 0.0;
             fakePlayer.setSprinting(false);
-            if (fakePlayer.isOnGround()) {
+            if (fakePlayer.onGround()) {
                 moveY = 0.0;
-                fakePlayer.setVelocity(Vec3d.ZERO);
+                fakePlayer.setDeltaMovement(Vec3.ZERO);
             } else {
                 moveY = (moveY - 0.08) * 0.98;
-                fakePlayer.move(MovementType.SELF, new Vec3d(0.0, moveY, 0.0));
-                fakePlayer.setVelocity(0.0, moveY, 0.0);
+                fakePlayer.move(MoverType.SELF, new Vec3(0.0, moveY, 0.0));
+                fakePlayer.setDeltaMovement(0.0, moveY, 0.0);
             }
             return;
         }
@@ -247,7 +248,8 @@ public class FakePlayer extends Module {
         double distance = Math.hypot(dx, dz);
         if (fakePlayer.getY() < mc.player.getY() - 24.0 || distance > 16.0) {
             double angle = random.nextDouble(Math.PI * 2.0);
-            fakePlayer.refreshPositionAndAngles(mc.player.getX() + Math.cos(angle) * 3.0, mc.player.getY(), mc.player.getZ() + Math.sin(angle) * 3.0, fakePlayer.getYaw(), 0.0f);
+            fakePlayer.setPos(mc.player.getX() + Math.cos(angle) * 3.0, mc.player.getY(), mc.player.getZ() + Math.sin(angle) * 3.0);
+            fakePlayer.setXRot(0.0f);
             moveX = moveY = moveZ = 0.0;
             return;
         }
@@ -265,17 +267,17 @@ public class FakePlayer extends Module {
 
         double inv = distance < 1.0E-4 ? 0.0 : 1.0 / distance;
         double nx = dx * inv, nz = dz * inv;
-        double radial = MathHelper.clamp((distance - orbitDistance) * 0.45, -1.0, 1.0);
+        double radial = Mth.clamp((distance - orbitDistance) * 0.45, -1.0, 1.0);
         double wantedX = nx * radial - nz * orbitDirection * 0.9;
         double wantedZ = nz * radial + nx * orbitDirection * 0.9;
         double wantedLength = Math.hypot(wantedX, wantedZ);
         if (wantedLength > 1.0) { wantedX /= wantedLength; wantedZ /= wantedLength; }
         double speed = idleTicks > 0 ? 0.0 : 0.26 * active;
-        double easing = fakePlayer.isOnGround() ? 0.3 : 0.1;
+        double easing = fakePlayer.onGround() ? 0.3 : 0.1;
         moveX += (wantedX * speed - moveX) * easing;
         moveZ += (wantedZ * speed - moveZ) * easing;
         if (jumpCooldown > 0) jumpCooldown--;
-        if (fakePlayer.isOnGround()) {
+        if (fakePlayer.onGround()) {
             moveY = -0.0784;
             if (jumps.get() && jumpCooldown == 0 && (fakePlayer.horizontalCollision || random.nextFloat() < 0.035f * active)) {
                 moveY = 0.42;
@@ -284,17 +286,17 @@ public class FakePlayer extends Module {
         } else moveY = (moveY - 0.08) * 0.98;
 
         fakePlayer.setSprinting(Math.hypot(moveX, moveZ) > 0.18);
-        fakePlayer.move(MovementType.SELF, new Vec3d(moveX, moveY, moveZ));
-        fakePlayer.setVelocity(moveX, moveY, moveZ);
+        fakePlayer.move(MoverType.SELF, new Vec3(moveX, moveY, moveZ));
+        fakePlayer.setDeltaMovement(moveX, moveY, moveZ);
         float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         double eyeDy = mc.player.getEyeY() - fakePlayer.getEyeY();
-        float targetPitch = (float) MathHelper.clamp(-Math.toDegrees(Math.atan2(eyeDy, Math.max(distance, 1.0E-4))), -60.0, 60.0);
-        fakePlayer.headYaw += MathHelper.clamp(MathHelper.wrapDegrees(targetYaw - fakePlayer.headYaw), -30.0f, 30.0f);
-        fakePlayer.setYaw(fakePlayer.headYaw);
-        fakePlayer.setPitch(fakePlayer.getPitch() + MathHelper.clamp(targetPitch - fakePlayer.getPitch(), -15.0f, 15.0f));
+        float targetPitch = (float) Mth.clamp(-Math.toDegrees(Math.atan2(eyeDy, Math.max(distance, 1.0E-4))), -60.0, 60.0);
+        fakePlayer.yHeadRot += Mth.clamp(Mth.wrapDegrees(targetYaw - fakePlayer.yHeadRot), -30.0f, 30.0f);
+        fakePlayer.setYRot(fakePlayer.yHeadRot);
+        fakePlayer.setXRot(fakePlayer.getXRot() + Mth.clamp(targetPitch - fakePlayer.getXRot(), -15.0f, 15.0f));
         if (swingCooldown > 0) swingCooldown--;
         if (swings.get() && swingCooldown == 0 && distance < 3.2 && random.nextFloat() < 0.3f) {
-            fakePlayer.swingHand(Hand.MAIN_HAND);
+            fakePlayer.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
             swingCooldown = random.nextInt(11, 22);
         }
     }
@@ -306,14 +308,14 @@ public class FakePlayer extends Module {
     }
 
     private void tickMortalState() {
-        if (fakePlayer.hasStatusEffect(StatusEffects.REGENERATION)) {
-            fakePlayer.removeStatusEffect(StatusEffects.REGENERATION);
+        if (fakePlayer.hasEffect(MobEffects.REGENERATION)) {
+            fakePlayer.removeEffect(MobEffects.REGENERATION);
         }
-        if (fakePlayer.hasStatusEffect(StatusEffects.ABSORPTION)) {
-            fakePlayer.removeStatusEffect(StatusEffects.ABSORPTION);
+        if (fakePlayer.hasEffect(MobEffects.ABSORPTION)) {
+            fakePlayer.removeEffect(MobEffects.ABSORPTION);
         }
-        if (fakePlayer.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)) {
-            fakePlayer.removeStatusEffect(StatusEffects.FIRE_RESISTANCE);
+        if (fakePlayer.hasEffect(MobEffects.FIRE_RESISTANCE)) {
+            fakePlayer.removeEffect(MobEffects.FIRE_RESISTANCE);
         }
         if (fakePlayer.getAbsorptionAmount() > 0.0f) {
             fakePlayer.setAbsorptionAmount(0.0f);
@@ -325,37 +327,37 @@ public class FakePlayer extends Module {
         if (fakePlayer == null) return;
         if (armorType.is("Копировать")) {
             for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET})
-                fakePlayer.equipStack(slot, mc.player.getEquippedStack(slot).copy());
+                fakePlayer.setItemSlot(slot, mc.player.getItemBySlot(slot).copy());
             return;
         }
         String type = armorType.get();
-        fakePlayer.equipStack(EquipmentSlot.HEAD, armorStack(type, "helmet"));
-        fakePlayer.equipStack(EquipmentSlot.CHEST, armorStack(type, "chestplate"));
-        fakePlayer.equipStack(EquipmentSlot.LEGS, armorStack(type, "leggings"));
-        fakePlayer.equipStack(EquipmentSlot.FEET, armorStack(type, "boots"));
+        fakePlayer.setItemSlot(EquipmentSlot.HEAD, armorStack(type, "helmet"));
+        fakePlayer.setItemSlot(EquipmentSlot.CHEST, armorStack(type, "chestplate"));
+        fakePlayer.setItemSlot(EquipmentSlot.LEGS, armorStack(type, "leggings"));
+        fakePlayer.setItemSlot(EquipmentSlot.FEET, armorStack(type, "boots"));
     }
 
     private void playHurtAndAttackFeedback(boolean crit, float cooldown) {
-        mc.world.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
-                SoundEvents.ENTITY_PLAYER_HURT, SoundCategory.PLAYERS, 1.0f, 1.0f);
+        mc.level.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
+                SoundEvents.PLAYER_HURT, SoundSource.PLAYERS, 1.0f, 1.0f);
 
         if (crit) {
             if (!isReplacingAttackSound()) {
-                mc.world.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
-                        SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.PLAYERS, 1.0f, 1.0f);
+                mc.level.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
+                        SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0f, 1.0f);
             }
-            mc.player.addCritParticles(fakePlayer);
-            mc.particleManager.addEmitter(fakePlayer, ParticleTypes.CRIT, 3);
-            new EntityStatusS2CPacket(fakePlayer, (byte) 36).apply(mc.player.networkHandler);
+            mc.player.crit(fakePlayer);
+            mc.particleEngine.createTrackingEmitter(fakePlayer, ParticleTypes.CRIT, 3);
+            new ClientboundEntityEventPacket(fakePlayer, (byte) 36).handle(mc.player.connection);
         } else if (cooldown > 0.9f) {
             if (!isReplacingAttackSound()) {
-                mc.world.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
-                        SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 1.0f, 1.0f);
+                mc.level.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
+                        SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0f, 1.0f);
             }
         } else {
             if (!isReplacingAttackSound()) {
-                mc.world.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
-                        SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, 1.0f, 1.0f);
+                mc.level.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0f, 1.0f);
             }
         }
     }
@@ -370,85 +372,85 @@ public class FakePlayer extends Module {
     }
 
     private void popTotem() {
-        new EntityStatusS2CPacket(fakePlayer, (byte) 35).apply(mc.player.networkHandler);
-        fakePlayer.clearStatusEffects();
-        fakePlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 100, 1, false, true));
-        fakePlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 880, 1, false, true));
-        fakePlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 800, 0, false, true));
+        new ClientboundEntityEventPacket(fakePlayer, (byte) 35).handle(mc.player.connection);
+        fakePlayer.removeAllEffects();
+        fakePlayer.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1, false, true));
+        fakePlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 880, 1, false, true));
+        fakePlayer.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 800, 0, false, true));
         fakePlayer.setAbsorptionAmount(8.0f);
         fakePlayer.setHealth(1.0f);
     }
 
     private void killFakePlayer(DamageSource source) {
-        if (fakePlayer == null || mc.world == null || mc.player == null) return;
+        if (fakePlayer == null || mc.level == null || mc.player == null) return;
 
         fakePlayer.setHealth(0.0f);
         fakePlayer.setAbsorptionAmount(0.0f);
-        fakePlayer.clearStatusEffects();
-        fakePlayer.onDeath(source);
-        fakePlayer.handleStatus((byte) 3);
-        mc.world.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
-                SoundEvents.ENTITY_PLAYER_DEATH, SoundCategory.PLAYERS, 1.0f, 1.0f);
+        fakePlayer.removeAllEffects();
+        fakePlayer.die(source);
+        fakePlayer.handleEntityEvent((byte) 3);
+        mc.level.playSound(mc.player, fakePlayer.getX(), fakePlayer.getY(), fakePlayer.getZ(),
+                SoundEvents.PLAYER_DEATH, SoundSource.PLAYERS, 1.0f, 1.0f);
         removeFakePlayer(false, Entity.RemovalReason.KILLED);
         fakeDead = true;
         disableSilent();
     }
 
-    private static boolean isCriticalHit(PlayerEntity player, float cooldown) {
+    private static boolean isCriticalHit(Player player, float cooldown) {
         return cooldown > 0.9f
-                && (player.fallDistance > 0.0f || player.getVelocity().y < -0.08)
-                && !player.isOnGround()
-                && !player.isClimbing()
-                && !player.isTouchingWater()
-                && !player.hasStatusEffect(StatusEffects.BLINDNESS)
-                && !player.hasVehicle();
+                && (player.fallDistance > 0.0f || player.getDeltaMovement().y < -0.08)
+                && !player.onGround()
+                && !player.onClimbable()
+                && !player.isInWater()
+                && !player.hasEffect(MobEffects.BLINDNESS)
+                && !player.isPassenger();
     }
 
     private static float getWeaponDamage(ItemStack stack) {
-        float damage = (float) mc.player.getAttributeValue(EntityAttributes.ATTACK_DAMAGE);
+        float damage = (float) mc.player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         if (damage > 1.0f) return damage;
-        if (stack.isOf(Items.WOODEN_SWORD)) return 4.0f;
-        if (stack.isOf(Items.STONE_SWORD)) return 5.0f;
-        if (stack.isOf(Items.IRON_SWORD)) return 6.0f;
-        if (stack.isOf(Items.DIAMOND_SWORD)) return 7.0f;
-        if (stack.isOf(Items.NETHERITE_SWORD)) return 8.0f;
-        if (stack.isOf(Items.WOODEN_AXE)) return 7.0f;
-        if (stack.isOf(Items.STONE_AXE)) return 9.0f;
-        if (stack.isOf(Items.IRON_AXE) || stack.isOf(Items.DIAMOND_AXE)) return 9.0f;
-        if (stack.isOf(Items.NETHERITE_AXE)) return 10.0f;
+        if (stack.is(Items.WOODEN_SWORD)) return 4.0f;
+        if (stack.is(Items.STONE_SWORD)) return 5.0f;
+        if (stack.is(Items.IRON_SWORD)) return 6.0f;
+        if (stack.is(Items.DIAMOND_SWORD)) return 7.0f;
+        if (stack.is(Items.NETHERITE_SWORD)) return 8.0f;
+        if (stack.is(Items.WOODEN_AXE)) return 7.0f;
+        if (stack.is(Items.STONE_AXE)) return 9.0f;
+        if (stack.is(Items.IRON_AXE) || stack.is(Items.DIAMOND_AXE)) return 9.0f;
+        if (stack.is(Items.NETHERITE_AXE)) return 10.0f;
         return 1.0f;
     }
 
     private float computeArmorValue() {
-        return armorValue(fakePlayer.getEquippedStack(EquipmentSlot.HEAD))
-                + armorValue(fakePlayer.getEquippedStack(EquipmentSlot.CHEST))
-                + armorValue(fakePlayer.getEquippedStack(EquipmentSlot.LEGS))
-                + armorValue(fakePlayer.getEquippedStack(EquipmentSlot.FEET));
+        return armorValue(fakePlayer.getItemBySlot(EquipmentSlot.HEAD))
+                + armorValue(fakePlayer.getItemBySlot(EquipmentSlot.CHEST))
+                + armorValue(fakePlayer.getItemBySlot(EquipmentSlot.LEGS))
+                + armorValue(fakePlayer.getItemBySlot(EquipmentSlot.FEET));
     }
 
     private float computeArmorToughness() {
         float toughness = 0.0f;
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            ItemStack stack = fakePlayer.getEquippedStack(slot);
-            if (stack.isOf(Items.NETHERITE_HELMET) || stack.isOf(Items.NETHERITE_CHESTPLATE)
-                    || stack.isOf(Items.NETHERITE_LEGGINGS) || stack.isOf(Items.NETHERITE_BOOTS)) toughness += 3.0f;
-            else if (stack.isOf(Items.DIAMOND_HELMET) || stack.isOf(Items.DIAMOND_CHESTPLATE)
-                    || stack.isOf(Items.DIAMOND_LEGGINGS) || stack.isOf(Items.DIAMOND_BOOTS)) toughness += 2.0f;
+            ItemStack stack = fakePlayer.getItemBySlot(slot);
+            if (stack.is(Items.NETHERITE_HELMET) || stack.is(Items.NETHERITE_CHESTPLATE)
+                    || stack.is(Items.NETHERITE_LEGGINGS) || stack.is(Items.NETHERITE_BOOTS)) toughness += 3.0f;
+            else if (stack.is(Items.DIAMOND_HELMET) || stack.is(Items.DIAMOND_CHESTPLATE)
+                    || stack.is(Items.DIAMOND_LEGGINGS) || stack.is(Items.DIAMOND_BOOTS)) toughness += 2.0f;
         }
         return toughness;
     }
 
     private static float armorValue(ItemStack stack) {
-        if (stack.isOf(Items.LEATHER_HELMET) || stack.isOf(Items.GOLDEN_HELMET) || stack.isOf(Items.CHAINMAIL_BOOTS) || stack.isOf(Items.LEATHER_BOOTS) || stack.isOf(Items.GOLDEN_BOOTS)) return 1.0f;
-        if (stack.isOf(Items.IRON_HELMET) || stack.isOf(Items.DIAMOND_HELMET) || stack.isOf(Items.NETHERITE_HELMET) || stack.isOf(Items.CHAINMAIL_HELMET) || stack.isOf(Items.IRON_BOOTS) || stack.isOf(Items.DIAMOND_BOOTS) || stack.isOf(Items.NETHERITE_BOOTS)) return 2.0f;
-        if (stack.isOf(Items.LEATHER_LEGGINGS)) return 2.0f;
-        if (stack.isOf(Items.GOLDEN_LEGGINGS) || stack.isOf(Items.CHAINMAIL_LEGGINGS)) return 3.0f;
-        if (stack.isOf(Items.IRON_LEGGINGS)) return 5.0f;
-        if (stack.isOf(Items.DIAMOND_LEGGINGS) || stack.isOf(Items.NETHERITE_LEGGINGS)) return 6.0f;
-        if (stack.isOf(Items.LEATHER_CHESTPLATE)) return 3.0f;
-        if (stack.isOf(Items.GOLDEN_CHESTPLATE) || stack.isOf(Items.CHAINMAIL_CHESTPLATE)) return 5.0f;
-        if (stack.isOf(Items.IRON_CHESTPLATE)) return 6.0f;
-        if (stack.isOf(Items.DIAMOND_CHESTPLATE) || stack.isOf(Items.NETHERITE_CHESTPLATE)) return 8.0f;
+        if (stack.is(Items.LEATHER_HELMET) || stack.is(Items.GOLDEN_HELMET) || stack.is(Items.CHAINMAIL_BOOTS) || stack.is(Items.LEATHER_BOOTS) || stack.is(Items.GOLDEN_BOOTS)) return 1.0f;
+        if (stack.is(Items.IRON_HELMET) || stack.is(Items.DIAMOND_HELMET) || stack.is(Items.NETHERITE_HELMET) || stack.is(Items.CHAINMAIL_HELMET) || stack.is(Items.IRON_BOOTS) || stack.is(Items.DIAMOND_BOOTS) || stack.is(Items.NETHERITE_BOOTS)) return 2.0f;
+        if (stack.is(Items.LEATHER_LEGGINGS)) return 2.0f;
+        if (stack.is(Items.GOLDEN_LEGGINGS) || stack.is(Items.CHAINMAIL_LEGGINGS)) return 3.0f;
+        if (stack.is(Items.IRON_LEGGINGS)) return 5.0f;
+        if (stack.is(Items.DIAMOND_LEGGINGS) || stack.is(Items.NETHERITE_LEGGINGS)) return 6.0f;
+        if (stack.is(Items.LEATHER_CHESTPLATE)) return 3.0f;
+        if (stack.is(Items.GOLDEN_CHESTPLATE) || stack.is(Items.CHAINMAIL_CHESTPLATE)) return 5.0f;
+        if (stack.is(Items.IRON_CHESTPLATE)) return 6.0f;
+        if (stack.is(Items.DIAMOND_CHESTPLATE) || stack.is(Items.NETHERITE_CHESTPLATE)) return 8.0f;
         return 0.0f;
     }
 
@@ -507,8 +509,8 @@ public class FakePlayer extends Module {
     private void removeFakePlayer(boolean notify, Entity.RemovalReason reason) {
         if (fakePlayer != null) {
             fakePlayer.remove(reason);
-            if (mc.world != null) {
-                mc.world.removeEntity(fakePlayer.getId(), reason);
+            if (mc.level != null) {
+                mc.level.removeEntity(fakePlayer.getId(), reason);
             }
             fakePlayer = null;
             if (notify) ClientActionUtil.clientMessage("FakePlayer выключен");

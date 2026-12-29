@@ -5,17 +5,16 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 @Register(name = "Totem Tracker", id = "totem_tracker", description = "Отслеживает и показывает количество попнутых тотемов игроков", category = Category.VISUAL)
 public class TotemTracker extends Module {
@@ -44,10 +43,10 @@ public class TotemTracker extends Module {
         if (!isEnabled() || entity == null) {
             return;
         }
-        if (!(entity instanceof PlayerEntity player)) {
+        if (!(entity instanceof Player player)) {
             return;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null) {
             return;
         }
@@ -55,7 +54,7 @@ public class TotemTracker extends Module {
             return;
         }
         double maxDist = radius.get();
-        double distSq = player.squaredDistanceTo(client.player);
+        double distSq = player.distanceToSqr(client.player);
         if (distSq > maxDist * maxDist) {
             return;
         }
@@ -68,13 +67,13 @@ public class TotemTracker extends Module {
         lastUseMs.put(name, System.currentTimeMillis());
 
         if (chatNotify.get()) {
-            MutableText line = Text.literal("[Enough] ").formatted(Formatting.GOLD)
-                    .append(Text.literal(name).formatted(Formatting.WHITE))
-                    .append(Text.literal(" потерял тотем ").formatted(Formatting.GRAY))
-                    .append(Text.literal("(-" + newCount + ")").formatted(Formatting.RED));
+            MutableComponent line = Component.literal("[Enough] ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(name).withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(" потерял тотем ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("(-" + newCount + ")").withStyle(ChatFormatting.RED));
             client.execute(() -> {
-                if (client.inGameHud != null) {
-                    client.inGameHud.getChatHud().addMessage(line);
+                if (client.gui != null) {
+                    client.gui.hud.getChat().addClientSystemMessage(line);
                 }
             });
         }

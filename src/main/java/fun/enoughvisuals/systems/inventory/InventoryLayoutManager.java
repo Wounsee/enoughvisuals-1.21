@@ -3,14 +3,15 @@ package fun.enoughvisuals.systems.inventory;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.StringNbtReader;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
@@ -36,7 +37,7 @@ public final class InventoryLayoutManager {
             .resolve("inventories.json");
     private static final long CLICK_DELAY_MS = 110L;
     private static final int SCRATCH_HOTBAR_BUTTON = 0;
-    private static final int SCRATCH_SLOT = PlayerScreenHandler.HOTBAR_START;
+    private static final int SCRATCH_SLOT = InventoryMenu.USE_ROW_SLOT_START;
 
     private final List<StoredLayout> layouts = new ArrayList<>();
     private final ArrayDeque<ClickAction> actions = new ArrayDeque<>();
@@ -65,7 +66,7 @@ public final class InventoryLayoutManager {
 
     public synchronized List<LayoutView> list() {
         initialize();
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         List<LayoutView> result = new ArrayList<>();
         for (StoredLayout layout : layouts) {
             List<ItemStack> stacks = decode(layout, client);
@@ -84,17 +85,19 @@ public final class InventoryLayoutManager {
 
     public synchronized Result saveCurrent(String rawName) {
         initialize();
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientPlayerEntity player = client.player;
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
         String name = cleanName(rawName);
         if (name.isEmpty()) return fail("Введите название инвентаря");
         if (!hasPlayerInventory(player)) return fail("Инвентарь игрока сейчас недоступен");
 
         List<String> encoded = new ArrayList<>(slotIds().size());
         try {
+            var registryOps = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
             for (int slotId : slotIds()) {
-                ItemStack stack = player.playerScreenHandler.getSlot(slotId).getStack();
-                encoded.add(stack.isEmpty() ? "" : stack.toNbt(player.getRegistryManager()).toString());
+                ItemStack stack = player.inventoryMenu.getSlot(slotId).getItem();
+                encoded.add(stack.isEmpty() ? "" : ItemStack.CODEC.encodeStart(registryOps, stack)
+                        .result().map(Tag::toString).orElse(""));
             }
         } catch (Exception exception) {
             return fail("Не удалось прочитать предметы");
@@ -134,8 +137,8 @@ public final class InventoryLayoutManager {
 
     public synchronized Result startLoad(String id) {
         initialize();
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientPlayerEntity player = client.player;
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
         if (!actions.isEmpty()) return fail("Уже загружается другой инвентарь");
         if (!hasPlayerInventory(player)) return fail("Инвентарь игрока сейчас недоступен");
 
@@ -169,29 +172,29 @@ public final class InventoryLayoutManager {
         }
 
         actions.addAll(plan);
-        loadingSyncId = player.playerScreenHandler.syncId;
+        loadingSyncId = player.inventoryMenu.containerId;
         plannedActions = actions.size();
         completedActions = 0;
         loadingName = layout.name;
         nextClickAt = System.currentTimeMillis() + 90L;
         setStatus("Загрузка " + layout.name + ": 0%", true);
-        client.setScreen(new InventoryScreen(player));
+        client.gui.setScreen(new InventoryScreen(player));
         return new Result(true, status, layout.id);
     }
 
-    public synchronized void tick(MinecraftClient client) {
+    public synchronized void tick(Minecraft client) {
         if (actions.isEmpty()) return;
-        ClientPlayerEntity player = client.player;
-        if (!hasPlayerInventory(player) || player.playerScreenHandler.syncId != loadingSyncId
-                || player.currentScreenHandler != player.playerScreenHandler) {
+        LocalPlayer player = client.player;
+        if (!hasPlayerInventory(player) || player.inventoryMenu.containerId != loadingSyncId
+                || player.containerMenu != player.inventoryMenu) {
             cancel("Загрузка отменена: инвентарь изменился");
             return;
         }
         long now = System.currentTimeMillis();
-        if (now < nextClickAt || client.interactionManager == null) return;
+        if (now < nextClickAt || client.gameMode == null) return;
 
         ClickAction action = actions.removeFirst();
-        client.interactionManager.clickSlot(loadingSyncId, action.slotId, action.button, action.type, player);
+        client.gameMode.handleContainerInput(loadingSyncId, action.slotId, action.button, action.type, player);
         completedActions++;
         nextClickAt = now + CLICK_DELAY_MS;
         if (actions.isEmpty()) {
@@ -232,8 +235,8 @@ public final class InventoryLayoutManager {
 
     public synchronized int[] missingAmounts(LayoutView layout) {
         int[] missing = new int[layout == null ? 0 : layout.stacks().size()];
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientPlayerEntity player = client.player;
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
         if (layout == null || !hasPlayerInventory(player)) return missing;
         Map<String, Integer> available = countsByComponent(currentStacks(player), player);
         for (int i = 0; i < layout.stacks().size(); i++) {
@@ -279,8 +282,8 @@ public final class InventoryLayoutManager {
                 int receiver = findReceiver(simulated, desired, fixed, targetIndex, wanted);
                 if (receiver < 0) return null;
                 int capacity = simulated.get(receiver).isEmpty()
-                        ? wanted.getMaxCount()
-                        : simulated.get(receiver).getMaxCount() - simulated.get(receiver).getCount();
+                        ? wanted.getMaxStackSize()
+                        : simulated.get(receiver).getMaxStackSize() - simulated.get(receiver).getCount();
                 int amount = Math.min(excess, capacity);
                 if (amount <= 0) return null;
                 appendTransfer(result, slots.get(targetIndex), slots.get(receiver), amount,
@@ -306,7 +309,7 @@ public final class InventoryLayoutManager {
         for (int i = 0; i < current.size(); i++) {
             if (i == excluded || fixed[i] || !sameComponent(desired.get(i), component)) continue;
             ItemStack stack = current.get(i);
-            if (stack.isEmpty() || sameComponent(stack, component) && stack.getCount() < stack.getMaxCount()) return i;
+            if (stack.isEmpty() || sameComponent(stack, component) && stack.getCount() < stack.getMaxStackSize()) return i;
         }
         for (int i = 0; i < current.size(); i++) {
             if (i != excluded && !fixed[i] && current.get(i).isEmpty()) return i;
@@ -316,13 +319,13 @@ public final class InventoryLayoutManager {
 
     private static void appendTransfer(ArrayDeque<ClickAction> out, int source, int target, int amount,
                                        int sourceCount) {
-        out.add(new ClickAction(source, 0, SlotActionType.PICKUP));
+        out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
         if (amount == sourceCount) {
-            out.add(new ClickAction(target, 0, SlotActionType.PICKUP));
+            out.add(new ClickAction(target, 0, ContainerInput.PICKUP));
             return;
         }
-        for (int i = 0; i < amount; i++) out.add(new ClickAction(target, 1, SlotActionType.PICKUP));
-        out.add(new ClickAction(source, 0, SlotActionType.PICKUP));
+        for (int i = 0; i < amount; i++) out.add(new ClickAction(target, 1, ContainerInput.PICKUP));
+        out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
     }
 
     private static void transferSimulated(List<ItemStack> stacks, int source, int target, int amount) {
@@ -337,29 +340,29 @@ public final class InventoryLayoutManager {
     private static void appendSwap(ArrayDeque<ClickAction> out, int source, int target, ItemStack targetStack) {
         if (source == target) return;
         if (isArmorSlot(source) || isArmorSlot(target)) {
-            out.add(new ClickAction(source, 0, SlotActionType.PICKUP));
-            out.add(new ClickAction(target, 0, SlotActionType.PICKUP));
-            if (!targetStack.isEmpty()) out.add(new ClickAction(source, 0, SlotActionType.PICKUP));
+            out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
+            out.add(new ClickAction(target, 0, ContainerInput.PICKUP));
+            if (!targetStack.isEmpty()) out.add(new ClickAction(source, 0, ContainerInput.PICKUP));
             return;
         }
         if (source == SCRATCH_SLOT) {
-            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, SlotActionType.SWAP));
+            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
         } else if (target == SCRATCH_SLOT) {
-            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, SlotActionType.SWAP));
+            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
         } else {
-            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, SlotActionType.SWAP));
-            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, SlotActionType.SWAP));
-            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, SlotActionType.SWAP));
+            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
+            out.add(new ClickAction(target, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
+            out.add(new ClickAction(source, SCRATCH_HOTBAR_BUTTON, ContainerInput.SWAP));
         }
     }
 
     private static List<String> missingItems(List<ItemStack> desired, List<ItemStack> current,
-                                             ClientPlayerEntity player) {
+                                             LocalPlayer player) {
         Map<String, Integer> required = countsByComponent(desired, player);
         Map<String, Integer> available = countsByComponent(current, player);
         Map<String, String> names = new LinkedHashMap<>();
         for (ItemStack stack : desired) {
-            if (!stack.isEmpty()) names.putIfAbsent(componentKey(stack, player), stack.getName().getString());
+            if (!stack.isEmpty()) names.putIfAbsent(componentKey(stack, player), stack.getHoverName().getString());
         }
         List<String> missing = new ArrayList<>();
         for (Map.Entry<String, Integer> entry : required.entrySet()) {
@@ -370,12 +373,12 @@ public final class InventoryLayoutManager {
     }
 
     private static List<String> surplusItems(List<ItemStack> desired, List<ItemStack> current,
-                                             ClientPlayerEntity player) {
+                                             LocalPlayer player) {
         Map<String, Integer> required = countsByComponent(desired, player);
         Map<String, Integer> available = countsByComponent(current, player);
         Map<String, String> names = new LinkedHashMap<>();
         for (ItemStack stack : current) {
-            if (!stack.isEmpty()) names.putIfAbsent(componentKey(stack, player), stack.getName().getString());
+            if (!stack.isEmpty()) names.putIfAbsent(componentKey(stack, player), stack.getHoverName().getString());
         }
         List<String> surplus = new ArrayList<>();
         for (Map.Entry<String, Integer> entry : available.entrySet()) {
@@ -385,7 +388,7 @@ public final class InventoryLayoutManager {
         return surplus;
     }
 
-    private static Map<String, Integer> countsByComponent(List<ItemStack> stacks, ClientPlayerEntity player) {
+    private static Map<String, Integer> countsByComponent(List<ItemStack> stacks, LocalPlayer player) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (ItemStack stack : stacks) {
             if (stack.isEmpty()) continue;
@@ -394,9 +397,11 @@ public final class InventoryLayoutManager {
         return counts;
     }
 
-    private static String componentKey(ItemStack stack, ClientPlayerEntity player) {
+    private static String componentKey(ItemStack stack, LocalPlayer player) {
         try {
-            return stack.copyWithCount(1).toNbt(player.getRegistryManager()).toString();
+            var registryOps = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            return ItemStack.CODEC.encodeStart(registryOps, stack.copyWithCount(1))
+                    .result().map(Tag::toString).orElse("");
         } catch (Exception ignored) {
             return stack.getItem().toString();
         }
@@ -404,49 +409,50 @@ public final class InventoryLayoutManager {
 
     private static boolean sameStack(ItemStack a, ItemStack b) {
         if (a.isEmpty() || b.isEmpty()) return a.isEmpty() && b.isEmpty();
-        return a.getCount() == b.getCount() && ItemStack.areItemsAndComponentsEqual(a, b);
+        return a.getCount() == b.getCount() && ItemStack.isSameItemSameComponents(a, b);
     }
 
     private static boolean sameComponent(ItemStack a, ItemStack b) {
-        return !a.isEmpty() && !b.isEmpty() && ItemStack.areItemsAndComponentsEqual(a, b);
+        return !a.isEmpty() && !b.isEmpty() && ItemStack.isSameItemSameComponents(a, b);
     }
 
-    private static boolean hasPlayerInventory(ClientPlayerEntity player) {
-        return player != null && player.playerScreenHandler != null
-                && player.playerScreenHandler.slots.size() > PlayerScreenHandler.OFFHAND_ID;
+    private static boolean hasPlayerInventory(LocalPlayer player) {
+        return player != null && player.inventoryMenu != null
+                && player.inventoryMenu.slots.size() > InventoryMenu.SHIELD_SLOT;
     }
 
     private static boolean isArmorSlot(int slot) {
-        return slot >= PlayerScreenHandler.EQUIPMENT_START && slot < PlayerScreenHandler.EQUIPMENT_END;
+        return slot >= InventoryMenu.ARMOR_SLOT_START && slot < InventoryMenu.ARMOR_SLOT_END;
     }
 
     private static List<Integer> slotIds() {
         List<Integer> ids = new ArrayList<>(41);
-        for (int slot = PlayerScreenHandler.EQUIPMENT_START; slot < PlayerScreenHandler.HOTBAR_END; slot++) ids.add(slot);
-        ids.add(PlayerScreenHandler.OFFHAND_ID);
+        for (int slot = InventoryMenu.ARMOR_SLOT_START; slot < InventoryMenu.USE_ROW_SLOT_END; slot++) ids.add(slot);
+        ids.add(InventoryMenu.SHIELD_SLOT);
         return ids;
     }
 
-    private static List<ItemStack> currentStacks(ClientPlayerEntity player) {
+    private static List<ItemStack> currentStacks(LocalPlayer player) {
         List<ItemStack> result = new ArrayList<>(41);
-        for (int slot : slotIds()) result.add(player.playerScreenHandler.getSlot(slot).getStack().copy());
+        for (int slot : slotIds()) result.add(player.inventoryMenu.getSlot(slot).getItem().copy());
         return result;
     }
 
-    private List<ItemStack> decode(StoredLayout layout, MinecraftClient client) {
+    private List<ItemStack> decode(StoredLayout layout, Minecraft client) {
         if (layout != null && layout.cachedStacks != null && layout.cachedStacks.size() == 41) {
             return layout.cachedStacks;
         }
         List<ItemStack> result = new ArrayList<>(41);
-        if (layout == null || layout.stacks == null || client.world == null) return result;
+        if (layout == null || layout.stacks == null || client.level == null) return result;
         for (String encoded : layout.stacks) {
             if (encoded == null || encoded.isBlank()) {
                 result.add(ItemStack.EMPTY);
                 continue;
             }
             try {
-                result.add(ItemStack.fromNbt(client.world.getRegistryManager(), StringNbtReader.parse(encoded))
-                        .orElse(ItemStack.EMPTY));
+                var registryOps = client.level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+                Tag tag = TagParser.create(registryOps).parseFully(encoded);
+                result.add(ItemStack.CODEC.parse(registryOps, tag).result().orElse(ItemStack.EMPTY));
             } catch (Exception ignored) {
                 result.add(ItemStack.EMPTY);
             }
@@ -529,7 +535,7 @@ public final class InventoryLayoutManager {
     public record Result(boolean success, String message, String id) {
     }
 
-    private record ClickAction(int slotId, int button, SlotActionType type) {
+    private record ClickAction(int slotId, int button, ContainerInput type) {
     }
 
     private static final class StoredData {

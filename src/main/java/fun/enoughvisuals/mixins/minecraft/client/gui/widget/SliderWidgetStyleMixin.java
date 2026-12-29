@@ -1,9 +1,9 @@
 package fun.enoughvisuals.mixins.minecraft.client.gui.widget;
 
 import fun.enoughvisuals.ui.screen.VanillaScreenStyle;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -11,17 +11,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(SliderWidget.class)
+@Mixin(AbstractSliderButton.class)
 public abstract class SliderWidgetStyleMixin {
     @Shadow protected double value;
     @Unique private float enoughvisuals$hover;
     @Unique private long enoughvisuals$lastFrame = System.nanoTime();
 
-    @Inject(method = "renderWidget", at = @At("HEAD"), cancellable = true)
-    private void enoughvisuals$renderCustomSlider(DrawContext context, int mouseX, int mouseY,
+    @Inject(method = "extractWidgetRenderState", at = @At("HEAD"), cancellable = true)
+    private void enoughvisuals$renderCustomSlider(GuiGraphicsExtractor context, int mouseX, int mouseY,
                                                    float delta, CallbackInfo ci) {
         if (!VanillaScreenStyle.shouldStyle()) return;
-        ClickableWidget widget = (ClickableWidget) (Object) this;
+        AbstractWidget widget = (AbstractWidget) (Object) this;
         long now = System.nanoTime();
         enoughvisuals$hover = VanillaScreenStyle.animateHover(enoughvisuals$hover,
                 widget.isHovered(), now - enoughvisuals$lastFrame);

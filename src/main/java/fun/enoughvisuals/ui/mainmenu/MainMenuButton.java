@@ -5,7 +5,7 @@ import fun.enoughvisuals.systems.animations.Easing;
 import fun.enoughvisuals.utils.font.CustomFontRenderer;
 import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class MainMenuButton {
     private static final int NORMAL = 0xFF151515;
@@ -42,7 +42,7 @@ public final class MainMenuButton {
         hoverAnim.setTarget(contains(mouseX, mouseY) ? 1.0f : 0.0f);
     }
 
-    public void render(DrawContext ctx, float scale, float alpha, float appear) {
+    public void render(GuiGraphicsExtractor ctx, float scale, float alpha, float appear) {
         if (alpha <= 0.003f) return;
 
         float hoverValue = hoverAnim.value();
@@ -53,11 +53,11 @@ public final class MainMenuButton {
         float grow = 1.0f + hoverValue * 0.025f;
         float rise = MainMenuAnimation.rise(appear, MainMenuAnimation.ITEM_RISE, scale);
 
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(0f, rise, 0f);
-        ctx.getMatrices().translate(x + width * 0.5f, y + height * 0.5f, 0f);
-        ctx.getMatrices().scale(grow, grow, 1f);
-        ctx.getMatrices().translate(-(x + width * 0.5f), -(y + height * 0.5f), 0f);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(0f, rise);
+        ctx.pose().translate(x + width * 0.5f, y + height * 0.5f);
+        ctx.pose().scale(grow, grow);
+        ctx.pose().translate(-(x + width * 0.5f), -(y + height * 0.5f));
 
         RenderUtil.drawRoundedRect(ctx, x, y, width, height, radius, bg);
 
@@ -70,7 +70,7 @@ public final class MainMenuButton {
         float iconY = y + (height - CustomFontRenderer.getTextHeight(iconSize, FontWeight.MENU)) * 0.5f - 0.4f * scale;
         CustomFontRenderer.drawRightText(ctx, icon, x + width - 7.2f * scale, iconY, iconSize,
                 RenderUtil.withAlpha(TEXT, alpha), FontWeight.MENU);
-        ctx.getMatrices().pop();
+        ctx.pose().popMatrix();
     }
 
     public boolean click(double mouseX, double mouseY) {

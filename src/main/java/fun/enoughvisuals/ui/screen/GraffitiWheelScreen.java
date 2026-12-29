@@ -1,26 +1,24 @@
 package fun.enoughvisuals.ui.screen;
 
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public final class GraffitiWheelScreen extends Screen {
     public GraffitiWheelScreen() {
-        super(Text.empty());
+        super(Component.empty());
     }
 
     @Override
     protected void init() {
         super.init();
-        hideNativeCursor();
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        hideNativeCursor();
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        context.requestCursor(CursorTypes.CROSSHAIR);
         GraffitiManager manager = GraffitiManager.getInstance();
         manager.updatePointer(mouseX, mouseY, width, height);
         manager.renderWheel(context);
@@ -39,20 +37,14 @@ public final class GraffitiWheelScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         GraffitiManager.getInstance().cancelWheel();
-        super.close();
+        super.onClose();
     }
 
-    private static void hideNativeCursor() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.getWindow() != null) {
-            GLFW.glfwSetInputMode(client.getWindow().getHandle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
-        }
-    }
 }

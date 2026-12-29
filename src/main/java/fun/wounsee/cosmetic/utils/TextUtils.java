@@ -1,5 +1,6 @@
 package fun.wounsee.cosmetic.utils;
 
+import Component;
 import com.google.gson.JsonParser;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;

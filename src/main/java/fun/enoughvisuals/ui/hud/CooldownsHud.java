@@ -1,6 +1,5 @@
 package fun.enoughvisuals.ui.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.mixins.accessors.ItemCooldownEntryAccessor;
 import fun.enoughvisuals.mixins.accessors.ItemCooldownManagerAccessor;
 import fun.enoughvisuals.systems.hud.HudDesign;
@@ -14,21 +13,20 @@ import fun.enoughvisuals.utils.font.CustomFontRenderer.FontWeight;
 import fun.enoughvisuals.utils.font.HudIcons;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.entity.player.ItemCooldownManager;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemCooldowns;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class CooldownsHud extends HudElement {
     private static final float FIGMA_WIDTH = 237f;
@@ -48,14 +46,14 @@ public final class CooldownsHud extends HudElement {
 
     @Override
     protected void update(float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         float frameDelta = RenderUtil.getFrameDelta();
         float s = HudDesign.scale(scale, 0.90f);
         float u = s / FIGMA_TO_HUD;
 
-        List<CooldownLine> collected = collectCooldowns(client.player.getItemCooldownManager(), delta);
-        if (collected.isEmpty() && client.currentScreen instanceof ChatScreen) {
+        List<CooldownLine> collected = collectCooldowns(client.player.getCooldowns(), delta);
+        if (collected.isEmpty() && client.gui.screen() instanceof ChatScreen) {
             collected = List.of(
                     preview("preview-pearl", Items.ENDER_PEARL, 0.85f),
                     preview("preview-apple", Items.ENCHANTED_GOLDEN_APPLE, 16.4f),
@@ -89,7 +87,7 @@ public final class CooldownsHud extends HudElement {
     }
 
     @Override
-    protected void renderContent(DrawContext ctx, float x, float y, float w, float h,
+    protected void renderContent(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float delta, float alpha) {
         if (h <= 0.5f) return;
         float s = HudDesign.scale(scale, 0.90f);
@@ -139,22 +137,20 @@ public final class CooldownsHud extends HudElement {
                         HudDesign.accent(), FontWeight.MEDIUM);
             }
         }
-        ctx.draw();
+
         RenderUtil.disableScissor();
     }
 
-    private static void drawItem(DrawContext ctx, ItemStack stack, float x, float y, float size, float alpha) {
-        ctx.getMatrices().push();
-        ctx.getMatrices().translate(x, y, 0f);
-        ctx.getMatrices().scale(size / 16f, size / 16f, 1f);
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.drawItem(stack, 0, 0);
-        ctx.draw();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        ctx.getMatrices().pop();
+    private static void drawItem(GuiGraphicsExtractor ctx, ItemStack stack, float x, float y, float size, float alpha) {
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(x, y);
+        ctx.pose().scale(size / 16f, size / 16f);
+        ctx.item(stack, 0, 0);
+
+        ctx.pose().popMatrix();
     }
 
-    private static List<CooldownLine> collectCooldowns(ItemCooldownManager manager, float tickDelta) {
+    private static List<CooldownLine> collectCooldowns(ItemCooldowns manager, float tickDelta) {
         List<CooldownLine> result = new ArrayList<>();
         if (manager == null) return result;
         ItemCooldownManagerAccessor accessor = (ItemCooldownManagerAccessor) manager;
@@ -162,7 +158,7 @@ public final class CooldownsHud extends HudElement {
         if (entries == null) return result;
         int tick = accessor.enough$getTick();
         for (Map.Entry<Identifier, Object> entry : entries.entrySet()) {
-            Item item = Registries.ITEM.get(entry.getKey());
+            Item item = BuiltInRegistries.ITEM.getValue(entry.getKey());
             if (item == null || item == Items.AIR) continue;
             float remainingTicks = ((ItemCooldownEntryAccessor) entry.getValue()).enough$getEndTick()
                     - tick - Math.max(0f, Math.min(1f, tickDelta));
@@ -170,7 +166,7 @@ public final class CooldownsHud extends HudElement {
             if (remaining > 0f) {
                 ItemStack stack = new ItemStack(item);
                 result.add(new CooldownLine(entry.getKey().toString(), stack,
-                        stack.getName().getString(), remaining));
+                        stack.getHoverName().getString(), remaining));
             }
         }
         result.sort(Comparator.comparingDouble(CooldownLine::remainingSeconds));
@@ -191,7 +187,7 @@ public final class CooldownsHud extends HudElement {
 
     private static CooldownLine preview(String key, Item item, float remainingSeconds) {
         ItemStack stack = new ItemStack(item);
-        return new CooldownLine(key, stack, stack.getName().getString(), remainingSeconds);
+        return new CooldownLine(key, stack, stack.getHoverName().getString(), remainingSeconds);
     }
 
     private record CooldownLine(String key, ItemStack stack, String name, float remainingSeconds) {

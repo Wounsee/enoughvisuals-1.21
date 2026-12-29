@@ -3,18 +3,17 @@ package fun.enoughvisuals.systems.modules.modules.utils;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.scores.Objective;
 
 @Register(name = "Streamer Mode", id = "streamer_mode", description = "Скрывает координаты и номер анархии", category = Category.UTILS)
 public class StreamerMode extends Module {
@@ -39,7 +38,7 @@ public class StreamerMode extends Module {
         return INSTANCE != null && INSTANCE.isEnabled();
     }
 
-    public static void captureFromScoreboard(ScoreboardObjective objective) {
+    public static void captureFromScoreboard(Objective objective) {
         if (!isActive() || objective == null) return;
         captureAnarchyId(objective.getName());
         captureAnarchyId(objective.getDisplayName().getString());
@@ -58,7 +57,7 @@ public class StreamerMode extends Module {
         return maskCoordinates(out);
     }
 
-    public static Text filter(Text text) {
+    public static Component filter(Component text) {
         if (text == null) return null;
         if (!isActive()) return text;
         String plain = text.getString();
@@ -70,7 +69,7 @@ public class StreamerMode extends Module {
         return toMutableText(replaced.chars);
     }
 
-    public static OrderedText filter(OrderedText orderedText) {
+    public static FormattedCharSequence filter(FormattedCharSequence orderedText) {
         if (orderedText == null) return null;
         if (!isActive()) return orderedText;
 
@@ -81,7 +80,7 @@ public class StreamerMode extends Module {
 
         ReplaceResult replaced = replaceInStyled(chars);
         if (!replaced.changed) return orderedText;
-        return toMutableText(replaced.chars).asOrderedText();
+        return toMutableText(replaced.chars).getVisualOrderText();
     }
 
     private static ReplaceResult replaceInStyled(List<StyledChar> source) {
@@ -235,7 +234,7 @@ public class StreamerMode extends Module {
         return !Character.isDigit(left) && !Character.isDigit(right);
     }
 
-    private static List<StyledChar> fromText(Text text) {
+    private static List<StyledChar> fromText(Component text) {
         List<StyledChar> out = new ArrayList<>();
         text.visit((style, string) -> {
             if (string != null && !string.isEmpty()) {
@@ -248,7 +247,7 @@ public class StreamerMode extends Module {
         return out;
     }
 
-    private static List<StyledChar> fromOrderedText(OrderedText orderedText) {
+    private static List<StyledChar> fromOrderedText(FormattedCharSequence orderedText) {
         List<StyledChar> out = new ArrayList<>();
         orderedText.accept((index, style, codePoint) -> {
             char[] chars = Character.toChars(codePoint);
@@ -268,8 +267,8 @@ public class StreamerMode extends Module {
         return sb.toString();
     }
 
-    private static MutableText toMutableText(List<StyledChar> chars) {
-        MutableText out = Text.empty();
+    private static MutableComponent toMutableText(List<StyledChar> chars) {
+        MutableComponent out = Component.empty();
         if (chars.isEmpty()) return out;
 
         Style currentStyle = chars.get(0).style;
@@ -277,7 +276,7 @@ public class StreamerMode extends Module {
 
         for (StyledChar ch : chars) {
             if (!ch.style.equals(currentStyle)) {
-                out.append(Text.literal(segment.toString()).setStyle(currentStyle));
+                out.append(Component.literal(segment.toString()).setStyle(currentStyle));
                 segment.setLength(0);
                 currentStyle = ch.style;
             }
@@ -285,7 +284,7 @@ public class StreamerMode extends Module {
         }
 
         if (!segment.isEmpty()) {
-            out.append(Text.literal(segment.toString()).setStyle(currentStyle));
+            out.append(Component.literal(segment.toString()).setStyle(currentStyle));
         }
 
         return out;

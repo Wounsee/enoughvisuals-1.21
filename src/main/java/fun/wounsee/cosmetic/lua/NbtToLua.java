@@ -1,5 +1,6 @@
 package fun.wounsee.cosmetic.lua;
 
+import CompoundTag;
 import com.mojang.serialization.DynamicOps;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentMap;

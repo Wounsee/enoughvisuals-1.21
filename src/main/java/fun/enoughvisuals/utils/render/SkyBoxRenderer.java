@@ -1,40 +1,29 @@
 package fun.enoughvisuals.utils.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import fun.enoughvisuals.mixins.accessors.GameRendererAccessor;
 import fun.enoughvisuals.systems.modules.modules.client.CustomTheme;
 import fun.enoughvisuals.systems.modules.modules.visual.SkyBox;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL20;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+/**
+ * Procedural sky overlays rendered through the raw GLSL path used by the other
+ * fullscreen effects. Minecraft 26.3 no longer exposes the old compiled shader
+ * and Uniform wrappers, so this renderer owns and caches its GL programs.
+ */
 public final class SkyBoxRenderer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("EnoughVisuals/SkyBox");
+    private static final String SKY_SHADER_ROOT = "/assets/enough/shaders/core/sky/";
+    private static final String VERTEX_SHADER = SKY_SHADER_ROOT + "sky_box.vsh";
 
-    private static final ShaderProgramKey CAUSTIC_SHADER = new ShaderProgramKey(
-            net.minecraft.util.Identifier.of("enough", "core/sky/sky_caustic"),
-            VertexFormats.POSITION,
-            Defines.EMPTY
-    );
-    private static final ShaderProgramKey CLOUDS_SHADER = new ShaderProgramKey(
-            net.minecraft.util.Identifier.of("enough", "core/sky/sky_clouds"),
-            VertexFormats.POSITION,
-            Defines.EMPTY
-    );
-    private static final ShaderProgramKey PROCEDURAL_SHADER = new ShaderProgramKey(
-            net.minecraft.util.Identifier.of("enough", "core/sky/sky_procedural"),
-            VertexFormats.POSITION,
-            Defines.EMPTY
-    );
-
+    private static RawShaderProgram causticShader;
+    private static RawShaderProgram cloudsShader;
+    private static RawShaderProgram proceduralShader;
+    private static boolean shaderLoadFailed;
     private static long startMillis = -1L;
 
     private SkyBoxRenderer() {
@@ -44,97 +33,168 @@ public final class SkyBoxRenderer {
         startMillis = -1L;
     }
 
-    public static void drawOverlay(WorldRenderContext context) {
+    public static void drawOverlay() {
         SkyBox module = SkyBox.active();
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (module == null || mc.player == null || mc.world == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (module == null || mc.player == null || mc.level == null) {
+            return;
+        }
+
+        RawShaderProgram shader;
+        try {
+            shader = shaderFor(module);
+        } catch (RuntimeException error) {
+            if (!shaderLoadFailed) {
+                LOGGER.error("Failed to initialize the 26.3 sky shader", error);
+                shaderLoadFailed = true;
+            }
+            return;
+        }
+        if (shader == null) {
+            return;
+        }
 
         if (startMillis < 0L) {
             startMillis = System.currentTimeMillis();
         }
 
-        ShaderProgramKey key;
-        if (module.mode.is("Clouds")) {
-            key = CLOUDS_SHADER;
-        } else if (module.mode.is("Caustic")) {
-            key = CAUSTIC_SHADER;
-        } else {
-            key = PROCEDURAL_SHADER;
-        }
-
-        ShaderProgram shader = RenderSystem.setShader(key);
-        if (shader == null) return;
-
         float time = (System.currentTimeMillis() - startMillis) / 1000.0f;
-        float width = mc.getWindow().getFramebufferWidth();
-        float height = mc.getWindow().getFramebufferHeight();
-
-        float yawRad = (float) Math.toRadians(-mc.gameRenderer.getCamera().getYaw());
-        float pitchRad = (float) Math.toRadians(mc.gameRenderer.getCamera().getPitch());
-        float tickDelta = context.tickCounter() == null ? 1.0f : context.tickCounter().getTickDelta(true);
-        float fov = ((GameRendererAccessor) mc.gameRenderer).invokeGetFov(mc.gameRenderer.getCamera(), tickDelta, true);
-
-        setUniform(shader, "uTime", time);
-        setUniform(shader, "uResolution", width, height);
-        setUniform(shader, "uAlpha", module.alpha.get().floatValue());
-        setUniform(shader, "uSpeed", module.speed.get().floatValue());
-        setUniform(shader, "uScale", module.scale.get().floatValue());
-        setUniform(shader, "uIntensity", module.intensity.get().floatValue());
-        setUniform(shader, "uCameraDir", yawRad, pitchRad);
-        setUniform(shader, "uFov", fov);
-
-        if (key == PROCEDURAL_SHADER) {
-            setUniform(shader, "uMode", module.getModeIndex());
-            setUniform(shader, "uStars", module.stars.get().floatValue());
-            setUniform(shader, "uVanillaBlend", module.vanillaBlend.get() ? 1.0f : 0.0f);
-
-            int c1 = module.getSkyColor1();
-            int c2 = module.getSkyColor2();
-            int accent = CustomTheme.hudAccent();
-
-            setUniform(shader, "uColor1", ((c1 >> 16) & 0xFF) / 255f, ((c1 >> 8) & 0xFF) / 255f, (c1 & 0xFF) / 255f, 1f);
-            setUniform(shader, "uColor2", ((c2 >> 16) & 0xFF) / 255f, ((c2 >> 8) & 0xFF) / 255f, (c2 & 0xFF) / 255f, 1f);
-            setUniform(shader, "uAccent", ((accent >> 16) & 0xFF) / 255f, ((accent >> 8) & 0xFF) / 255f, (accent & 0xFF) / 255f, 1f);
-        } else {
-            int rgb = module.getSkyColor1();
-            float r = ((rgb >> 16) & 0xFF) / 255f;
-            float g = ((rgb >> 8) & 0xFF) / 255f;
-            float b = (rgb & 0xFF) / 255f;
-            setUniform(shader, "uColor", r, g, b);
+        float width = mc.getWindow().getWidth();
+        float height = mc.getWindow().getHeight();
+        if (width <= 0.0f || height <= 0.0f) {
+            return;
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
+        float yawRad = (float) Math.toRadians(-mc.gameRenderer.mainCamera().yRot());
+        float pitchRad = (float) Math.toRadians(mc.gameRenderer.mainCamera().xRot());
+        float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        float fov = mc.gameRenderer.mainCamera().getFov();
 
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION);
-        buffer.vertex(-1f, -1f, 1f);
-        buffer.vertex(1f, -1f, 1f);
-        buffer.vertex(1f, 1f, 1f);
-        buffer.vertex(-1f, 1f, 1f);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
+        int color1 = module.getSkyColor1();
+        int color2 = module.getSkyColor2();
+        int accent = CustomTheme.hudAccent();
 
-        RenderSystem.depthMask(true);
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        RenderStateSnapshot snapshot = RenderStateSnapshot.capture();
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        try {
+            GL11.glEnable(GL11.GL_BLEND);
+            GL14.glBlendFuncSeparate(
+                    GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                    GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthFunc(GL11.GL_LEQUAL);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+
+            shader.bind();
+            shader.set("uTime", time);
+            shader.set("uResolution", width, height);
+            shader.set("uAlpha", module.alpha.get().floatValue());
+            shader.set("uSpeed", module.speed.get().floatValue());
+            shader.set("uScale", module.scale.get().floatValue());
+            shader.set("uIntensity", module.intensity.get().floatValue());
+            shader.set("uCameraDir", yawRad, pitchRad);
+            shader.set("uFov", fov);
+
+            if (shader == proceduralShader) {
+                shader.set("uMode", (float) module.getModeIndex());
+                shader.set("uStars", module.stars.get().floatValue());
+                shader.set("uVanillaBlend", module.vanillaBlend.get() ? 1.0f : 0.0f);
+                shader.set("uColor1", red(color1), green(color1), blue(color1), 1.0f);
+                shader.set("uColor2", red(color2), green(color2), blue(color2), 1.0f);
+                shader.set("uAccent", red(accent), green(accent), blue(accent), 1.0f);
+            } else {
+                shader.set("uColor", red(color1), green(color1), blue(color1));
+            }
+
+            shader.drawFullscreen();
+        } finally {
+            shader.unbind();
+            GL20.glUseProgram(previousProgram);
+            snapshot.restore();
+        }
     }
 
-    private static void setUniform(ShaderProgram shader, String name, float... values) {
-        GlUniform uniform = shader.getUniform(name);
-        if (uniform == null) return;
+    private static RawShaderProgram shaderFor(SkyBox module) {
+        if (shaderLoadFailed) {
+            return null;
+        }
 
-        switch (values.length) {
-            case 1 -> uniform.set(values[0]);
-            case 2 -> uniform.set(values[0], values[1]);
-            case 3 -> uniform.set(values[0], values[1], values[2]);
-            case 4 -> uniform.set(values[0], values[1], values[2], values[3]);
-            default -> {
+        RenderSystem.assertOnRenderThread();
+        if (module.mode.is("Clouds")) {
+            if (cloudsShader == null) {
+                cloudsShader = new RawShaderProgram(VERTEX_SHADER, SKY_SHADER_ROOT + "sky_clouds.fsh");
+            }
+            return cloudsShader;
+        }
+        if (module.mode.is("Caustic")) {
+            if (causticShader == null) {
+                causticShader = new RawShaderProgram(VERTEX_SHADER, SKY_SHADER_ROOT + "sky_caustic.fsh");
+            }
+            return causticShader;
+        }
+        if (proceduralShader == null) {
+            proceduralShader = new RawShaderProgram(VERTEX_SHADER, SKY_SHADER_ROOT + "sky_procedural.fsh");
+        }
+        return proceduralShader;
+    }
+
+    private static float red(int color) {
+        return ((color >> 16) & 0xFF) / 255.0f;
+    }
+
+    private static float green(int color) {
+        return ((color >> 8) & 0xFF) / 255.0f;
+    }
+
+    private static float blue(int color) {
+        return (color & 0xFF) / 255.0f;
+    }
+
+    private record RenderStateSnapshot(
+            boolean blendEnabled,
+            boolean depthTestEnabled,
+            boolean cullEnabled,
+            boolean depthMask,
+            int depthFunction,
+            int blendSrcRgb,
+            int blendDstRgb,
+            int blendSrcAlpha,
+            int blendDstAlpha,
+            int blendEquationRgb,
+            int blendEquationAlpha
+    ) {
+        private static RenderStateSnapshot capture() {
+            return new RenderStateSnapshot(
+                    GL11.glIsEnabled(GL11.GL_BLEND),
+                    GL11.glIsEnabled(GL11.GL_DEPTH_TEST),
+                    GL11.glIsEnabled(GL11.GL_CULL_FACE),
+                    GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
+                    GL11.glGetInteger(GL11.GL_DEPTH_FUNC),
+                    GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB),
+                    GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
+                    GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA),
+                    GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA),
+                    GL11.glGetInteger(GL20.GL_BLEND_EQUATION_RGB),
+                    GL11.glGetInteger(GL20.GL_BLEND_EQUATION_ALPHA)
+            );
+        }
+
+        private void restore() {
+            setEnabled(GL11.GL_BLEND, blendEnabled);
+            setEnabled(GL11.GL_DEPTH_TEST, depthTestEnabled);
+            setEnabled(GL11.GL_CULL_FACE, cullEnabled);
+            GL11.glDepthMask(depthMask);
+            GL11.glDepthFunc(depthFunction);
+            GL14.glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+            GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);
+        }
+
+        private static void setEnabled(int capability, boolean enabled) {
+            if (enabled) {
+                GL11.glEnable(capability);
+            } else {
+                GL11.glDisable(capability);
             }
         }
     }

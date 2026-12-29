@@ -5,11 +5,12 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.option.GraphicsMode;
-import net.minecraft.particle.ParticlesMode;
-
 import java.util.Map;
+import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.GraphicsPreset;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.server.level.ParticleStatus;
 
 @Register(
         name = "Optimization",
@@ -18,8 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
         category = Category.UTILS
 )
 public final class Optimization extends Module {
-    private static final int VANILLA_UNLIMITED_FPS = 260;
-    private static final int FULL_RENDER_BUDGET_FPS = 240;
     private static Optimization instance;
 
     public final BooleanSetting minecraftSettings = add(new BooleanSetting(
@@ -50,18 +49,15 @@ public final class Optimization extends Module {
     private Integer originalViewDistance;
     private Boolean originalAo;
     private Integer originalMaxFps;
-    private Boolean originalRawMouse;
     private Boolean originalVsync;
-    private GraphicsMode originalGraphicsMode;
-    private ParticlesMode originalParticlesMode;
+    private GraphicsPreset originalGraphicsPreset;
+    private final Map<OptionInstance<?>, Object> originalPresetOptions = new IdentityHashMap<>();
+    private ParticleStatus originalParticlesMode;
     private Double originalEntityDistance;
 
-    private Thread renderThread;
-    private int originalRenderThreadPriority = Thread.NORM_PRIORITY;
     private final Map<Thread, Integer> originalWorkerPriorities = new ConcurrentHashMap<>();
     private int tickCounter;
     private int currentParticleCount;
-    private final OptimizationFrameScheduler frameScheduler = new OptimizationFrameScheduler();
 
     public Optimization() {
         instance = this;
@@ -80,16 +76,14 @@ public final class Optimization extends Module {
         tickCounter = 0;
         currentParticleCount = 0;
         captureOriginalOptions();
-        applyThreadBoost();
+        if (threadBoost.get()) tuneWorkerThreads();
         applyMinecraftSettings();
-        frameScheduler.allowAll();
     }
 
     @Override
     protected void onDisable() {
         restoreOptions();
         restoreThreadPriorities();
-        frameScheduler.allowAll();
     }
 
     @Override
@@ -98,9 +92,9 @@ public final class Optimization extends Module {
         currentParticleCount = 0;
         if (tickCounter % 20 == 0) applyMinecraftSettings();
         if (threadBoost.get()) {
-            if (renderThread == null) applyThreadBoost();
-            else if (tickCounter % 100 == 0) tuneWorkerThreads();
-        } else if (renderThread != null || !originalWorkerPriorities.isEmpty()) {
+            // Scan worker threads at a low cadence instead of at every activation.
+            if (tickCounter % 100 == 0) tuneWorkerThreads();
+        } else if (!originalWorkerPriorities.isEmpty()) {
             restoreThreadPriorities();
         }
     }
@@ -110,7 +104,7 @@ public final class Optimization extends Module {
         if (optimization == null || !optimization.isEnabled() || !optimization.limitParticles.get()) return true;
         if (mc.player == null) return true;
         double maxDistance = optimization.particleDistance.get();
-        if (mc.player.squaredDistanceTo(x, y, z) > maxDistance * maxDistance) return false;
+        if (mc.player.distanceToSqr(x, y, z) > maxDistance * maxDistance) return false;
         if (optimization.currentParticleCount >= optimization.particleCap.get().intValue()) return false;
         optimization.currentParticleCount++;
         return true;
@@ -123,110 +117,98 @@ public final class Optimization extends Module {
     }
 
     public static boolean forceUnlimitedFps() {
-        Optimization optimization = instance;
-        return optimization != null && optimization.isEnabled();
-    }
-
-    public static void tickFrame() {
-        Optimization optimization = instance;
-        if (optimization == null || !optimization.isEnabled()) {
-            if (optimization != null) optimization.frameScheduler.allowAll();
-            return;
-        }
-        optimization.frameScheduler.tick(System.nanoTime(), FULL_RENDER_BUDGET_FPS, true);
-    }
-
-    public static boolean shouldRenderFrame() {
-        Optimization optimization = instance;
-        return optimization == null || !optimization.isEnabled() || optimization.frameScheduler.shouldRender();
+        // Respect the player's frame-rate and VSync settings.
+        return false;
     }
 
     private void captureOriginalOptions() {
         if (mc.options == null) return;
-        if (originalViewDistance == null) originalViewDistance = mc.options.getViewDistance().getValue();
-        if (originalAo == null) originalAo = mc.options.getAo().getValue();
-        if (originalMaxFps == null) originalMaxFps = mc.options.getMaxFps().getValue();
-        if (originalRawMouse == null) originalRawMouse = mc.options.getRawMouseInput().getValue();
-        if (originalVsync == null) originalVsync = mc.options.getEnableVsync().getValue();
-        if (originalGraphicsMode == null) originalGraphicsMode = mc.options.getGraphicsMode().getValue();
-        if (originalParticlesMode == null) originalParticlesMode = mc.options.getParticles().getValue();
-        if (originalEntityDistance == null) originalEntityDistance = mc.options.getEntityDistanceScaling().getValue();
+        if (originalViewDistance == null) originalViewDistance = mc.options.renderDistance().get();
+        if (originalAo == null) originalAo = mc.options.ambientOcclusion().get();
+        if (originalMaxFps == null) originalMaxFps = mc.options.framerateLimit().get();
+        if (originalVsync == null) originalVsync = mc.options.enableVsync().get();
+        if (originalGraphicsPreset == null) originalGraphicsPreset = mc.options.graphicsPreset().get();
+        capturePresetOption(mc.options.biomeBlendRadius());
+        capturePresetOption(mc.options.prioritizeChunkUpdates());
+        capturePresetOption(mc.options.simulationDistance());
+        capturePresetOption(mc.options.cloudStatus());
+        capturePresetOption(mc.options.mipmapLevels());
+        capturePresetOption(mc.options.entityShadows());
+        capturePresetOption(mc.options.menuBackgroundBlurriness());
+        capturePresetOption(mc.options.cloudRange());
+        capturePresetOption(mc.options.cutoutLeaves());
+        capturePresetOption(mc.options.improvedTransparency());
+        capturePresetOption(mc.options.weatherRadius());
+        capturePresetOption(mc.options.maxAnisotropyBit());
+        capturePresetOption(mc.options.textureFiltering());
+        if (originalParticlesMode == null) originalParticlesMode = mc.options.particles().get();
+        if (originalEntityDistance == null) originalEntityDistance = mc.options.entityDistanceScaling().get();
+    }
+
+    private void capturePresetOption(OptionInstance<?> option) {
+        originalPresetOptions.putIfAbsent(option, option.get());
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void restorePresetOption(OptionInstance option, Object value) {
+        option.set(value);
     }
 
     private void applyMinecraftSettings() {
         if (mc.options == null) return;
         captureOriginalOptions();
-        boolean reloadRenderer = false;
 
-        if (mc.options.getEnableVsync().getValue()) mc.options.getEnableVsync().setValue(false);
-        if (!mc.options.getRawMouseInput().getValue()) mc.options.getRawMouseInput().setValue(true);
-        if (mc.options.getMaxFps().getValue() != VANILLA_UNLIMITED_FPS) {
-            mc.options.getMaxFps().setValue(VANILLA_UNLIMITED_FPS);
-        }
 
         if (minecraftSettings.get()) {
+            // 26.3 replaced GraphicsMode with a preset that applies a group of
+            // rendering options. Their original values are snapshotted above.
+            if (fastGraphics.get() && mc.options.graphicsPreset().get() != GraphicsPreset.FAST) {
+                mc.options.graphicsPreset().set(GraphicsPreset.FAST);
+            }
+
             int viewDistance = chunkDistance.get().intValue();
-            if (mc.options.getViewDistance().getValue() != viewDistance) {
-                mc.options.getViewDistance().setValue(viewDistance);
-                reloadRenderer = true;
+            if (mc.options.renderDistance().get() != viewDistance) {
+                mc.options.renderDistance().set(viewDistance);
             }
-            if (fastGraphics.get()) {
-                if (mc.options.getAo().getValue()) mc.options.getAo().setValue(false);
-                if (mc.options.getGraphicsMode().getValue() != GraphicsMode.FAST) {
-                    mc.options.getGraphicsMode().setValue(GraphicsMode.FAST);
-                    reloadRenderer = true;
-                }
+            if (fastGraphics.get() && mc.options.ambientOcclusion().get()) {
+                mc.options.ambientOcclusion().set(false);
             }
-            if (minimalParticles.get() && mc.options.getParticles().getValue() != ParticlesMode.MINIMAL) {
-                mc.options.getParticles().setValue(ParticlesMode.MINIMAL);
+            if (minimalParticles.get() && mc.options.particles().get() != ParticleStatus.MINIMAL) {
+                mc.options.particles().set(ParticleStatus.MINIMAL);
             }
             double distanceScale = entityDistance.get() / 100.0;
-            if (Math.abs(mc.options.getEntityDistanceScaling().getValue() - distanceScale) > 0.001) {
-                mc.options.getEntityDistanceScaling().setValue(distanceScale);
+            if (Math.abs(mc.options.entityDistanceScaling().get() - distanceScale) > 0.001) {
+                mc.options.entityDistanceScaling().set(distanceScale);
             }
         }
 
-        if (reloadRenderer && mc.worldRenderer != null) mc.worldRenderer.reload();
     }
 
     private void restoreOptions() {
         if (mc.options == null) return;
-        boolean reloadRenderer = false;
         if (originalViewDistance != null) {
-            mc.options.getViewDistance().setValue(originalViewDistance);
-            reloadRenderer = true;
+            mc.options.renderDistance().set(originalViewDistance);
         }
-        if (originalAo != null) mc.options.getAo().setValue(originalAo);
-        if (originalMaxFps != null) mc.options.getMaxFps().setValue(originalMaxFps);
-        if (originalRawMouse != null) mc.options.getRawMouseInput().setValue(originalRawMouse);
-        if (originalVsync != null) mc.options.getEnableVsync().setValue(originalVsync);
-        if (originalGraphicsMode != null) {
-            mc.options.getGraphicsMode().setValue(originalGraphicsMode);
-            reloadRenderer = true;
+        if (originalAo != null) mc.options.ambientOcclusion().set(originalAo);
+        if (originalMaxFps != null) mc.options.framerateLimit().set(originalMaxFps);
+        if (originalVsync != null) mc.options.enableVsync().set(originalVsync);
+        if (originalGraphicsPreset != null) {
+            mc.options.graphicsPreset().set(originalGraphicsPreset);
         }
-        if (originalParticlesMode != null) mc.options.getParticles().setValue(originalParticlesMode);
-        if (originalEntityDistance != null) mc.options.getEntityDistanceScaling().setValue(originalEntityDistance);
-        if (reloadRenderer && mc.worldRenderer != null) mc.worldRenderer.reload();
+        for (Map.Entry<OptionInstance<?>, Object> entry : originalPresetOptions.entrySet()) {
+            restorePresetOption(entry.getKey(), entry.getValue());
+        }
+        originalPresetOptions.clear();
+        if (originalParticlesMode != null) mc.options.particles().set(originalParticlesMode);
+        if (originalEntityDistance != null) mc.options.entityDistanceScaling().set(originalEntityDistance);
 
         originalViewDistance = null;
         originalAo = null;
         originalMaxFps = null;
-        originalRawMouse = null;
         originalVsync = null;
-        originalGraphicsMode = null;
+        originalGraphicsPreset = null;
         originalParticlesMode = null;
         originalEntityDistance = null;
-    }
-
-    private void applyThreadBoost() {
-        if (!threadBoost.get()) return;
-        try {
-            renderThread = Thread.currentThread();
-            originalRenderThreadPriority = renderThread.getPriority();
-            renderThread.setPriority(Math.min(Thread.MAX_PRIORITY, 8));
-        } catch (Throwable ignored) {
-        }
-        tuneWorkerThreads();
     }
 
     private void tuneWorkerThreads() {
@@ -249,13 +231,6 @@ public final class Optimization extends Module {
     }
 
     private void restoreThreadPriorities() {
-        if (renderThread != null) {
-            try {
-                renderThread.setPriority(originalRenderThreadPriority);
-            } catch (Throwable ignored) {
-            }
-            renderThread = null;
-        }
         for (Map.Entry<Thread, Integer> entry : originalWorkerPriorities.entrySet()) {
             try {
                 if (entry.getKey().isAlive()) entry.getKey().setPriority(entry.getValue());

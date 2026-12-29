@@ -1,16 +1,10 @@
 package fun.enoughvisuals.ui.mainmenu;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import fun.enoughvisuals.utils.render.RenderUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
-
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -25,11 +19,17 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import java.util.concurrent.CompletableFuture;
 
 /** Downloads menu backgrounds on demand and keeps them outside the mod jar. */
 public final class MenuBackgroundManager {
-    public static final Identifier DEFAULT_TEXTURE = Identifier.of("enough", "textures/mainmenu/bg.png");
+    public static final Identifier DEFAULT_TEXTURE = Identifier.fromNamespaceAndPath("enough", "textures/mainmenu/bg.png");
     public static final Entry DEFAULT = new Entry("default", "Текущий фон", null);
     public static final List<Entry> ENTRIES = List.of(
             DEFAULT,
@@ -65,14 +65,14 @@ public final class MenuBackgroundManager {
 
     private MenuBackgroundManager() {}
 
-    public static void initialize(MinecraftClient client) {
+    public static void initialize(Minecraft client) {
         if (initialized) return;
         initialized = true;
         String id = readSelection(client);
         ENTRIES.stream().filter(e -> e.id().equals(id)).findFirst().ifPresent(e -> select(client, e));
     }
 
-    public static void select(MinecraftClient client, Entry entry) {
+    public static void select(Minecraft client, Entry entry) {
         if (loading || client == null) return;
         error = null;
         if (entry == DEFAULT) {
@@ -132,12 +132,19 @@ public final class MenuBackgroundManager {
         CACHED.put(entry.id(), true);
     }
 
-    private static void register(MinecraftClient client, Entry entry, NativeImage image) {
+    private static final class LinearDynamicTexture extends DynamicTexture {
+        private LinearDynamicTexture(String label, NativeImage image) {
+            super(() -> label, image);
+            this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
+        }
+    }
+
+    private static void register(Minecraft client, Entry entry, NativeImage image) {
         try {
-            Identifier id = Identifier.of("enough", "mainmenu/remote_" + entry.id().replace('-', '_'));
-            NativeImageBackedTexture backed = new NativeImageBackedTexture(image);
-            backed.setFilter(true, true);
-            client.getTextureManager().registerTexture(id, backed);
+            Identifier id = Identifier.fromNamespaceAndPath("enough", "mainmenu/remote_" + entry.id().replace('-', '_'));
+            DynamicTexture backed = new LinearDynamicTexture("Enough Visuals main menu background", image);
+            
+            client.getTextureManager().register(id, backed);
             textureWidth = image.getWidth();
             textureHeight = image.getHeight();
             texture = id;
@@ -153,15 +160,15 @@ public final class MenuBackgroundManager {
         }
     }
 
-    private static Path cacheDir(MinecraftClient client) {
-        return client.runDirectory.toPath().resolve("enoughvisuals").resolve("backgrounds");
+    private static Path cacheDir(Minecraft client) {
+        return client.gameDirectory.toPath().resolve("enoughvisuals").resolve("backgrounds");
     }
 
-    private static Path settingsFile(MinecraftClient client) {
+    private static Path settingsFile(Minecraft client) {
         return cacheDir(client).resolve("selection.properties");
     }
 
-    private static String readSelection(MinecraftClient client) {
+    private static String readSelection(Minecraft client) {
         Properties properties = new Properties();
         try (InputStream in = Files.newInputStream(settingsFile(client))) {
             properties.load(in);
@@ -171,7 +178,7 @@ public final class MenuBackgroundManager {
         }
     }
 
-    private static void saveSelection(MinecraftClient client, String id) {
+    private static void saveSelection(Minecraft client, String id) {
         try {
             Files.createDirectories(cacheDir(client));
             Properties properties = new Properties();
@@ -202,14 +209,9 @@ public final class MenuBackgroundManager {
     public static String error() { return error; }
 
     /** Draws the same selected gallery image as the main menu, cropped to cover the screen. */
-    public static void drawSelectedBackground(DrawContext context, int width, int height) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    public static void drawSelectedBackground(GuiGraphicsExtractor context, int width, int height) {
+        Minecraft client = Minecraft.getInstance();
         Identifier background = texture;
-        try {
-            AbstractTexture loaded = client.getTextureManager().getTexture(background);
-            if (loaded != null) loaded.setFilter(true, true);
-        } catch (Throwable ignored) {
-        }
 
         int imageWidth = Math.max(1, textureWidth);
         int imageHeight = Math.max(1, textureHeight);
@@ -227,8 +229,6 @@ public final class MenuBackgroundManager {
             sourceX = (imageWidth - sourceWidth) * 0.5f;
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, 0f, 0f, 1f);
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
@@ -247,13 +247,11 @@ public final class MenuBackgroundManager {
                 imageWidth, imageHeight, 0.35f, -0.35f, 0.035f);
         drawBackgroundPass(context, background, width, height, sourceX, sourceY, sourceWidth, sourceHeight,
                 imageWidth, imageHeight, -0.35f, -0.35f, 0.035f);
-        context.draw();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        RenderSystem.disableBlend();
+
         drawBackgroundDim(context, width, height);
     }
 
-    public static void drawBackgroundDim(DrawContext context, int width, int height) {
+    public static void drawBackgroundDim(GuiGraphicsExtractor context, int width, int height) {
         RenderUtil.drawRect(context, 0f, 0f, width, height, 0x4A000000);
         RenderUtil.drawGradientRect(context, 0f, 0f, width, height * 0.30f,
                 0x5C000000, 0x00000000);
@@ -261,18 +259,18 @@ public final class MenuBackgroundManager {
                 0x00000000, 0x6A000000);
     }
 
-    private static void drawBackgroundPass(DrawContext context, Identifier background, int width, int height,
+    private static void drawBackgroundPass(GuiGraphicsExtractor context, Identifier background, int width, int height,
                                            float sourceX, float sourceY, int sourceWidth, int sourceHeight,
                                            int imageWidth, int imageHeight, float offsetX, float offsetY, float alpha) {
-        RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        context.getMatrices().push();
-        context.getMatrices().translate(offsetX, offsetY, 0f);
-        context.drawTexture(RenderLayer::getGuiTextured, background, 0, 0, sourceX, sourceY,
-                width, height, sourceWidth, sourceHeight, imageWidth, imageHeight);
-        context.getMatrices().pop();
+        int tint = (Math.max(0, Math.min(255, Math.round(alpha * 255f))) << 24) | 0x00FFFFFF;
+        context.pose().pushMatrix();
+        context.pose().translate(offsetX, offsetY);
+        context.blit(RenderPipelines.GUI_TEXTURED, background, 0, 0, sourceX, sourceY,
+                width, height, sourceWidth, sourceHeight, imageWidth, imageHeight, tint);
+        context.pose().popMatrix();
     }
 
-    public static boolean isCached(MinecraftClient client, Entry entry) {
+    public static boolean isCached(Minecraft client, Entry entry) {
         return entry == DEFAULT || CACHED.computeIfAbsent(entry.id(), id ->
                 Files.isRegularFile(cacheDir(client).resolve(id + ".png")));
     }

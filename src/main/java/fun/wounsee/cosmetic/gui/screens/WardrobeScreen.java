@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.*;
+import Component;
 import fun.wounsee.cosmetic.CosmeticMod;
 import fun.wounsee.cosmetic.avatar.Avatar;
 import fun.wounsee.cosmetic.avatar.AvatarManager;

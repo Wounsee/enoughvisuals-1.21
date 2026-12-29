@@ -1,13 +1,11 @@
 package fun.enoughvisuals.ui.mainmenu;
 
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 public final class AnimatedFlagRenderer {
     private static final int FRAME_SIZE = 96;
@@ -17,7 +15,6 @@ public final class AnimatedFlagRenderer {
     private static final int ATLAS_HEIGHT = FRAME_SIZE * 6;
     private static final long FRAME_NANOS = 1_000_000_000L / 60L;
     private static final Map<String, Identifier> TEXTURES = new HashMap<>();
-    private static final Map<String, Boolean> FILTERED = new HashMap<>();
     private static final Map<String, Long> PLAY_ONCE = new HashMap<>();
 
     private AnimatedFlagRenderer() {
@@ -28,13 +25,10 @@ public final class AnimatedFlagRenderer {
         PLAY_ONCE.put(asset, System.nanoTime());
     }
 
-    public static void draw(DrawContext context, String asset, float x, float y, float size, float alpha) {
+    public static void draw(GuiGraphicsExtractor context, String asset, float x, float y, float size, float alpha) {
         if (asset == null || asset.isBlank()) return;
         Identifier texture = TEXTURES.computeIfAbsent(asset,
-                key -> Identifier.of("enough", "textures/language_flags/" + key + ".png"));
-        if (FILTERED.putIfAbsent(asset, Boolean.TRUE) == null) {
-            MinecraftClient.getInstance().getTextureManager().getTexture(texture).setFilter(true, false);
-        }
+                key -> Identifier.fromNamespaceAndPath("enough", "textures/language_flags/" + key + ".png"));
         int frame = FRAME_COUNT - 1;
         Long startedAt = PLAY_ONCE.get(asset);
         if (startedAt != null) {
@@ -44,12 +38,10 @@ public final class AnimatedFlagRenderer {
         }
         int sourceX = (frame % COLUMNS) * FRAME_SIZE;
         int sourceY = (frame / COLUMNS) * FRAME_SIZE;
-        context.getMatrices().push();
-        context.getMatrices().translate(x, y, 0f);
-        context.drawTexture(RenderLayer::getGuiTextured, texture,
-                0, 0, sourceX, sourceY,
-                Math.round(size), Math.round(size), FRAME_SIZE, FRAME_SIZE,
-                ATLAS_WIDTH, ATLAS_HEIGHT, RenderUtil.withAlpha(0xFFFFFFFF, alpha));
-        context.getMatrices().pop();
+        int tint = RenderUtil.withAlpha(0xFFFFFFFF, alpha);
+        context.blit(RenderPipelines.GUI_TEXTURED, texture,
+                Math.round(x), Math.round(y), sourceX, sourceY,
+                Math.max(1, Math.round(size)), Math.max(1, Math.round(size)),
+                FRAME_SIZE, FRAME_SIZE, ATLAS_WIDTH, ATLAS_HEIGHT, tint);
     }
 }

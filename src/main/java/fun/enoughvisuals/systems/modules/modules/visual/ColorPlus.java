@@ -6,7 +6,7 @@ import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.BooleanSetting;
 import fun.enoughvisuals.systems.modules.settings.ModeSetting;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 @Register(name = "ColorPlus", id = "color_plus", description = "Кинематографичная цветокоррекция", category = Category.VISUAL)
 public final class ColorPlus extends Module {
@@ -31,43 +31,15 @@ public final class ColorPlus extends Module {
     public static ColorPlus active() { return INSTANCE != null && INSTANCE.isEnabled() ? INSTANCE : null; }
     public float strength() { return strength.get().floatValue(); }
 
+    private static boolean legacyRendererWarningShown;
+
     public static void renderExact() {
         ColorPlus module = active();
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (module == null || client.world == null || client.player == null || client.getFramebuffer() == null
-                || client.getWindow() == null) return;
-        int width = client.getWindow().getFramebufferWidth();
-        int height = client.getWindow().getFramebufferHeight();
-        int texture = client.getFramebuffer().getColorAttachment();
-        if (texture <= 0 || width <= 1 || height <= 1) return;
-
-        Values values = module.values();
-        fun.enoughvisuals.port.ColorPlusRenderer.ColorPlusRendererState state =
-                new fun.enoughvisuals.port.ColorPlusRenderer.ColorPlusRendererState();
-        state.floatValue = module.strength();
-        state.floatValue2 = values.exposure();
-        state.floatValue3 = values.contrast();
-        state.floatValue4 = values.saturation();
-        state.floatValue5 = values.vibrance();
-        state.floatValue6 = values.gamma();
-        state.floatValue7 = values.temperature();
-        state.floatValue8 = values.tint();
-        state.floatValue9 = values.lift()[0];
-        state.floatValue10 = values.lift()[1];
-        state.floatValue11 = values.lift()[2];
-        state.floatValue12 = values.gammaRgb()[0];
-        state.floatValue13 = values.gammaRgb()[1];
-        state.floatValue14 = values.gammaRgb()[2];
-        state.floatValue15 = values.gain()[0];
-        state.floatValue16 = values.gain()[1];
-        state.floatValue17 = values.gain()[2];
-        state.floatValue18 = values.bloom();
-        state.floatValue19 = values.bloomThreshold();
-        state.floatValue20 = values.bloomRadius();
-        state.floatValue21 = values.sharpness();
-        state.floatValue22 = values.vignette();
-        state.flag = true;
-        fun.enoughvisuals.port.ColorPlusRenderer.resolve().invoke(texture, width, height, state);
+        if (module != null && !legacyRendererWarningShown) {
+            legacyRendererWarningShown = true;
+            org.slf4j.LoggerFactory.getLogger("EnoughVisuals/ColorPlus").warn(
+                    "ColorPlus post-processing is temporarily inactive on Minecraft 26.3; its old OpenGL texture-id pass must be migrated to GPU texture views.");
+        }
     }
 
     public Values values() {

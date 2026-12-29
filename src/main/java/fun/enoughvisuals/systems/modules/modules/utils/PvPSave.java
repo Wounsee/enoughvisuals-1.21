@@ -5,15 +5,14 @@ import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.utils.player.ClientActionUtil;
 import fun.enoughvisuals.utils.system.ClientLanguage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 @Register(
         name = "PvP Save",
@@ -39,7 +38,7 @@ public final class PvPSave extends Module {
 
     public static void recordAttack(Entity target) {
         PvPSave module = active();
-        if (module == null || !(target instanceof PlayerEntity)) return;
+        if (module == null || !(target instanceof Player)) return;
         module.pendingTargetId = target.getId();
         module.pendingAttackAt = System.currentTimeMillis();
     }
@@ -78,22 +77,21 @@ public final class PvPSave extends Module {
         PvPSave module = active();
         if (module == null || !module.isInPvP() || module.exitBypass) return false;
 
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         long seconds = Math.max(1L, (module.pvpUntil - System.currentTimeMillis() + 999L) / 1_000L);
-        GLFW.glfwSetWindowShouldClose(client.getWindow().getHandle(), false);
-        client.setScreen(new ConfirmScreen(
+        client.gui.setScreen(new ConfirmScreen(
                 confirmed -> {
                     if (confirmed) {
                         module.exitBypass = true;
                         exitAction.run();
                     } else {
-                        client.setScreen(returnScreen);
+                        client.gui.setScreen(returnScreen);
                     }
                 },
-                Text.literal(ClientLanguage.text("ui.pvp_save.exit_title", "Выйти во время PvP?")),
-                Text.literal(ClientLanguage.text("ui.pvp_save.exit_message", "До конца PvP осталось %d сек.").formatted(seconds)),
-                Text.literal(ClientLanguage.text("ui.pvp_save.confirm", "Да, выйти")),
-                Text.literal(ClientLanguage.text("ui.common.no", "Нет"))
+                Component.literal(ClientLanguage.text("ui.pvp_save.exit_title", "Выйти во время PvP?")),
+                Component.literal(ClientLanguage.text("ui.pvp_save.exit_message", "До конца PvP осталось %d сек.").formatted(seconds)),
+                Component.literal(ClientLanguage.text("ui.pvp_save.confirm", "Да, выйти")),
+                Component.literal(ClientLanguage.text("ui.common.no", "Нет"))
         ));
         return true;
     }

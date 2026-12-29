@@ -15,13 +15,13 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.modules.client.HUD;
 import fun.enoughvisuals.systems.modules.settings.Setting;
-import net.minecraft.client.MinecraftClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import net.minecraft.client.Minecraft;
 import java.io.Reader;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -82,8 +82,8 @@ public final class ConfigSystem {
     public synchronized void initialize() {
         if (initialized) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        this.configDir = mc.runDirectory.toPath().resolve("enoughvisuals").resolve("configs");
+        Minecraft mc = Minecraft.getInstance();
+        this.configDir = mc.gameDirectory.toPath().resolve("enoughvisuals").resolve("configs");
         this.stateFile = configDir.resolve("state.json");
 
         try {
@@ -271,7 +271,7 @@ public final class ConfigSystem {
         return configDir;
     }
 
-    public synchronized void onClientTick(MinecraftClient client) {
+    public synchronized void onClientTick(Minecraft client) {
         if (!initialized) return;
         if (client == null) return;
 

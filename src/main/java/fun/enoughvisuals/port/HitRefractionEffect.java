@@ -1,6 +1,6 @@
 package fun.enoughvisuals.port;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public final class HitRefractionEffect {
    private final double doubleValue;
@@ -15,7 +15,7 @@ public final class HitRefractionEffect {
    private final float floatValue2;
    private final int intValue;
 
-   public HitRefractionEffect(Vec3d vec3d, Vec3d vec3d2, long l, long m, float f, float g, int i) {
+   public HitRefractionEffect(Vec3 vec3d, Vec3 vec3d2, long l, long m, float f, float g, int i) {
       this.doubleValue = vec3d.x;
       this.doubleValue2 = vec3d.y;
       this.doubleValue3 = vec3d.z;

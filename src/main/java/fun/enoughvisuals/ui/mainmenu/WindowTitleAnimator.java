@@ -1,7 +1,7 @@
 package fun.enoughvisuals.ui.mainmenu;
 
 import fun.enoughvisuals.Info;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /** Lightweight typewriter animation for the text following the title separator. */
 public final class WindowTitleAnimator {
@@ -45,11 +45,11 @@ public final class WindowTitleAnimator {
         }
     }
 
-    public static void tick(MinecraftClient client) {
+    public static void tick(Minecraft client) {
         if (client == null || client.getWindow() == null) return;
         String title = currentTitle();
         if (title.equals(lastApplied)) return;
         lastApplied = title;
-        client.updateWindowTitle();
+        client.updateTitle();
     }
 }

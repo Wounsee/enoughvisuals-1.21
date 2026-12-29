@@ -3,8 +3,8 @@ package fun.enoughvisuals.systems.modules.modules.visual;
 import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 
 @Register(name="Fullbright", id="fullbright", description="Ночное зрение", category = Category.VISUAL)
 public class Fullbright extends Module {
@@ -13,13 +13,13 @@ public class Fullbright extends Module {
     public void onTick() {
         if (!isInGame()) return;
 
-        mc.player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 67676767, 0, false, false, false));
+        mc.player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 67676767, 0, false, false, false));
     }
 
     @Override
     public void onDisable() {
         if (!isInGame()) return;
 
-        mc.player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+        mc.player.removeEffect(MobEffects.NIGHT_VISION);
     }
 }

@@ -1,17 +1,17 @@
 package fun.enoughvisuals.mixins.accessors;
 
-import net.minecraft.entity.player.ItemCooldownManager;
-import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.Map;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemCooldowns;
 
-@Mixin(ItemCooldownManager.class)
+@Mixin(ItemCooldowns.class)
 public interface ItemCooldownManagerAccessor {
-    @Accessor("entries")
+    @Accessor("cooldowns")
     Map<Identifier, Object> enough$getEntries();
 
-    @Accessor("tick")
+    @Accessor("tickCount")
     int enough$getTick();
 }

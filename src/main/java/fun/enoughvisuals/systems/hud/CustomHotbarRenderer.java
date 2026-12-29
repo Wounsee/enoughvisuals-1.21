@@ -1,6 +1,5 @@
 package fun.enoughvisuals.systems.hud;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.modules.client.HUD;
 import fun.enoughvisuals.ui.hud.HotbarHud;
@@ -8,15 +7,14 @@ import fun.enoughvisuals.systems.modules.modules.utils.HealingHelper;
 import fun.enoughvisuals.systems.modules.modules.utils.LockSlot;
 import fun.enoughvisuals.systems.modules.modules.visual.MaceIndicator;
 import fun.enoughvisuals.utils.render.RenderUtil;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.AttackIndicator;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Arm;
-import net.minecraft.util.math.MathHelper;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 /** Inventory-HUD styled replacement for the vanilla hotbar. */
 public final class CustomHotbarRenderer {
@@ -34,25 +32,25 @@ public final class CustomHotbarRenderer {
     }
 
     public static boolean shouldRender() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         HUD hud = ModuleManager.getInstance().get(HUD.class);
         return hud != null
                 && hud.isEnabled()
                 && Boolean.TRUE.equals(hud.customHotbar.get())
                 && client.player != null
-                && client.world != null
+                && client.level != null
                 && client.options != null
-                && !client.options.hudHidden
+                && !client.gui.hud.isHidden()
                 && !client.player.isSpectator()
                 && layout() != null;
     }
 
-    public static void render(DrawContext context, RenderTickCounter tickCounter) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        PlayerEntity player = client.player;
+    public static void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
+        Minecraft client = Minecraft.getInstance();
+        Player player = client.player;
         if (player == null) return;
 
-        int selected = MathHelper.clamp(player.getInventory().selectedSlot, 0, 8);
+        int selected = Mth.clamp(player.getInventory().getSelectedSlot(), 0, 8);
         float frameDelta = RenderUtil.getFrameDelta();
         if (lastSelected < 0) {
             selectedPosition = selected;
@@ -71,56 +69,48 @@ public final class CustomHotbarRenderer {
         float baseY = layout.getVisualY();
         float scale = layout.renderScale();
 
-        context.getMatrices().push();
+        context.pose().pushMatrix();
         try {
-            context.getMatrices().translate(baseX, baseY, 200f);
-            context.getMatrices().scale(scale, scale, 1f);
+            context.pose().translate(baseX, baseY);
+            context.pose().scale(scale, scale);
             baseX = 0f;
             baseY = 0f;
 
-            boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-            RenderSystem.disableDepthTest();
-            try {
-                for (int slot = 0; slot < 9; slot++) {
-                    drawSlot(context, baseX + slot * STEP, baseY, 1f);
-                }
-
-                float selectionX = baseX + selectedPosition * STEP;
-                HudDesign.drawRounderRect(context, selectionX, baseY, SLOT, SLOT, RADIUS,
-                        RenderUtil.withAlpha(HudDesign.accent(), 0.18f));
-            } finally {
-                if (depthTest) RenderSystem.enableDepthTest();
+            for (int slot = 0; slot < 9; slot++) {
+                drawSlot(context, baseX + slot * STEP, baseY, 1f);
             }
+
+            float selectionX = baseX + selectedPosition * STEP;
+            HudDesign.drawRounderRect(context, selectionX, baseY, SLOT, SLOT, RADIUS,
+                    RenderUtil.withAlpha(HudDesign.accent(), 0.18f));
+            context.nextStratum();
 
             for (int slot = 0; slot < 9; slot++) {
                 float slotX = baseX + slot * STEP;
-                ItemStack stack = player.getInventory().getStack(slot);
+                ItemStack stack = player.getInventory().getItem(slot);
                 drawItem(context, tickCounter, player, stack, slotX, baseY, slot, ITEM_POP[slot]);
                 drawModuleOverlays(context, stack, slot, slotX, baseY);
             }
 
-            ItemStack offhand = player.getOffHandStack();
-            Arm offhandArm = player.getMainArm().getOpposite();
+            ItemStack offhand = player.getOffhandItem();
+            HumanoidArm offhandArm = player.getMainArm().getOpposite();
             if (!offhand.isEmpty()) {
-                float offhandX = offhandArm == Arm.LEFT ? baseX - STEP : baseX + WIDTH + GAP;
+                float offhandX = offhandArm == HumanoidArm.LEFT ? baseX - STEP : baseX + WIDTH + GAP;
                 drawSlot(context, offhandX, baseY, 1f);
                 drawItem(context, tickCounter, player, offhand, offhandX, baseY, 9, ITEM_POP[9]);
                 drawModuleOverlays(context, offhand, -1, offhandX, baseY);
             }
 
-            if (client.options.getAttackIndicator().getValue() == AttackIndicator.HOTBAR) {
-                float progress = player.getAttackCooldownProgress(0f);
+            if (client.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR) {
+                float progress = player.getAttackStrengthScale(0f);
                 if (progress < 1f) {
-                    float indicatorX = offhandArm == Arm.RIGHT ? baseX - STEP : baseX + WIDTH + GAP;
+                    float indicatorX = offhandArm == HumanoidArm.RIGHT ? baseX - STEP : baseX + WIDTH + GAP;
                     drawAttackIndicator(context, indicatorX, baseY, progress);
                 }
             }
 
-            // Flush while the hotbar transform is still active; later HUD layers must not
-            // inherit queued item/text vertices or our +200 Z transform.
-            context.draw();
         } finally {
-            context.getMatrices().pop();
+            context.pose().popMatrix();
         }
     }
 
@@ -129,35 +119,35 @@ public final class CustomHotbarRenderer {
         return element instanceof HotbarHud hotbar ? hotbar : null;
     }
 
-    private static void drawSlot(DrawContext context, float x, float y, float alpha) {
+    private static void drawSlot(GuiGraphicsExtractor context, float x, float y, float alpha) {
         HudDesign.drawItemSlot(context, x, y, SLOT, alpha, false);
     }
 
-    private static void drawItem(DrawContext context, RenderTickCounter tickCounter,
-                                 PlayerEntity player, ItemStack stack,
+    private static void drawItem(GuiGraphicsExtractor context, DeltaTracker tickCounter,
+                                 Player player, ItemStack stack,
                                  float slotX, float slotY, int seed, float selectionPop) {
         if (stack == null || stack.isEmpty()) return;
         float bobbing = Math.max(0f,
-                stack.getBobbingAnimationTime() - tickCounter.getTickDelta(false));
-        float vanillaPop = MathHelper.clamp(bobbing / 5f, 0f, 1f);
+                stack.getPopTime() - tickCounter.getGameTimeDeltaPartialTick(false));
+        float vanillaPop = Mth.clamp(bobbing / 5f, 0f, 1f);
         float pop = Math.max(selectionPop, vanillaPop);
         float itemScale = 1f + 0.14f * RenderUtil.easeOutCubic(pop);
 
-        context.getMatrices().push();
+        context.pose().pushMatrix();
         try {
-            context.getMatrices().translate(slotX + SLOT * 0.5f, slotY + SLOT * 0.5f, 30f);
-            context.getMatrices().scale(itemScale, itemScale, 1f);
-            context.getMatrices().translate(-8f, -8f, 0f);
-            context.drawItem(player, stack, 0, 0, seed + 1);
+            context.pose().translate(slotX + SLOT * 0.5f, slotY + SLOT * 0.5f);
+            context.pose().scale(itemScale, itemScale);
+            context.pose().translate(-8f, -8f);
+            context.item(player, stack, 0, 0, seed + 1);
         } finally {
-            context.getMatrices().pop();
+            context.pose().popMatrix();
         }
 
-        context.drawStackOverlay(MinecraftClient.getInstance().textRenderer, stack,
+        context.itemDecorations(Minecraft.getInstance().font, stack,
                 Math.round(slotX + 1f), Math.round(slotY + 1f));
     }
 
-    private static void drawModuleOverlays(DrawContext context, ItemStack stack, int slot,
+    private static void drawModuleOverlays(GuiGraphicsExtractor context, ItemStack stack, int slot,
                                            float slotX, float slotY) {
         if (stack == null || stack.isEmpty()) return;
         LockSlot lockSlot = LockSlot.getInstance();
@@ -179,15 +169,15 @@ public final class CustomHotbarRenderer {
         }
     }
 
-    private static void drawColoredOverlay(DrawContext context, float slotX, float slotY, int color) {
+    private static void drawColoredOverlay(GuiGraphicsExtractor context, float slotX, float slotY, int color) {
         HudDesign.drawRounderRect(context, slotX + 1f, slotY + 1f,
                 SLOT - 2f, SLOT - 2f, RADIUS - 1f, color);
     }
 
-    private static void drawAttackIndicator(DrawContext context, float x, float y, float progress) {
+    private static void drawAttackIndicator(GuiGraphicsExtractor context, float x, float y, float progress) {
         drawSlot(context, x, y, 1f);
         RenderUtil.drawCrispSquircleProgressOutline(context, x + 1.25f, y + 1.25f,
                 SLOT - 2.5f, SLOT - 2.5f, RADIUS - 0.75f,
-                1.15f, MathHelper.clamp(progress, 0f, 1f), HudDesign.accent());
+                1.15f, Mth.clamp(progress, 0f, 1f), HudDesign.accent());
     }
 }

@@ -1,10 +1,9 @@
 package fun.enoughvisuals.systems.webpanel;
 
-import net.minecraft.util.Identifier;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
+import net.minecraft.resources.Identifier;
 
 /**
  * Reflection bridge to MCEF (Minecraft Chromium Embedded Framework).

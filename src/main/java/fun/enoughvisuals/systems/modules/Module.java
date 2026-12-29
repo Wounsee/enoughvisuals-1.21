@@ -7,15 +7,14 @@ import fun.enoughvisuals.systems.modules.settings.Setting;
 import fun.enoughvisuals.utils.sound.EnoughSoundPlayer;
 import fun.enoughvisuals.utils.system.ClientLanguage;
 import fun.enoughvisuals.utils.system.ModuleToggleFeed;
-import net.minecraft.client.MinecraftClient;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 
 public abstract class Module {
 
-    protected static final MinecraftClient mc = MinecraftClient.getInstance();
+    protected static final Minecraft mc = Minecraft.getInstance();
 
     private final String name;
     private final String id;
@@ -136,7 +135,7 @@ public abstract class Module {
     public void setEnableAnimation(float a) { this.enableAnimation = a; }
 
     protected boolean isInGame() {
-        return mc.player != null && mc.world != null;
+        return mc.player != null && mc.level != null;
     }
 
     @Override

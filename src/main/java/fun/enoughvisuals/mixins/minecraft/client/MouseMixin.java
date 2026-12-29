@@ -13,49 +13,41 @@ import fun.enoughvisuals.systems.modules.modules.visual.FreeLook;
 import fun.enoughvisuals.systems.modules.modules.visual.Zoom;
 import fun.enoughvisuals.systems.modules.modules.visual.WebPanels;
 import fun.enoughvisuals.utils.system.BindKeyUtil;
-import net.minecraft.client.Mouse;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import org.lwjgl.glfw.GLFW;
+import fun.enoughvisuals.utils.system.MouseButtonState;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.input.MouseButtonInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Mouse.class)
+@Mixin(MouseHandler.class)
 public class MouseMixin {
-
-    @Redirect(method = "updateMouse",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;changeLookDirection(DD)V"))
-    private void enough$redirectFreeLook(ClientPlayerEntity player, double yawDelta, double pitchDelta) {
-        WebPanels webPanels = WebPanels.getInstance();
-        if (webPanels != null && webPanels.rotateWithMouse(yawDelta, pitchDelta)) return;
-        if (webPanels != null && webPanels.isAddressEditing()) return;
-        if (!FreeLook.handleLookDelta(yawDelta, pitchDelta)) {
-            player.changeLookDirection(yawDelta, pitchDelta);
-        }
-    }
-
-    @Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
-    private void enough$onMouseButton(long window, int button, int action, int mods, CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void enough$onMouseButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        int button = buttonInfo.button();
+        MouseButtonState.setMouseButtonDown(button, action != InputConstants.RELEASE);
+        Minecraft client = Minecraft.getInstance();
         if (client == null) return;
 
+        FreeLook.handleMouseButton(button, action);
+
         WebPanels webPanels = WebPanels.getInstance();
-        if (client.currentScreen == null && webPanels != null
+        if (client.gui.screen() == null && webPanels != null
                 && webPanels.handleBrowserMouseButton(button, action)) {
             ci.cancel();
             return;
         }
         if (webPanels != null && (webPanels.isAddressEditing() || webPanels.isHovering())
-                && client.currentScreen == null) {
+                && client.gui.screen() == null) {
             ci.cancel();
             return;
         }
 
-        if (action == GLFW.GLFW_PRESS && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+        if (action == InputConstants.PRESS && button == InputConstants.MOUSE_BUTTON_RIGHT
                 && GraffitiManager.getInstance().deleteLookedAtOwn()) {
             ci.cancel();
             return;
@@ -66,7 +58,7 @@ public class MouseMixin {
             ci.cancel();
             return;
         }
-        if (action != GLFW.GLFW_PRESS || client.currentScreen != null) return;
+        if (action != InputConstants.PRESS || client.gui.screen() != null) return;
 
         if (GpsSystem.getInstance().openGuiIfBound(key, client)) {
             return;
@@ -80,15 +72,15 @@ public class MouseMixin {
         ModuleManager.getInstance().onKeyPress(key);
     }
 
-    @Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void onMouseScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
         WebPanels webPanels = WebPanels.getInstance();
         if (webPanels != null && webPanels.isAddressEditing()) {
             ci.cancel();
             return;
         }
-        boolean controlDown = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
-                || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
+        boolean controlDown = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
         if (webPanels != null && webPanels.scroll(vertical, controlDown)) {
             ci.cancel();
             return;

@@ -30,27 +30,22 @@ import fun.enoughvisuals.utils.system.NowPlayingService;
 import fun.enoughvisuals.utils.system.TitleBarHelper;
 import fun.enoughvisuals.ui.clickgui.components.IntegratedToolPage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import fun.enoughvisuals.systems.emotions.EmotionWheelManager;
 import fun.enoughvisuals.systems.graffiti.GraffitiManager;
 import fun.enoughvisuals.ui.screen.EmotionWheelScreen;
 import fun.enoughvisuals.ui.screen.GraffitiWheelScreen;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWImage;
-import org.lwjgl.system.MemoryUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
 
-import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
@@ -66,25 +61,26 @@ public final class EnoughCore {
     public static void initializeClient() {
 
         initCustomFontRendererCompat();
-        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(
                 new SimpleSynchronousResourceReloadListener() {
                     @Override
                     public Identifier getFabricId() {
-                        return Identifier.of("enough", "pulse_emotions");
+                        return Identifier.fromNamespaceAndPath("enough", "pulse_emotions");
                     }
 
                     @Override
-                    public void reload(ResourceManager manager) {
+                    public void onResourceManagerReload(ResourceManager manager) {
                         EmotionWheelManager.getInstance().reloadResources();
-                        MinecraftClient client = MinecraftClient.getInstance();
+                        Minecraft client = Minecraft.getInstance();
                         if (client != null) client.execute(IntegratedToolPage::invalidateCosmeticPreviewCache);
                     }
                 });
-        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> {
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
             IntegratedToolPage.invalidateCosmeticPreviewCache();
             GraffitiManager.getInstance().clearWorld();
         });
-        applyFirstLaunchDisplayDefaults();
+        // Do not change fullscreen or GUI scale on startup. Display mode changes
+        // are owned by the user and may open an incompatible SDL/display mode.
         RemoteConfig.getInstance().start();
         // initializeClient itself is invoked from CLIENT_STARTED. Registering
         // another CLIENT_STARTED callback here is too late: that callback will
@@ -148,6 +144,10 @@ public final class EnoughCore {
                 new AutoRespawn(),
                 new AutoSprint(),
                 new PvPSave(),
+                new KillAura(),
+                new TriggerBot(),
+                new AutoTotem(),
+                new AutoGapple(),
                 new SendCord(),
                 new CustomSphereSkin(),
                 new FastSearch(),
@@ -180,31 +180,34 @@ public final class EnoughCore {
 
         manager.init();
 
-        WorldRenderEvents.BEFORE_ENTITIES.register(ShaderEspRenderer::beginWorldFrame);
-        WorldRenderEvents.LAST.register(ShaderEspRenderer::renderInWorld);
-        WorldRenderEvents.LAST.register(AtmoDawnFog::renderInWorld);
-        WorldRenderEvents.LAST.register(BlockOverlay::renderInWorld);
-        WorldRenderEvents.LAST.register(TargetESP::renderInWorld);
-        WorldRenderEvents.LAST.register(KillEffect::renderInWorld);
-        WorldRenderEvents.LAST.register(FriendMarker::renderInWorld);
-        WorldRenderEvents.LAST.register(CustomHitbox::renderInWorld);
-        WorldRenderEvents.LAST.register(Particles::renderInWorld);
-        WorldRenderEvents.LAST.register(WorldCubes::renderInWorld);
-        WorldRenderEvents.LAST.register(JumpCircle::renderInWorld);
-        WorldRenderEvents.LAST.register(JumpEffect::renderInWorld);
-        WorldRenderEvents.LAST.register(JumpCube::renderInWorld);
-        WorldRenderEvents.LAST.register(Svetoch::renderInWorld);
-        WorldRenderEvents.LAST.register(Trails::renderInWorld);
-        WorldRenderEvents.LAST.register(AttackEffect::renderInWorld);
-        WorldRenderEvents.LAST.register(GraffitiManager.getInstance()::renderWorld);
-        WorldRenderEvents.LAST.register(WebPanels::renderInWorld);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            Particles.renderInWorld(context);
+            JumpCircle.renderInWorld(context);
+            JumpEffect.renderInWorld(context);
+            WorldCubes.renderInWorld(context);
+            JumpCube.renderInWorld(context);
+            Svetoch.renderInWorld(context);
+            FriendMarker.renderInWorld(context);
+            Trails.renderInWorld(context);
+            BlockOverlay.renderInWorld(context);
+            GraffitiManager.getInstance().renderWorld(context);
+            KillEffect.renderInWorld(context);
+            WebPanels.renderInWorld(context);
+        });
 
-        HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
-            ModuleManager.getInstance().onRender(tickCounter.getTickDelta(true));
-            if (!(MinecraftClient.getInstance().currentScreen instanceof EmotionWheelScreen)) {
+        // Do not register legacy post-processing callbacks on Minecraft 26.3.
+        // The old immediate framebuffer path is incompatible with the deferred
+        // RenderPearl graph and can leave the entire world framebuffer black.
+        // AtmoDawnFog and AttackEffect remain visible in ClickGUI but their
+        // post-processing is intentionally dormant until migrated.
+
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("enoughvisuals", "main_overlay"), (drawContext, tickCounter) -> {
+            Prediction.renderOverlay2D(drawContext, tickCounter.getGameTimeDeltaPartialTick(true));
+            ModuleManager.getInstance().onRender(tickCounter.getGameTimeDeltaPartialTick(true));
+            if (!(Minecraft.getInstance().gui.screen() instanceof EmotionWheelScreen)) {
                 EmotionWheelManager.getInstance().render(drawContext);
             }
-            if (!(MinecraftClient.getInstance().currentScreen instanceof GraffitiWheelScreen)) {
+            if (!(Minecraft.getInstance().gui.screen() instanceof GraffitiWheelScreen)) {
                 GraffitiManager.getInstance().renderWheel(drawContext);
             }
         });
@@ -217,7 +220,7 @@ public final class EnoughCore {
 
                 windowIconApplied = true;
 
-                client.updateWindowTitle();
+                client.updateTitle();
             }
         });
 
@@ -300,101 +303,16 @@ public final class EnoughCore {
         });
     }
 
-    private static void applyFirstLaunchDisplayDefaults() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.options == null || client.getWindow() == null) {
-            return;
-        }
-
-        Path stateDir = client.runDirectory.toPath().resolve("enoughvisuals");
-        Path marker = stateDir.resolve("display-defaults-v1.done");
-        if (Files.exists(marker)) {
-            return;
-        }
-
-        try {
-            client.options.getGuiScale().setValue(2);
-            client.options.getFullscreen().setValue(true);
-            if (!client.getWindow().isFullscreen()) {
-                client.getWindow().toggleFullscreen();
-            }
-            client.onResolutionChanged();
-            client.options.write();
-            Files.createDirectories(stateDir);
-            Files.writeString(marker, "guiScale=2\nfullscreen=true\n");
-        } catch (Exception exception) {
-            System.err.println("[EnoughVisuals] Failed to apply first-launch display defaults: "
-                    + exception.getMessage());
-        }
-    }
-
+    /**
+     * SDL3 owns the native window handle on Minecraft 26.3. The old GLFW
+     * window-icon path is intentionally disabled until a SDL_Surface-backed
+     * icon adapter is added; it must not load GLFW on 26.3.
+     */
     public static void setIcon() {
-
-        if (MinecraftClient.getInstance().getWindow() == null) return;
-
-        Path iconPath = net.fabricmc.loader.api.FabricLoader.getInstance()
-
-                .getModContainer("enoughvisuals")
-
-                .flatMap(c -> c.findPath("assets/enough/logo/icon.png"))
-
-                .orElse(null);
-
-        if (iconPath == null) return;
-
-        ByteBuffer byteBuffer = null;
-
-        GLFWImage.Buffer imageBuffer = null;
-
-        try (InputStream in = Files.newInputStream(iconPath);
-
-             NativeImage image = NativeImage.read(in)) {
-
-            byteBuffer = MemoryUtil.memAlloc(image.getWidth() * image.getHeight() * 4);
-
-            for (int y = 0; y < image.getHeight(); y++) {
-
-                for (int x = 0; x < image.getWidth(); x++) {
-
-                    int argb = image.getColorArgb(x, y);
-
-                    byteBuffer.put((byte) ((argb >> 16) & 0xFF));
-
-                    byteBuffer.put((byte) ((argb >> 8) & 0xFF));
-
-                    byteBuffer.put((byte) (argb & 0xFF));
-
-                    byteBuffer.put((byte) ((argb >> 24) & 0xFF));
-                }
-            }
-
-            byteBuffer.flip();
-
-            imageBuffer = GLFWImage.malloc(1);
-
-            imageBuffer.position(0);
-
-            imageBuffer.width(image.getWidth());
-
-            imageBuffer.height(image.getHeight());
-
-            imageBuffer.pixels(byteBuffer);
-
-            long windowHandle = MinecraftClient.getInstance().getWindow().getHandle();
-
-            GLFW.glfwSetWindowIcon(windowHandle, imageBuffer);
-        } catch (Exception e) {
-
-            e.printStackTrace();
-        } finally {
-
-            if (byteBuffer != null) MemoryUtil.memFree(byteBuffer);
-
-            if (imageBuffer != null) imageBuffer.free();
-        }
+        // Keep the game-provided icon for the initial 26.3 port.
     }
 
-    private static void tickGate(MinecraftClient client) {
+    private static void tickGate(Minecraft client) {
 
         if (client == null) {
 
@@ -403,11 +321,11 @@ public final class EnoughCore {
 
         boolean gated = RemoteConfig.getInstance().isGated();
 
-        if (client.currentScreen instanceof GateScreen) {
+        if (client.gui.screen() instanceof GateScreen) {
 
             if (!gated) {
 
-                client.setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+                client.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             }
 
             return;
@@ -417,9 +335,9 @@ public final class EnoughCore {
 
         // but the player can never proceed past the menu to join while gated.
 
-        if (gated && client.world == null && client.currentScreen != null) {
+        if (gated && client.level == null && client.gui.screen() != null) {
 
-            client.setScreen(new GateScreen());
+            client.gui.setScreen(new GateScreen());
         }
     }
 

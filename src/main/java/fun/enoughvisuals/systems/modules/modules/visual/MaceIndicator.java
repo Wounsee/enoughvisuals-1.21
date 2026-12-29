@@ -4,10 +4,10 @@ import fun.enoughvisuals.systems.modules.Module;
 import fun.enoughvisuals.systems.modules.api.Category;
 import fun.enoughvisuals.systems.modules.api.Register;
 import fun.enoughvisuals.systems.modules.settings.SliderSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @Register(name = "Mace Indicator", id = "mace_indicator", description = "Подсвечивает булаву в зависимости от времени перезарядки", category = Category.VISUAL)
 public class MaceIndicator extends Module {
@@ -32,21 +32,21 @@ public class MaceIndicator extends Module {
         if (!isEnabled() || stack == null || stack.isEmpty()) {
             return 0;
         }
-        if (!stack.isOf(Items.MACE)) {
+        if (!stack.is(Items.MACE)) {
             return 0;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc == null) {
             return 0;
         }
-        PlayerEntity p = mc.player;
+        Player p = mc.player;
         if (p == null) {
             return 0;
         }
 
-        ItemStack held = p.getMainHandStack();
-        if (held == null || !held.isOf(Items.MACE)) {
+        ItemStack held = p.getMainHandItem();
+        if (held == null || !held.is(Items.MACE)) {
             return 0;
         }
 
@@ -62,11 +62,11 @@ public class MaceIndicator extends Module {
         return packArgb(rgb, opacity.get().floatValue() / 100.0F);
     }
 
-    public float chargeOf(PlayerEntity p) {
+    public float chargeOf(Player p) {
         if (p == null) {
             return 0.0F;
         }
-        return Math.min(1.0F, Math.max(0.0F, p.getAttackCooldownProgress(0.0F)));
+        return Math.min(1.0F, Math.max(0.0F, p.getAttackStrengthScale(0.0F)));
     }
 
     private static int packArgb(int rgb, float alpha) {

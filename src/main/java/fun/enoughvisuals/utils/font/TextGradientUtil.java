@@ -1,13 +1,13 @@
 package fun.enoughvisuals.utils.font;
 
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
 public class TextGradientUtil {
 
-    public static MutableText gradient(String text, int hexStart, int hexEnd) {
-        MutableText result = Text.empty();
+    public static MutableComponent gradient(String text, int hexStart, int hexEnd) {
+        MutableComponent result = Component.empty();
         int len = text.length();
 
         int r1 = (hexStart >> 16) & 0xFF;
@@ -28,7 +28,7 @@ public class TextGradientUtil {
 
             int stepColor = (r << 16) | (g << 8) | b;
 
-            result.append(Text.literal(String.valueOf(text.charAt(i)))
+            result.append(Component.literal(String.valueOf(text.charAt(i)))
                     .setStyle(Style.EMPTY.withColor(stepColor)));
         }
         return result;
