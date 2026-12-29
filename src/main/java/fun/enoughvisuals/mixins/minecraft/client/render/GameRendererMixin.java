@@ -1,64 +1,35 @@
 package fun.enoughvisuals.mixins.minecraft.client.render;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import fun.enoughvisuals.systems.modules.api.ModuleManager;
 import fun.enoughvisuals.systems.modules.modules.utils.Optimization;
-import fun.enoughvisuals.systems.modules.modules.visual.AspectRatio;
 import fun.enoughvisuals.systems.modules.modules.visual.NoRender;
-import fun.enoughvisuals.systems.modules.modules.visual.Zoom;
 import fun.enoughvisuals.systems.webpanel.MinecraftVirtualCamera;
-import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
-import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
 
-    @Shadow
-    public abstract float getDepthFar();
-
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void enough$skipOptimizedFrame(DeltaTracker tickCounter, boolean tick, CallbackInfo ci) {
+    private void enough$skipOptimizedFrame(CallbackInfo ci) {
         if (!Optimization.shouldRenderFrame()) ci.cancel();
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V",
             shift = At.Shift.AFTER))
-    private void enough$captureMinecraftWorld(DeltaTracker tickCounter, boolean tick, CallbackInfo ci) {
+    private void enough$captureMinecraftWorld(CallbackInfo ci) {
         MinecraftVirtualCamera.captureFrame(false);
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void enough$captureMinecraftGui(DeltaTracker tickCounter, boolean tick, CallbackInfo ci) {
+    private void enough$captureMinecraftGui(CallbackInfo ci) {
         MinecraftVirtualCamera.captureFrame(true);
     }
 
-    @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
-    private void onTiltViewWhenHurt(PoseStack matrices, float tickDelta, CallbackInfo ci) {
-        if (NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.hurtCam.get()) {
-            ci.cancel();
-        }
-    }
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    private void onGetFov(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Float> cir) {
-        float result = cir.getReturnValue();
-        Zoom zoom = Zoom.getInstance();
-
-        if (zoom != null) {
-            float mult = (float) zoom.getFovMultiplier(tickDelta);
-            result *= mult;
-        }
-
-        cir.setReturnValue(result);
-    }
     @Inject(method = "getProjectionMatrix", at = @At("HEAD"), cancellable = true)
     private void onGetBasicProjectionMatrix(float fovDegrees, CallbackInfoReturnable<Matrix4f> cir) {
         AspectRatio module = ModuleManager.getInstance().get(AspectRatio.class);
