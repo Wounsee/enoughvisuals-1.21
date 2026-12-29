@@ -79,7 +79,8 @@ public final class EnoughCore {
             IntegratedToolPage.invalidateCosmeticPreviewCache();
             GraffitiManager.getInstance().clearWorld();
         });
-        applyFirstLaunchDisplayDefaults();
+        // Do not change fullscreen or GUI scale on startup. Display mode changes
+        // are owned by the user and may open an incompatible SDL/display mode.
         RemoteConfig.getInstance().start();
         // initializeClient itself is invoked from CLIENT_STARTED. Registering
         // another CLIENT_STARTED callback here is too late: that callback will
@@ -299,30 +300,6 @@ public final class EnoughCore {
             DiscordPresenceService.getInstance().stop();
             ConfigSystem.getInstance().autosaveOnExit();
         });
-    }
-
-    private static void applyFirstLaunchDisplayDefaults() {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null || client.options == null || client.getWindow() == null) {
-            return;
-        }
-
-        Path stateDir = client.gameDirectory.toPath().resolve("enoughvisuals");
-        Path marker = stateDir.resolve("display-defaults-v1.done");
-        if (Files.exists(marker)) {
-            return;
-        }
-
-        try {
-            client.options.guiScale().set(2);
-            client.options.fullscreen().set(true);
-            client.options.save();
-            Files.createDirectories(stateDir);
-            Files.writeString(marker, "guiScale=2\nfullscreen=true\n");
-        } catch (Exception exception) {
-            System.err.println("[EnoughVisuals] Failed to apply first-launch display defaults: "
-                    + exception.getMessage());
-        }
     }
 
     /**
