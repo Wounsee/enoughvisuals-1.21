@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -33,7 +34,7 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
         for (Identifier key : BuiltInRegistries.ITEM.keySet()) {
             Item item = BuiltInRegistries.ITEM.getValue(key);
             if (item == null) continue;
-            out.add(new ItemOption(key.toString(), item.getName(new ItemStack(item, 1)).getString()));
+            out.add(new ItemOption(key.toString(), Component.translatable(item.getDescriptionId()).getString()));
         }
         out.sort(Comparator.comparing(ItemOption::label, String.CASE_INSENSITIVE_ORDER));
         return out;
@@ -58,7 +59,18 @@ public class MultiItemSelectSetting extends Setting<Set<String>> {
         Identifier id = Identifier.tryParse(itemId);
         if (id == null) return ItemStack.EMPTY;
         Item item = BuiltInRegistries.ITEM.getValue(id);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item, 1);
+        if (item == null) return ItemStack.EMPTY;
+        try {
+            return new ItemStack(item, 1);
+        } catch (NullPointerException exception) {
+            // Item default components are populated by the data-pack registry
+            // binding. The item-selection screen can be opened before that
+            // binding is available (for example from the title screen).
+            if ("Components not bound yet".equals(exception.getMessage())) {
+                return ItemStack.EMPTY;
+            }
+            throw exception;
+        }
     }
 
     public void toggle(String itemId) {
