@@ -20,7 +20,6 @@ import net.minecraft.server.level.ParticleStatus;
 )
 public final class Optimization extends Module {
     private static final int VANILLA_UNLIMITED_FPS = 260;
-    private static final int FULL_RENDER_BUDGET_FPS = 240;
     private static Optimization instance;
 
     public final BooleanSetting minecraftSettings = add(new BooleanSetting(
@@ -62,7 +61,6 @@ public final class Optimization extends Module {
     private final Map<Thread, Integer> originalWorkerPriorities = new ConcurrentHashMap<>();
     private int tickCounter;
     private int currentParticleCount;
-    private final OptimizationFrameScheduler frameScheduler = new OptimizationFrameScheduler();
 
     public Optimization() {
         instance = this;
@@ -83,7 +81,6 @@ public final class Optimization extends Module {
         captureOriginalOptions();
         applyThreadBoost();
         applyMinecraftSettings();
-        frameScheduler.allowAll();
     }
 
     @Override
@@ -131,15 +128,13 @@ public final class Optimization extends Module {
     public static void tickFrame() {
         Optimization optimization = instance;
         if (optimization == null || !optimization.isEnabled()) {
-            if (optimization != null) optimization.frameScheduler.allowAll();
             return;
         }
-        optimization.frameScheduler.tick(System.nanoTime(), FULL_RENDER_BUDGET_FPS, true);
     }
 
     public static boolean shouldRenderFrame() {
         Optimization optimization = instance;
-        return optimization == null || !optimization.isEnabled() || optimization.frameScheduler.shouldRender();
+        return true;
     }
 
     private void captureOriginalOptions() {
@@ -179,10 +174,6 @@ public final class Optimization extends Module {
         if (mc.options == null) return;
         captureOriginalOptions();
 
-        if (mc.options.enableVsync().get()) mc.options.enableVsync().set(false);
-        if (mc.options.framerateLimit().get() != VANILLA_UNLIMITED_FPS) {
-            mc.options.framerateLimit().set(VANILLA_UNLIMITED_FPS);
-        }
 
         if (minecraftSettings.get()) {
             // 26.3 replaced GraphicsMode with a preset that applies a group of
@@ -237,13 +228,9 @@ public final class Optimization extends Module {
     }
 
     private void applyThreadBoost() {
-        if (!threadBoost.get()) return;
-        try {
-            renderThread = Thread.currentThread();
-            originalRenderThreadPriority = renderThread.getPriority();
-            renderThread.setPriority(Math.min(Thread.MAX_PRIORITY, 8));
-        } catch (Throwable ignored) {
-        }
+        // Never alter the Minecraft render-thread priority. Raising this thread
+        // can starve the OS compositor and the Intel/NVIDIA driver queues.
+        // Chunk worker tuning remains opt-in and is handled separately.
         tuneWorkerThreads();
     }
 
