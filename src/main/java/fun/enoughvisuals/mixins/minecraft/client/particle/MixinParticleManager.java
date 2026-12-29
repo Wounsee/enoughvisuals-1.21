@@ -18,13 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ParticleEngine.class)
 public class MixinParticleManager {
-    @Inject(method = "destroy", at = @At("HEAD"), cancellable = true)
-    private void onAddBlockBreakParticles(BlockPos pos, BlockState state, CallbackInfo ci) {
-        if (NoRender.INSTANCE != null && NoRender.INSTANCE.isEnabled() && NoRender.INSTANCE.breakParticles.get()) {
-            ci.cancel();
-        }
-    }
-
     @Inject(method = "createTrackingEmitter(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/particles/ParticleOptions;)V", at = @At("HEAD"), cancellable = true)
     private void onAddCritEmitter(Entity entity, ParticleOptions parameters, CallbackInfo ci) {
         if (isCritSuppressed(parameters)) {
