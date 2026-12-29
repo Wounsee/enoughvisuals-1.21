@@ -15,7 +15,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 public class SkyBox extends Module {
 
     public static SkyBox INSTANCE;
-    private static boolean eventRegistered;
 
     public final ModeSetting mode = add(new ModeSetting(
             "Режим",
@@ -107,10 +106,9 @@ public class SkyBox extends Module {
         INSTANCE = this;
         stars.visibleWhen(this::isProceduralSky);
 
-        if (!eventRegistered) {
-            LevelRenderEvents.START_MAIN.register(context -> SkyBoxRenderer.drawOverlay());
-            eventRegistered = true;
-        }
+        // Disabled on Minecraft 26.3: SkyBoxRenderer uses an immediate raw-GL
+        // fullscreen pass which can overwrite the deferred world framebuffer.
+        // Vanilla sky remains visible until a RenderPearl replacement exists.
     }
 
     public boolean isProceduralSky() {
